@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <title>低电量声乐养成所 v4.6.2</title>
+  <title>低电量声乐养成所 v5.0</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -362,7 +362,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v4.6.2</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.0</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -621,6 +621,45 @@
       </div>
 
       <!-- 子页 0: 🗺️ 学习计划（28天声乐乐理无焦虑路线图 + 自定义学习计划） -->
+      <!-- v5.0 科学开嗓 & 全技巧串烧编排器 -->
+      <div class="bg-card border border-line rounded-3xl p-4 sm:p-5 shadow-soft space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-sm text-ink">🔥 一键开嗓 & 技巧串烧编排（闭眼连练）</h3>
+            <p class="text-[11px] text-muted mt-0.5">支持勾选全库全部声乐练习；强制锁定「热身 + 开嗓」护嗓底线，并按所选技巧自动给出搭配建议与科学顺序。</p>
+          </div>
+          <button type="button" onclick="toggleCustomChainBox()" class="px-3.5 py-2 rounded-xl bg-apricot border border-terra/35 text-xs font-bold text-terra active:scale-95 transition">⚙️ 展开全部练习自选编排</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="startVocalChainPreset('low5')" class="px-3.5 py-2 rounded-2xl bg-terra text-white text-xs font-bold shadow-sm active:scale-95 transition">▶️ 5分钟低电量开嗓（颈肩→下颌→唇颤→哼鸣）</button>
+          <button type="button" onclick="startVocalChainPreset('full8')" class="px-3.5 py-2 rounded-2xl bg-[#2E2924] text-[#FAF6F0] text-xs font-bold active:scale-95 transition">▶️ 8分钟练歌前全套（颈肩→下颌→肋骨吸气→唇颤→舌颤→哼鸣转元音）</button>
+          <button type="button" onclick="startVocalChainPreset('cool5')" class="px-3.5 py-2 rounded-2xl bg-sage text-white text-xs font-bold active:scale-95 transition">▶️ 练后护嗓冷却（打哈欠叹气→唇颤→练后冷却）</button>
+        </div>
+
+        <div id="vl-custom-chain-box" class="hidden pt-3 border-t border-line space-y-3">
+          <!-- 实时编排建议与科学顺序预览 -->
+          <div id="vl-chain-advisor-card" class="bg-apricot/65 border border-terra/30 rounded-2xl p-3.5 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-ink" id="vl-chain-summary-line">📊 正在计算科学编排…</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" id="btn-chain-apply-advice" onclick="applyVocalChainAdvice()" class="hidden px-2.5 py-1 rounded-xl bg-terra text-white text-[11px] font-bold active:scale-95">✨ 一键按建议补齐</button>
+                <button type="button" onclick="resetVocalChainDefaults()" class="px-2.5 py-1 rounded-xl bg-card border border-line text-[11px] font-bold text-muted">重置默认</button>
+              </div>
+            </div>
+            <div id="vl-chain-advice-list" class="space-y-1 text-[11px] text-ink/90 leading-relaxed"></div>
+            <div id="vl-chain-order-preview" class="text-[11px] text-muted bg-card/80 border border-line rounded-xl px-2.5 py-2 leading-relaxed"></div>
+          </div>
+
+          <!-- 全库分类练习动态勾选区 -->
+          <div id="vl-chain-picker-root" class="space-y-3 max-h-[46vh] overflow-y-auto pr-1"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-muted">🔒 护嗓规则：热身（≥1项）与开嗓（≥1项）为必选，启动时自动按「热身→开嗓→呼吸/共鸣→主攻技巧→冷却」执行。</span>
+            <button type="button" onclick="startCustomVocalChain()" class="px-4 py-2.5 rounded-2xl bg-terra hover:bg-terraDark text-white text-xs font-bold shadow-sm active:scale-95 transition">🚀 按科学顺序启动串烧连练</button>
+          </div>
+        </div>
+      </div>
+
       <div id="vsub-plan" class="vsub-panel hidden space-y-5">
         <!-- 顶部智能强度提示 & 28天总进度 -->
         <div class="bg-card border border-line rounded-3xl p-5 shadow-soft space-y-4">
@@ -2676,6 +2715,13 @@
         </div>
         <button onclick="closeVlExerciseModal()" class="px-3 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink shrink-0">✕ 关闭</button>
       </div>
+      <div id="vl-chain-banner" class="hidden bg-terra/12 border border-terra/35 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="font-bold text-ink" id="vl-chain-status">🔥 串烧连练 1/4</div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="skipToNextChainEx()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">⏭ 跳到下一项</button>
+          <button type="button" onclick="stopVocalChain()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-terra">✕ 结束串烧</button>
+        </div>
+      </div>
       <div id="vl-ex-body" class="space-y-3 text-xs leading-relaxed"></div>
       <div id="vl-ex-accomp-mount"></div>
       <div id="vl-ex-timer-mount"></div>
@@ -4646,11 +4692,32 @@
             <div class="text-xs bg-apricot/55 rounded-xl p-2.5 text-ink/90 leading-relaxed"><strong class="text-plum">✨ 作用：</strong>${ex.vocalWhy}</div>
             <div class="text-xs text-muted leading-relaxed"><strong class="text-ink">🌬️ 要领：</strong>${ex.breathCue}</div>
           </div>
-          <button onclick="startExerciseGuidedLock('${ex.id}')" class="w-full py-2.5 rounded-2xl bg-[#2E2924] hover:bg-terra text-[#FAF6F0] font-bold text-xs active:scale-95">🔒 启动跟练倒计时 (${Math.max(1, Math.round(ex.dur[en] / 60))}分钟)</button>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openVocalBodyCoachModal('${ex.id}')" class="py-2.5 px-2 rounded-2xl bg-terra hover:bg-terraDark text-white font-bold text-xs active:scale-95">🎙️ 语音带练 & 视频/音频</button>
+            <button onclick="startExerciseGuidedLock('${ex.id}')" class="py-2.5 px-2 rounded-2xl bg-[#2E2924] hover:bg-terra text-[#FAF6F0] font-bold text-xs active:scale-95">🔒 锁屏倒计时 (${Math.max(1, Math.round(ex.dur[en] / 60))}分)</button>
+          </div>
         </div>
       `).join('');
     }
     function startExerciseGuidedLock(id) { const ex = VOCAL_EXERCISES.find(x => x.id === id); if (!ex) return; const en = state.currentDay.energy; launchCustomLock({ title: `🧘‍♀️ ${ex.name}`, desc: `${ex.breathCue}（建议：${ex.reps[en]}）`, dur: ex.dur[en], cat: '体能' }); }
+    function openVocalBodyCoachModal(id) {
+      const ex = VOCAL_EXERCISES.find(x => x.id === id); if (!ex) return;
+      const en = state.currentDay.energy;
+      const workSec = Math.max(30, Math.round((ex.dur[en] || 90) / 2));
+      const restSec = /核心|死虫|呼吸|气息/.test(ex.group + ex.name) ? 20 : 12;
+      const virtualEx = {
+        id: 'body_' + ex.id,
+        name: ex.name,
+        cat: ex.group || '声乐体能',
+        goal: ex.vocalWhy,
+        steps: ex.breathCue.split(/[→。；;]/).map(s => s.trim()).filter(Boolean),
+        feel: ex.reps[en] ? `建议强度：${ex.reps[en]}` : '',
+        err: ['动作过快或耸肩憋气'],
+        sing: ex.vocalWhy,
+        t: { 1: [2, workSec, restSec], 2: [2, workSec, restSec], 3: [2, workSec, restSec] }
+      };
+      openVlExerciseModal(virtualEx);
+    }
 
     /**************************************************************************
      * 9. 模块三B：独立「🎬 我的跟练视频库」（吃灰视频清理机）
@@ -5485,10 +5552,42 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     req.onerror = () => resolve(null);
   });
   const deleteDemo = (id) => idbDelete(STORE_DEMOS, id);
+  const getDemoItems = async (exId) => {
+    if (!idb) return [];
+    const all = await idbGetAll(STORE_DEMOS).catch(() => []);
+    const matched = all.filter(it => it && (it.exId === exId || (!it.exId && it.id === exId)));
+    matched.sort((a, b) => (b.at || 0) - (a.at || 0));
+    return matched;
+  };
+  const addDemoItem = async (exId, { kind = 'audio', title = '', blob, mime = '', syncWithTimer = false }) => {
+    const item = {
+      id: `media_${exId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      exId,
+      kind,
+      title: title || (kind === 'video' ? '示范视频' : kind === 'record' ? '现场示范录音' : '音频指令'),
+      mime: mime || (blob && blob.type) || '',
+      size: (blob && blob.size) || 0,
+      syncWithTimer: !!syncWithTimer,
+      blob,
+      at: Date.now()
+    };
+    await idbPut(STORE_DEMOS, item);
+    return item;
+  };
+  const toggleDemoSync = async (exId, itemId) => {
+    const items = await getDemoItems(exId);
+    for (const it of items) {
+      const next = (it.id === itemId) ? !it.syncWithTimer : false;
+      if (!!it.syncWithTimer !== next) {
+        it.syncWithTimer = next;
+        await idbPut(STORE_DEMOS, it);
+      }
+    }
+  };
   VL.store = {
     get state() { return getS(); },
     addResult, latest, history, addSession, minutesToday, setPref,
-    saveDemo, getDemo, deleteDemo
+    saveDemo, getDemo, deleteDemo, getDemoItems, addDemoItem, toggleDemoSync
   };
 })(window.VL);
 // 麦克风、实时分析、参考音播放、录音
@@ -7362,11 +7461,14 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       };
       rep();
     }
-    btn.onclick = () => (playing ? stop() : play());
-    return stop;
+    btn.onclick = () => {
+      if (playing) { stop(); window._vlAccompActive = false; }
+      else { window._vlAccompActive = true; play(); }
+    };
+    return () => { window._vlAccompActive = false; stop(); };
   }
 
-  VL.accomp = { mount, targetAt };
+  VL.accomp = { mount, targetAt, isPlaying: () => !!window._vlAccompActive };
 })(window.VL);
 
 // 组间计时（伴奏在 accomp.js）
@@ -7377,65 +7479,752 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
   const periodOn = () => VL.periodActive();
 
   // ---- 组间计时 ----
-  function beep(f) {
-    const ctx = VL.audio.getCtx(), o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
-    o.frequency.value = f; g.gain.setValueAtTime(0.15, t); g.gain.linearRampToValueAtTime(0, t + 0.15);
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.16);
+  // ---- 柔和录音棚级提示音（木鱼/钢琴泛音包络，替代刺耳蜂鸣）----
+  function beep(f, kind = 'tick') {
+    try {
+      const ctx = VL.audio.getCtx(), t = ctx.currentTime;
+      const playTone = (freq, startOff, dur, vol, type = 'sine') => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, t + startOff);
+        g.gain.setValueAtTime(0.001, t + startOff);
+        g.gain.exponentialRampToValueAtTime(vol, t + startOff + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + startOff + dur);
+        o.connect(g).connect(ctx.destination);
+        o.start(t + startOff);
+        o.stop(t + startOff + dur + 0.02);
+      };
+      if (kind === 'start') {
+        playTone(523.25, 0, 0.22, 0.14, 'triangle');
+        playTone(783.99, 0.06, 0.28, 0.14, 'sine');
+      } else if (kind === 'rest') {
+        playTone(587.33, 0, 0.24, 0.12, 'sine');
+        playTone(440.00, 0.10, 0.32, 0.12, 'triangle');
+      } else if (kind === 'done') {
+        playTone(523.25, 0, 0.25, 0.13, 'triangle');
+        playTone(659.25, 0.10, 0.28, 0.13, 'sine');
+        playTone(783.99, 0.20, 0.42, 0.14, 'sine');
+      } else {
+        playTone(f || 660, 0, 0.11, 0.11, 'triangle');
+      }
+    } catch (e) {}
   }
-  function setTimer(root, plan, onDone) {
-    let [sets, work, rest] = plan;
+
+  // ---- 声乐播报文本清洗器（彻底杜绝把 rrr/brrr/sss/mmm 念成英文字母的社死尴尬）----
+  function sanitizeVocalText(raw) {
+    return String(raw || '')
+      .replace(/[「“"'『]?\s*b+r{2,}\s*[」”"'』]?/gi, '均匀唇颤')
+      .replace(/[「“"'『]?\s*r{2,}\s*[」”"'』]?/gi, '舌尖弹颤')
+      .replace(/[「“"'『]?\s*s{2,}\s*[」”"'』]?/gi, '平稳吐气')
+      .replace(/[「“"'『]?\s*m{2,}\s*[」”"'』]?/gi, '闭口轻哼')
+      .replace(/[「“"'『]?\s*ng\s*[」”"'』]?/gi, '鼻腔轻哼')
+      .replace(/[「“"'『]?\s*z{2,}\s*[」”"'』]?/gi, '带声吐气')
+      .replace(/→/g, '，接着')
+      .replace(/×/g, '乘以')
+      .replace(/[（）()【】\[\]「」『』]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // ---- 严肃女声教练真人音色包（38 条精准短口令，按动作 ID 严格 1 对 1 绑定，零模糊猜测）----
+  const COACH_CLIPS = {
+    prep: '准备，调整姿势，肩膀下沉。',
+    go_321: '三、二、一，开始。',
+    cd_321: '三、二、一。',
+    next_go: '准备下一组，三、二、一，继续。',
+    switch_321: '好，换另一侧，准备，三、二、一，继续。',
+    next_ex_prep: '本项完成，休息十秒，准备下一项。',
+    chain_done: '整套开嗓串烧全部完成，可以开始练歌了。',
+    resume: '继续。',
+    rest_10: '好，停。休息十秒，放松。',
+    rest_15: '好，停。休息十五秒，放松喉部。',
+    rest_20: '好，停。休息二十秒，调整呼吸。',
+    rest_25: '好，停。休息二十五秒，彻底放松。',
+    rest_generic: '好，停，休息。',
+    rest_add10: '休息延长十秒。',
+    done: '本项练习结束，做得很好。',
+    cue_breath: '气息稳住，不要憋气。',
+    cue_shoulder: '肩膀放松下沉，不要耸肩。',
+    cue_jaw: '下颌松开，不要咬紧牙关。',
+    cue_throat: '喉部保持放松，不要挤嗓子。',
+    cue_core: '核心收稳，用气息支撑。',
+    cue_halfway: '过半了，保持稳定，别松懈。',
+    cue_tongue_trill: '均匀送气，稳定做舌尖弹颤。',
+    cue_lip_trill: '嘴唇放松，均匀送气做唇颤。',
+    cue_lip_cheek: '气流稳住，脸颊不要鼓气。',
+    cue_neck_fwd: '保持头部中立，脖子不要往前伸。',
+    cue_straw: '顺着吸管均匀送气，气流保持稳定。',
+    cue_s_breath: '牙缝均匀吐气，保持平稳气流。',
+    cue_rib_breath: '肋骨向两侧扩张，吸气不耸肩。',
+    cue_humming: '闭口轻哼，感受鼻梁和面罩震动。',
+    cue_neck: '动作放慢，拉长颈侧，不要甩头。',
+    cue_tongue_back: '喉部保持放松，舌根不要后缩。',
+    cue_yawn_drop: '喉位放低，轻轻叹气。',
+    cue_pitch: '听准音高，声音向前送。',
+    cue_no_lift: '气息稳住，不要抬喉。',
+    cue_low_open: '声音往下沉，喉咙保持打开不压喉。',
+    cue_channel_safe: '集中控制通道，一旦喉咙发痒立刻停止。',
+    cue_articulate: '颗粒清晰，先慢后快，不要含糊。',
+    cue_posture: '脊柱立直，呼吸匀速，不要耸肩。'
+  };
+
+  // 严格白名单 1：全库仅这 6 个单侧拉伸动作允许中途触发「3秒换边缓冲 + 换另一侧」
+  const BILATERAL_EX_IDS = new Set([
+    'neck', 'body_trapdrop', 'body_wallchest', 'body_openbook', 'body_childside', 'body_calfStretch'
+  ]);
+
+  // 严格白名单 2：一口气长音/控气/吸管类动作，中途保持静默不插话，仅在开场和结尾给指令
+  const QUIET_MID_EX_IDS = new Set([
+    'sustain', 'messa', 'hiss', 'sss-pulse', 'seal-tone',
+    'straw', 'straw-glide', 'straw-water', 'straw-song',
+    'count', 'suspend', 'phrase-grow'
+  ]);
+
+  // 严格 1 对 1 动作 ID -> 专属口令映射（零正则猜测，绝不串台）
+  const EXERCISE_COACH_MAP = {
+    'neck':         { start: 'cue_neck',         mid: null,               late: 'cue_shoulder' },
+    'jaw':          { start: 'cue_jaw',          mid: null,               late: 'cue_tongue_back' },
+    'yawn':         { start: 'cue_yawn_drop',    mid: null,               late: 'cue_throat' },
+    'cooldown':     { start: 'cue_yawn_drop',    mid: null,               late: 'cue_throat' },
+    'lip-trill':    { start: 'cue_lip_trill',    mid: 'cue_lip_cheek',    late: 'cue_neck_fwd' },
+    'tongue-trill': { start: 'cue_tongue_trill', mid: 'cue_breath',       late: 'cue_throat' },
+    'straw':        { start: 'cue_straw',        mid: null,               late: null },
+    'straw-glide':  { start: 'cue_straw',        mid: null,               late: null },
+    'straw-water':  { start: 'cue_straw',        mid: null,               late: null },
+    'straw-song':   { start: 'cue_straw',        mid: null,               late: null },
+    'hum':          { start: 'cue_humming',      mid: 'cue_jaw',          late: 'cue_throat' },
+    'hum-vowel':    { start: 'cue_humming',      mid: 'cue_jaw',          late: 'cue_throat' },
+    'ng-glide':     { start: 'cue_humming',      mid: 'cue_jaw',          late: 'cue_throat' },
+    'nasal-check':  { start: 'cue_humming',      mid: 'cue_jaw',          late: 'cue_throat' },
+    'hiss':         { start: 'cue_s_breath',     mid: null,               late: null },
+    'sss-pulse':    { start: 'cue_s_breath',     mid: null,               late: null },
+    'seal-tone':    { start: 'cue_s_breath',     mid: null,               late: null },
+    'rib-breath':   { start: 'cue_rib_breath',   mid: 'cue_core',         late: 'cue_shoulder' },
+    'count':        { start: 'cue_rib_breath',   mid: null,               late: null },
+    'breath-phrase':{ start: 'cue_rib_breath',   mid: 'cue_core',         late: 'cue_shoulder' },
+    'suspend':      { start: 'cue_rib_breath',   mid: null,               late: null },
+    'catch-breath': { start: 'cue_rib_breath',   mid: 'cue_shoulder',     late: 'cue_throat' },
+    'phrase-end':   { start: 'cue_breath',       mid: 'cue_core',         late: 'cue_throat' },
+    'phrase-grow':  { start: 'cue_breath',       mid: null,               late: null },
+    'low-check':    { start: 'cue_low_open',     mid: null,               late: 'cue_throat' },
+    'speak-down':   { start: 'cue_low_open',     mid: null,               late: 'cue_throat' },
+    'fry-low':      { start: 'cue_low_open',     mid: null,               late: 'cue_throat' },
+    'low-solid':    { start: 'cue_low_open',     mid: null,               late: 'cue_throat' },
+    'low-airy':     { start: 'cue_low_open',     mid: null,               late: 'cue_throat' },
+    'twang':        { start: 'cue_channel_safe', mid: null,               late: 'cue_throat' },
+    'twang-apply':  { start: 'cue_channel_safe', mid: null,               late: 'cue_throat' },
+    'rasp':         { start: 'cue_channel_safe', mid: null,               late: 'cue_throat' },
+    'rasp2':        { start: 'cue_channel_safe', mid: null,               late: 'cue_throat' },
+    'rasp3':        { start: 'cue_channel_safe', mid: null,               late: 'cue_throat' },
+    'whistle':      { start: 'cue_channel_safe', mid: null,               late: 'cue_throat' },
+    'opera-cn':     { start: 'cue_channel_safe', mid: null,               late: 'cue_throat' },
+    'staccato':     { start: 'cue_articulate',   mid: 'cue_core',         late: 'cue_jaw' },
+    'runs':         { start: 'cue_articulate',   mid: 'cue_jaw',          late: 'cue_throat' },
+    'onset':        { start: 'cue_articulate',   mid: null,               late: 'cue_throat' },
+    'onset-types':  { start: 'cue_articulate',   mid: null,               late: 'cue_throat' },
+    'twister':      { start: 'cue_articulate',   mid: 'cue_jaw',          late: 'cue_breath' },
+    'syllable':     { start: 'cue_articulate',   mid: 'cue_jaw',          late: 'cue_breath' },
+    'riff3':        { start: 'cue_articulate',   mid: 'cue_jaw',          late: 'cue_throat' },
+    'riff-penta':   { start: 'cue_articulate',   mid: 'cue_jaw',          late: 'cue_throat' },
+    'riff-copy':    { start: 'cue_articulate',   mid: 'cue_jaw',          late: 'cue_throat' },
+    'siren':        { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'wu-bridge':    { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'five-scale':   { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'arpeggio':     { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'vowel-mod':    { start: 'cue_pitch',        mid: 'cue_jaw',          late: 'cue_throat' },
+    'sustain':      { start: 'cue_pitch',        mid: null,               late: null },
+    'messa':        { start: 'cue_pitch',        mid: null,               late: null },
+    'slow-scale':   { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'chest':        { start: 'cue_pitch',        mid: 'cue_core',         late: 'cue_throat' },
+    'head':         { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'flip':         { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'fry':          { start: 'cue_yawn_drop',    mid: null,               late: 'cue_throat' },
+    'mix-light':    { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'mix-breathy':  { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'mix-balanced': { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'mix-strong':   { start: 'cue_pitch',        mid: 'cue_core',         late: 'cue_throat' },
+    'mix-ladder':   { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'vibrato':      { start: 'cue_pitch',        mid: 'cue_breath',       late: 'cue_throat' },
+    'breathy-tone': { start: 'cue_pitch',        mid: 'cue_breath',       late: 'cue_throat' },
+    'flip-orn':     { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'slides':       { start: 'cue_pitch',        mid: 'cue_no_lift',      late: 'cue_throat' },
+    'rnb-rhythm':   { start: 'cue_articulate',   mid: 'cue_breath',       late: 'cue_jaw' },
+    'body_trapdrop':    { start: 'cue_neck',       mid: null,           late: 'cue_shoulder' },
+    'body_jawrelax':    { start: 'cue_jaw',        mid: null,           late: 'cue_tongue_back' },
+    'body_breath90':    { start: 'cue_rib_breath', mid: 'cue_core',     late: 'cue_shoulder' },
+    'body_deadbug':     { start: 'cue_core',       mid: 'cue_breath',   late: 'cue_halfway' },
+    'body_birddog':     { start: 'cue_core',       mid: 'cue_breath',   late: 'cue_halfway' },
+    'body_glute':       { start: 'cue_core',       mid: 'cue_breath',   late: 'cue_halfway' },
+    'body_heelSquat':   { start: 'cue_core',       mid: 'cue_breath',   late: 'cue_posture' },
+    'body_openbook':    { start: 'cue_posture',    mid: null,           late: 'cue_breath' },
+    'body_childside':   { start: 'cue_posture',    mid: null,           late: 'cue_breath' },
+    'body_wallchest':   { start: 'cue_shoulder',   mid: null,           late: 'cue_breath' },
+    'body_calfStretch': { start: 'cue_posture',    mid: null,           late: 'cue_breath' },
+    'body_catcow':      { start: 'cue_posture',    mid: 'cue_breath',   late: 'cue_shoulder' },
+    'body_wallangel':   { start: 'cue_posture',    mid: 'cue_shoulder', late: 'cue_breath' },
+    'body_legsWall':    { start: 'cue_breath',     mid: null,           late: 'cue_shoulder' },
+    'body_anklePump':   { start: 'cue_breath',     mid: null,           late: null },
+    'body_bdjSky':      { start: 'cue_posture',    mid: 'cue_breath',   late: 'cue_shoulder' },
+    'body_bdjSpleen':   { start: 'cue_posture',    mid: 'cue_breath',   late: 'cue_shoulder' }
+  };
+
+  let _coachAudioEl = null;
+  let _coachSpeaking = false;
+  let _coachPackAvailable = null;
+
+  async function probeCoachAudioPack() {
+    if (_coachPackAvailable !== null) return _coachPackAvailable;
+    try {
+      const resp = await fetch('audio/coach/go_321.mp3', { method: 'HEAD', cache: 'no-cache' });
+      _coachPackAvailable = !!(resp && resp.ok);
+    } catch (e) {
+      _coachPackAvailable = false;
+    }
+    return _coachPackAvailable;
+  }
+
+  function stopVocalCoach() {
+    _coachSpeaking = false;
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+    if (_coachAudioEl) {
+      try { _coachAudioEl.pause(); _coachAudioEl.src = ''; } catch (e) {}
+      _coachAudioEl = null;
+    }
+  }
+
+  async function vocalCoachSpeak(text, rate = 1.02) {
+    const clean = sanitizeVocalText(text);
+    if (!clean) return;
+    _coachSpeaking = true;
+    try {
+      const plugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : null;
+      if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.speak === 'function') {
+        const res = await plugins.FocusGuard.speak({ text: clean, lang: 'zh-CN', rate: Number(rate) || 1.02 });
+        if (res && res.spoken) return;
+      }
+    } catch (e) {}
+    if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        const zhVoice = voices.find(v => (v.lang || '').toLowerCase().startsWith('zh'));
+        if (zhVoice || voices.length > 0) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(clean);
+          u.lang = 'zh-CN';
+          u.rate = rate;
+          u.pitch = 0.98;
+          if (zhVoice) u.voice = zhVoice;
+          u.onend = () => { _coachSpeaking = false; };
+          u.onerror = () => { _coachSpeaking = false; };
+          window.speechSynthesis.speak(u);
+          return;
+        }
+      } catch (e) {}
+    }
+    try {
+      if (_coachAudioEl) { try { _coachAudioEl.pause(); } catch (e) {} }
+      const url = `https://fanyi.baidu.com/gettts?lan=zh&text=${encodeURIComponent(clean.slice(0, 180))}&spd=5&source=web`;
+      const a = new Audio(url);
+      a.volume = typeof getVolGain === 'function' ? getVolGain() : 0.92;
+      _coachAudioEl = a;
+      a.onended = () => { _coachSpeaking = false; };
+      a.play().catch(() => { _coachSpeaking = false; });
+    } catch (e) { _coachSpeaking = false; }
+  }
+
+  function playCoachClip(clipId, fallbackText = '') {
+    const labelText = fallbackText || COACH_CLIPS[clipId] || '';
+    if (_coachPackAvailable === false) {
+      if (labelText) vocalCoachSpeak(labelText, 1.02);
+      return;
+    }
+    stopVocalCoach();
+    _coachSpeaking = true;
+    const url = `audio/coach/${clipId}.mp3`;
+    const a = new Audio(url);
+    a.volume = typeof getVolGain === 'function' ? getVolGain() : 0.95;
+    _coachAudioEl = a;
+    let failed = false;
+    const onFail = () => {
+      if (failed) return;
+      failed = true;
+      _coachSpeaking = false;
+      if (_coachPackAvailable === null) _coachPackAvailable = false;
+      if (labelText) vocalCoachSpeak(labelText, 1.02);
+    };
+    a.onplaying = () => { _coachPackAvailable = true; };
+    a.onended = () => { _coachSpeaking = false; };
+    a.onerror = onFail;
+    a.play().catch(onFail);
+  }
+
+  window.vocalCoachSpeak = vocalCoachSpeak;
+  window.stopVocalCoach = stopVocalCoach;
+  window.playCoachClip = playCoachClip;
+
+  function resolveExerciseRestSec(planRest, exMeta) {
+    if (typeof planRest === 'number' && planRest > 0) return planRest;
+    const tag = String((exMeta && (exMeta.cat || exMeta.group || exMeta.name)) || '');
+    if (/高音|混声|强声|核心|死虫|支撑|胸腹|体能/.test(tag)) return 25;
+    if (/闭合|共鸣|哼鸣|唇颤|呼吸|气息|音准|音阶/.test(tag)) return 15;
+    return 10;
+  }
+
+  function pickExerciseCoachCues(exMeta, workSec) {
+    const id = (exMeta && exMeta.id) || '';
+    const isQuietMid = QUIET_MID_EX_IDS.has(id);
+    const isBilateral = BILATERAL_EX_IDS.has(id);
+    const cfg = EXERCISE_COACH_MAP[id] || { start: 'cue_posture', mid: null, late: 'cue_breath' };
+    const schedule = [];
+    if (cfg.start) schedule.push({ at: 2, clip: cfg.start });
+    if (!isQuietMid && !isBilateral) {
+      if (workSec >= 24 && cfg.mid) {
+        schedule.push({ at: Math.floor(workSec * 0.48), clip: cfg.mid });
+      }
+      if (workSec >= 34 && cfg.late) {
+        schedule.push({ at: Math.floor(workSec * 0.76), clip: cfg.late });
+      }
+    } else if (isBilateral && workSec >= 34 && cfg.late) {
+      schedule.push({ at: Math.floor(workSec * 0.76), clip: cfg.late });
+    }
+    return { schedule, isBilateral, isQuietMid };
+  }
+
+  function restClipForSec(sec) {
+    if (sec <= 12) return 'rest_10';
+    if (sec <= 17) return 'rest_15';
+    if (sec <= 22) return 'rest_20';
+    if (sec <= 28) return 'rest_25';
+    return 'rest_generic';
+  }
+
+  function setTimer(root, plan, onDone, exMeta = null, opts = {}) {
+    let [sets, work, rawRest] = plan;
     if (periodOn()) work = Math.round(work * 0.7);
-    root.innerHTML = `<div class="timer"><p class="muted" id="tm-label">共 ${sets} 组 × ${work} 秒${rest ? `，组间休息 ${rest} 秒` : ''}</p>
-      <p class="big" id="tm-clock">${work} 秒</p><div class="bar"><span></span></div>
-      <div class="row"><button class="primary" id="tm-go">开始计时</button></div></div>`;
+    let rest = sets > 1 ? resolveExerciseRestSec(rawRest, exMeta) : 0;
+    const stepsList = Array.isArray(exMeta && exMeta.steps) ? exMeta.steps.filter(Boolean) : [];
+    const exName = (exMeta && exMeta.name) ? exMeta.name : '当前练习';
+    const exFeel = (exMeta && exMeta.feel) ? exMeta.feel : '';
+    const exErr = Array.isArray(exMeta && exMeta.errors) && exMeta.errors.length ? exMeta.errors[0]
+                : (Array.isArray(exMeta && exMeta.err) && exMeta.err.length ? exMeta.err[0] : '');
+    const id = (exMeta && exMeta.id) || '';
+    const isBilateral = BILATERAL_EX_IDS.has(id);
+    const isQuietMid = QUIET_MID_EX_IDS.has(id);
+
+    const ruleHint = isQuietMid
+      ? '🤫 长音静默护航：中途不插话，仅开头/结尾提醒'
+      : (isBilateral ? '↔️ 单侧拉伸：中点自动停表 3 秒缓冲换边' : '🎹 播放伴奏时中途自动静音不抢音');
+
+    root.innerHTML = `<div class="timer" style="display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+        <p class="muted" id="tm-label" style="margin:0;">共 ${sets} 组 × ${work} 秒${rest ? `，按本项标准组间休息 ${rest} 秒` : ''}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span id="tm-pack-pill" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FAF6F0;border:1px solid rgba(0,0,0,0.12);color:#7D7267;">检测女声包…</span>
+          <button type="button" id="tm-test-voice" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid rgba(0,0,0,0.12);background:#fff;cursor:pointer;">🔊 试听女声</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+        <span style="font-size:11px;color:#7D7267;">${ruleHint}</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <select id="tm-voice-mode" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid rgba(194,107,74,0.35);background:rgba(194,107,74,0.12);color:#7A341E;cursor:pointer;">
+            <option value="coach">🎙️ 严肃女声口令 + 提示音</option>
+            <option value="chime">🔔 仅柔和提示音（无语音）</option>
+          </select>
+          <button type="button" id="tm-read-guide" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid rgba(0,0,0,0.12);background:#fff;cursor:pointer;">🔊 听动作要领</button>
+        </div>
+      </div>
+      <div id="tm-cue-banner" style="display:none;font-size:12px;font-weight:700;color:#8E3B25;background:rgba(194,107,74,0.12);border-radius:12px;padding:8px 12px;"></div>
+      <p class="big" id="tm-clock" style="margin:0;">${work} 秒</p>
+      <div class="bar"><span></span></div>
+      <div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <button class="primary" id="tm-go">开始计时</button>
+        <button type="button" id="tm-skip-rest" style="display:none;font-size:12px;font-weight:700;padding:8px 12px;border-radius:12px;border:1px solid rgba(0,0,0,0.15);background:#fff;cursor:pointer;">⏭ 跳过休息</button>
+        <button type="button" id="tm-add-rest" style="display:none;font-size:12px;font-weight:700;padding:8px 12px;border-radius:12px;border:1px solid rgba(0,0,0,0.15);background:#fff;cursor:pointer;">+10秒休息</button>
+      </div>
+    </div>`;
+
     const label = root.querySelector('#tm-label'), clock = root.querySelector('#tm-clock');
     const bar = root.querySelector('.bar span'), go = root.querySelector('#tm-go');
-    let iv = 0, set = 1, phase = 'work', left = work, paused = false;
-    const total = sets * work + (sets - 1) * rest;
+    const voiceModeEl = root.querySelector('#tm-voice-mode');
+    const readBtn = root.querySelector('#tm-read-guide');
+    const cueBanner = root.querySelector('#tm-cue-banner');
+    const skipRestBtn = root.querySelector('#tm-skip-rest');
+    const addRestBtn = root.querySelector('#tm-add-rest');
+    const packPill = root.querySelector('#tm-pack-pill');
+    const testVoiceBtn = root.querySelector('#tm-test-voice');
+
+    probeCoachAudioPack().then(ok => {
+      if (!packPill) return;
+      if (ok) {
+        packPill.textContent = '✨ 真人女声包已就绪';
+        packPill.style.background = 'rgba(77,124,95,0.14)';
+        packPill.style.borderColor = 'rgba(77,124,95,0.38)';
+        packPill.style.color = '#2F6143';
+      } else {
+        packPill.textContent = '⚙️ 暂用系统语音（传完语音yml自动升级）';
+        packPill.style.background = 'rgba(217,119,87,0.12)';
+        packPill.style.borderColor = 'rgba(217,119,87,0.35)';
+        packPill.style.color = '#9B4527';
+      }
+    });
+    if (testVoiceBtn) {
+      testVoiceBtn.onclick = () => {
+        playCoachClip('go_321');
+        if (cueBanner) {
+          cueBanner.style.display = 'block';
+          cueBanner.textContent = `🔊 试听：${COACH_CLIPS.go_321}`;
+        }
+      };
+    }
+
+    let iv = 0, set = 1, phase = 'idle', left = work, paused = false;
+    let total = sets * work + Math.max(0, sets - 1) * rest;
     let elapsed = 0;
-    const show = () => {
-      label.textContent = phase === 'work' ? `第 ${set}/${sets} 组 · 练习` : `第 ${set}/${sets} 组后 · 休息`;
-      clock.textContent = left + ' 秒';
-      bar.style.width = (elapsed / total) * 100 + '%';
+    let syncAudioEl = null, syncAudioUrl = null;
+    let cueInfo = { schedule: [], isBilateral, isQuietMid };
+    let switchedThisSet = false, savedWorkLeft = 0;
+
+    const isVoiceOn = () => !voiceModeEl || voiceModeEl.value === 'coach';
+    const isAccompActive = () => !!(VL.accomp && typeof VL.accomp.isPlaying === 'function' && VL.accomp.isPlaying());
+
+    const fireCoachCue = (clipId, displayOverride = '', isMidCue = false) => {
+      const txt = displayOverride || COACH_CLIPS[clipId] || '';
+      if (isMidCue && isAccompActive()) {
+        if (cueBanner) {
+          cueBanner.style.display = 'block';
+          cueBanner.textContent = `🎹 伴奏进行中（静音提示）：${txt}`;
+        }
+        return;
+      }
+      if (cueBanner) {
+        cueBanner.style.display = txt ? 'block' : 'none';
+        cueBanner.textContent = txt ? `🎯 口令：${txt}` : '';
+      }
+      if (isVoiceOn() && clipId) {
+        playCoachClip(clipId, txt);
+      }
     };
-    go.onclick = () => {
-      if (iv) { paused = !paused; go.textContent = paused ? '继续' : '暂停'; return; }
-      go.textContent = '暂停'; beep(880); show();
+
+    const stopSyncAudio = () => {
+      if (syncAudioEl) { try { syncAudioEl.pause(); syncAudioEl.currentTime = 0; } catch (e) {} syncAudioEl = null; }
+      if (syncAudioUrl) { try { URL.revokeObjectURL(syncAudioUrl); } catch (e) {} syncAudioUrl = null; }
+    };
+
+    if (readBtn) {
+      readBtn.onclick = () => {
+        if (_coachSpeaking) {
+          stopVocalCoach();
+          readBtn.textContent = '🔊 听动作要领';
+          return;
+        }
+        const parts = [`${exName}。`];
+        if (exMeta && exMeta.goal) parts.push(`目标：${exMeta.goal}。`);
+        if (stepsList.length) parts.push(stepsList.map((s, i) => `第${i + 1}步，${s}`).join('。') + '。');
+        if (exFeel) parts.push(`正确体感：${exFeel}。`);
+        if (exErr) parts.push(`注意避免：${exErr}。`);
+        readBtn.textContent = '⏹ 停止朗读';
+        vocalCoachSpeak(parts.join(''), 1.0);
+        setTimeout(() => { if (!_coachSpeaking && readBtn) readBtn.textContent = '🔊 听动作要领'; }, 2500);
+      };
+    }
+
+    const show = () => {
+      if (phase === 'prep') {
+        label.textContent = `准备开始 · 第 ${set}/${sets} 组`;
+        clock.textContent = `准备 ${left}`;
+      } else if (phase === 'switch') {
+        label.textContent = `↔️ 换另一侧缓冲（不扣练习时长）`;
+        clock.textContent = `换边 ${left}`;
+      } else if (phase === 'work') {
+        label.textContent = `第 ${set}/${sets} 组 · 练习中`;
+        clock.textContent = left + ' 秒';
+      } else if (phase === 'rest') {
+        label.textContent = `第 ${set}/${sets} 组完成 · 组间休息`;
+        clock.textContent = `休息 ${left} 秒`;
+      }
+      bar.style.width = Math.min(100, (elapsed / Math.max(1, total)) * 100) + '%';
+      const inRest = phase === 'rest';
+      if (skipRestBtn) skipRestBtn.style.display = inRest ? 'inline-block' : 'none';
+      if (addRestBtn) addRestBtn.style.display = inRest ? 'inline-block' : 'none';
+    };
+
+    if (skipRestBtn) {
+      skipRestBtn.onclick = () => {
+        if (phase !== 'rest') return;
+        elapsed += left;
+        set++;
+        startWorkPhase();
+      };
+    }
+    if (addRestBtn) {
+      addRestBtn.onclick = () => {
+        if (phase !== 'rest') return;
+        left += 10;
+        total += 10;
+        show();
+        fireCoachCue('rest_add10');
+      };
+    }
+
+    const startWorkPhase = async () => {
+      phase = 'work';
+      left = work;
+      switchedThisSet = false;
+      cueInfo = pickExerciseCoachCues(exMeta, work);
+      beep(880, 'start');
+      let usedCustomSync = false;
+      if (exMeta && exMeta.id && S.getDemoItems) {
+        try {
+          const items = await S.getDemoItems(exMeta.id);
+          const synced = items.find(it => it && it.syncWithTimer && it.kind !== 'video' && it.blob);
+          if (synced) {
+            stopSyncAudio();
+            syncAudioUrl = URL.createObjectURL(synced.blob);
+            syncAudioEl = new Audio(syncAudioUrl);
+            syncAudioEl.volume = typeof getVolGain === 'function' ? getVolGain() : 0.95;
+            syncAudioEl.play().catch(() => {});
+            usedCustomSync = true;
+            if (cueBanner) {
+              cueBanner.style.display = 'block';
+              cueBanner.textContent = `🎧 同步播放自定义音频指令：${synced.title}`;
+            }
+          }
+        } catch (e) {}
+      }
+      if (!usedCustomSync && set > 1 && cueBanner) {
+        cueBanner.style.display = 'block';
+        cueBanner.textContent = `🎯 第 ${set}/${sets} 组开始`;
+      }
+      show();
+    };
+
+    const startNow = () => {
+      if (iv) {
+        paused = !paused;
+        go.textContent = paused ? '继续' : '暂停';
+        if (paused) {
+          stopVocalCoach();
+          if (syncAudioEl) try { syncAudioEl.pause(); } catch (e) {}
+        } else {
+          if (syncAudioEl) try { syncAudioEl.play(); } catch (e) {}
+          fireCoachCue('resume');
+        }
+        return;
+      }
+      go.textContent = '暂停';
+      phase = 'prep';
+      left = 3;
+      set = 1;
+      elapsed = 0;
+      beep(660, 'tick');
+      fireCoachCue('go_321', '准备，三、二、一，开始。', false);
+      show();
       iv = setInterval(() => {
         if (paused) return;
-        left--; elapsed++;
+        left--;
+        if (phase === 'prep') {
+          if (left > 0) { beep(660, 'tick'); show(); return; }
+          startWorkPhase();
+          return;
+        }
+        if (phase === 'switch') {
+          if (left > 0) { beep(660, 'tick'); show(); return; }
+          phase = 'work';
+          left = savedWorkLeft;
+          beep(880, 'start');
+          show();
+          return;
+        }
+        elapsed++;
+        if (phase === 'work') {
+          const workElapsed = work - left;
+          if (cueInfo.isBilateral && !switchedThisSet && work >= 20 && workElapsed === Math.floor(work / 2)) {
+            switchedThisSet = true;
+            savedWorkLeft = left;
+            phase = 'switch';
+            left = 3;
+            beep(520, 'rest');
+            fireCoachCue('switch_321', '好，换另一侧，准备，三、二、一，继续。', false);
+            show();
+            return;
+          }
+          if (!syncAudioEl) {
+            const hit = cueInfo.schedule.find(s => s.at === workElapsed);
+            if (hit) fireCoachCue(hit.clip, '', true);
+          }
+          if (left === 3) { beep(660, 'tick'); if (!syncAudioEl && !isAccompActive()) fireCoachCue('cd_321', '', false); }
+          else if (left === 2 || left === 1) { beep(660, 'tick'); }
+        } else if (phase === 'rest') {
+          if (left === 3) { beep(660, 'tick'); fireCoachCue('next_go', '', false); }
+          else if (left === 2 || left === 1) { beep(660, 'tick'); }
+        }
         if (left > 0) return show();
-        if (phase === 'work' && set < sets && rest) { phase = 'rest'; left = rest; beep(440); }
-        else if (set < sets) { set++; phase = 'work'; left = work; beep(880); }
-        else { clearInterval(iv); iv = 0; beep(660); setTimeout(() => beep(990), 180);
-          label.textContent = '完成'; clock.textContent = '✓'; bar.style.width = '100%'; go.hidden = true;
-          return onDone && onDone(); }
+        if (phase === 'work' && set < sets && rest) {
+          stopSyncAudio();
+          phase = 'rest';
+          left = rest;
+          beep(440, 'rest');
+          fireCoachCue(restClipForSec(rest), `好，停。休息 ${rest} 秒，放松。`, false);
+        } else if (set < sets) {
+          set++;
+          startWorkPhase();
+          return;
+        } else {
+          clearInterval(iv); iv = 0;
+          stopSyncAudio();
+          beep(880, 'done');
+          label.textContent = '全部完成'; clock.textContent = '✓'; bar.style.width = '100%';
+          go.hidden = true;
+          if (skipRestBtn) skipRestBtn.style.display = 'none';
+          if (addRestBtn) addRestBtn.style.display = 'none';
+          if (!opts.suppressDoneVoice) fireCoachCue('done', '', false);
+          return onDone && onDone();
+        }
         show();
       }, 1000);
     };
-    return () => clearInterval(iv);
+
+    go.onclick = startNow;
+    if (opts && opts.autoStart) {
+      setTimeout(() => { if (!iv) startNow(); }, 350);
+    }
+
+    return () => {
+      clearInterval(iv);
+      stopVocalCoach();
+      stopSyncAudio();
+    };
   }
 
-  // ---- 示范音频：优先用 demos/<id>.mp3（随 App 发布），其次用户自己录的（存在本机）----
-  // demos/index.json 列出有示范的动作 id，只请求一次，避免对不存在的文件逐个请求
+  // ---- 多条声乐示范媒体库：支持每个动作上传多条示范视频 + 多条音频指令/伴奏 + 现场录音 ----
   let demoList = null;
   const builtinDemos = () => Promise.resolve([]);
-  async function demoSlot(root, id) {
-    const file = `demos/${id}.mp3`;
-    const builtin = (await builtinDemos()).includes(id);
-    let url = null;
+  async function demoSlot(root, id, exTitle = '') {
+    let activeUrls = [];
+    const clearUrls = () => {
+      activeUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+      activeUrls = [];
+    };
+    const fmtSize = (b) => !b ? '' : b > 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
+
     const render = async () => {
-      if (url) { URL.revokeObjectURL(url); url = null; }
-      const mine = builtin ? null : await S.getDemo(id).catch(() => null);
-      if (mine) url = URL.createObjectURL(mine.blob);
-      root.innerHTML = `<div class="demo"><b>示范</b>
-        ${builtin ? `<audio controls preload="none" src="${file}"></audio>`
-          : mine ? `<audio controls preload="none" src="${url}"></audio><span class="muted">你录的示范</span>
-            <button class="link" id="dm-del">删除</button>`
-          : `<span class="muted">还没有示范录音。老师或你自己可以录一条，以后练的时候对照。</span>`}
-        ${builtin ? '' : `<button id="dm-rec">${mine ? '重录示范' : '● 录一条示范'}</button><span id="dm-s" class="muted" aria-live="polite"></span>`}</div>`;
-      const rec = root.querySelector('#dm-rec'), del = root.querySelector('#dm-del');
-      if (del) del.onclick = () => { openConfirmModal('删除这条示范？', '删除后可随时重新录制。', async () => { await S.deleteDemo(id); render(); }); };
+      clearUrls();
+      const items = S.getDemoItems ? await S.getDemoItems(id) : [];
+      const listHtml = items.length ? items.map(it => {
+        const url = it.blob ? URL.createObjectURL(it.blob) : '';
+        if (url) activeUrls.push(url);
+        const isVid = it.kind === 'video' || (it.mime && it.mime.startsWith('video/'));
+        const badge = isVid ? '📹 示范视频' : (it.kind === 'record' ? '🎙️ 现场录音' : '🎧 音频指令');
+        const safeTitle = (typeof escapeHtml === 'function') ? escapeHtml(it.title || badge) : (it.title || badge);
+        return `
+          <div style="background:#fff;border:1px solid rgba(110,94,79,0.18);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(194,107,74,0.12);color:#9B4527;">${badge}</span>
+                <span style="font-size:12px;font-weight:700;color:#2E2924;word-break:break-all;">${safeTitle}</span>
+                <span style="font-size:11px;color:#7D7267;">${fmtSize(it.size || (it.blob && it.blob.size))}</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                ${!isVid ? `<button type="button" data-sync="${it.id}" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid ${it.syncWithTimer ? '#4D7C5F' : 'rgba(0,0,0,0.14)'};background:${it.syncWithTimer ? 'rgba(77,124,95,0.14)' : '#FAF6F0'};color:${it.syncWithTimer ? '#2F6143' : '#574E45'};cursor:pointer;">${it.syncWithTimer ? '⚡ 已设为计时同步指令' : '⚡ 设为计时同步'}</button>` : ''}
+                <button type="button" data-del="${it.id}" style="font-size:11px;font-weight:700;color:#B84A39;background:transparent;border:none;cursor:pointer;">删除</button>
+              </div>
+            </div>
+            ${isVid
+              ? `<video controls playsinline loop preload="metadata" src="${url}" style="width:100%;max-height:240px;border-radius:12px;background:#111;"></video>`
+              : `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                   <audio controls preload="metadata" src="${url}" data-aud="${it.id}" style="flex:1;min-width:190px;height:36px;"></audio>
+                   <button type="button" data-loop="${it.id}" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:10px;border:1px solid rgba(0,0,0,0.12);background:#FAF6F0;cursor:pointer;">🔁 循环:关</button>
+                   <button type="button" data-rate="${it.id}" data-rval="1" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:10px;border:1px solid rgba(0,0,0,0.12);background:#FAF6F0;cursor:pointer;">1.0x</button>
+                 </div>`
+            }
+          </div>`;
+      }).join('') : `<div class="muted" style="font-size:12px;">还没有绑定示范视频或音频指令。可以上传老师的示范视频、音频口令/伴奏，或直接现场录一条（支持挂多条）。</div>`;
+
+      root.innerHTML = `<div class="demo" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+          <b>🎬 示范视频 & 音频指令库（已存 ${items.length} 条）</b>
+          <span class="muted" style="font-size:11px;">支持多条 · 存在本机离线可用</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:7px 12px;border-radius:12px;background:#2E2924;color:#FAF6F0;cursor:pointer;">
+            <span>📹 上传示范视频</span>
+            <input type="file" id="dm-up-vid" accept="video/*" multiple style="display:none;" />
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:7px 12px;border-radius:12px;background:#C26B4A;color:#fff;cursor:pointer;">
+            <span>🎧 上传音频指令/伴奏</span>
+            <input type="file" id="dm-up-aud" accept="audio/*" multiple style="display:none;" />
+          </label>
+          <button type="button" id="dm-rec" style="font-size:12px;font-weight:700;padding:7px 12px;border-radius:12px;border:1px solid rgba(0,0,0,0.15);background:#fff;cursor:pointer;">● 现场录一条示范</button>
+          <span id="dm-s" class="muted" aria-live="polite" style="font-size:12px;"></span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">${listHtml}</div>
+      </div>`;
+
+      const upVid = root.querySelector('#dm-up-vid');
+      const upAud = root.querySelector('#dm-up-aud');
+      const rec = root.querySelector('#dm-rec');
+
+      if (upVid) {
+        upVid.onchange = async (e) => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          for (const f of files) {
+            await S.addDemoItem(id, { kind: 'video', title: f.name.replace(/\.[^.]+$/, ''), blob: f, mime: f.type || 'video/mp4' });
+          }
+          if (typeof showToast === 'function') showToast(`📹 已绑定 ${files.length} 条示范视频到「${exTitle || '当前练习'}」`, 'success');
+          render();
+        };
+      }
+      if (upAud) {
+        upAud.onchange = async (e) => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          for (const f of files) {
+            await S.addDemoItem(id, { kind: 'audio', title: f.name.replace(/\.[^.]+$/, ''), blob: f, mime: f.type || 'audio/mpeg' });
+          }
+          if (typeof showToast === 'function') showToast(`🎧 已绑定 ${files.length} 条音频指令到「${exTitle || '当前练习'}」`, 'success');
+          render();
+        };
+      }
+      root.querySelectorAll('[data-del]').forEach(btn => {
+        btn.onclick = () => {
+          const delId = btn.getAttribute('data-del');
+          openConfirmModal('删除这条示范媒体？', '删除后可随时重新上传或录制。', async () => {
+            await S.deleteDemo(delId);
+            render();
+          });
+        };
+      });
+      root.querySelectorAll('[data-sync]').forEach(btn => {
+        btn.onclick = async () => {
+          const itemId = btn.getAttribute('data-sync');
+          await S.toggleDemoSync(id, itemId);
+          if (typeof showToast === 'function') showToast('⚡ 已更新计时同步指令音频');
+          render();
+        };
+      });
+      root.querySelectorAll('[data-loop]').forEach(btn => {
+        btn.onclick = () => {
+          const aid = btn.getAttribute('data-loop');
+          const a = root.querySelector(`audio[data-aud="${aid}"]`);
+          if (!a) return;
+          a.loop = !a.loop;
+          btn.textContent = a.loop ? '🔁 循环:开' : '🔁 循环:关';
+        };
+      });
+      root.querySelectorAll('[data-rate]').forEach(btn => {
+        btn.onclick = () => {
+          const aid = btn.getAttribute('data-rate');
+          const a = root.querySelector(`audio[data-aud="${aid}"]`);
+          if (!a) return;
+          const rates = [0.75, 1.0, 1.25];
+          const cur = parseFloat(btn.getAttribute('data-rval') || '1');
+          const next = rates[(rates.indexOf(cur) + 1) % rates.length];
+          a.playbackRate = next;
+          btn.setAttribute('data-rval', String(next));
+          btn.textContent = next.toFixed(2).replace(/\.00$/, '.0') + 'x';
+        };
+      });
       if (rec) {
         let stopFn = null, t0 = 0, iv = 0;
         rec.onclick = async () => {
@@ -7448,12 +8237,14 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           }
           clearInterval(iv);
           const blob = await stopFn(); stopFn = null;
-          await S.saveDemo(id, blob); render();
+          const nowStr = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+          await S.addDemoItem(id, { kind: 'record', title: `现场示范 (${nowStr})`, blob, mime: blob.type || 'audio/webm' });
+          render();
         };
       }
     };
     await render();
-    return () => { if (url) URL.revokeObjectURL(url); };
+    return () => { clearUrls(); };
   }
 
   VL.trainer = { demoSlot, accomp: (root, pattern, start, id) => VL.accomp.mount(root, pattern, start, id), setTimer, lv, periodOn };
@@ -8019,7 +8810,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     let vlTrainCat = '全部';
     let vlMistakeCat = '全部';
     let vlLiveMeterOff = null;
-    let vlActiveExCleanup = [];
+    let vlActiveExCleanup = []; if (window._vocalChainState && window._vocalChainState.transitionTimer) { clearTimeout(window._vocalChainState.transitionTimer); window._vocalChainState.transitionTimer = null; window._vocalChainState.active = false; const cb = document.getElementById('vl-chain-banner'); if (cb) cb.classList.add('hidden'); }
     let vlActiveExObj = null;
     let vlActiveTestObj = null;
     let vlTestStopResolve = null;
@@ -8178,11 +8969,15 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       }).join('');
     }
 
-    function openVlExerciseModal(exId) {
+    function _cleanupVlExResourcesOnly() {
+      vlActiveExCleanup.forEach(fn => { try { fn(); } catch (e) {} });
+      vlActiveExCleanup = [];
+    }
+    function openVlExerciseModal(exOrId) {
       const all = [...(VL.vocalEx || []), ...(VL.techEx || [])];
-      const ex = all.find(x => x.id === exId);
-      if (!ex) return;
-      closeVlExerciseModal();
+      const ex = (exOrId && typeof exOrId === 'object') ? exOrId : all.find(x => x.id === exOrId);
+      if (!ex) { if (typeof showToast === 'function') showToast('未找到该练习项目', 'warn'); return; }
+      _cleanupVlExResourcesOnly();
       vlActiveExObj = ex;
 
       const pLabel = ex.period === 'ok' ? '🌸 经期可照常' : ex.period === 'less' ? '🌸 经期减量（时长缩短，不降调）' : '🚫 经期建议暂停';
@@ -8219,18 +9014,24 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       const lv = VL.store.state.level || 1;
       const plan = ex.t && (ex.t[lv] || ex.t[1]);
       if (plan) {
+        const inChain = !!(window._vocalChainState && window._vocalChainState.active);
+        const hasMoreInChain = inChain && (window._vocalChainState.idx + 1 < window._vocalChainState.ids.length);
         const stopTm = VL.trainer.setTimer(tmMount, plan, () => {
           VL.store.addSession({ kind: 'practice', ex: ex.id, minutes: Math.max(1, Math.round((plan[0] * plan[1]) / 60)) });
           playQuickFeedbackChime('success');
-          showToast(`🎉 完成「${ex.name}」全部组数！`, 'success');
           autoCompleteTodayVocalTask(ex.name);
-        });
+          if (window._vocalChainState && window._vocalChainState.active) {
+            advanceVocalChainAfterEx();
+          } else {
+            showToast(`🎉 完成「${ex.name}」全部组数！`, 'success');
+          }
+        }, ex, { autoStart: inChain, suppressDoneVoice: hasMoreInChain });
         if (typeof stopTm === 'function') vlActiveExCleanup.push(stopTm);
       }
 
       const dmMount = document.getElementById('vl-ex-demo-mount');
       dmMount.innerHTML = '';
-      VL.trainer.demoSlot(dmMount, ex.id).then(stopDm => {
+      VL.trainer.demoSlot(dmMount, ex.id, ex.name).then(stopDm => {
         if (typeof stopDm === 'function') vlActiveExCleanup.push(stopDm);
       }).catch(() => {});
 
@@ -8244,6 +9045,279 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       document.getElementById('vl-exercise-modal')?.classList.add('hidden');
       releaseWakeLock('vl-exercise');
     }
+    // ---- v5.0 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
+    window._vocalChainState = { active: false, ids: [], idx: 0, transitionTimer: null };
+    window._vocalChainSelected = new Set(['neck', 'jaw', 'lip-trill', 'hum']);
+    window._vocalChainRecommendedAdd = [];
+
+    const VOCAL_CHAIN_PRESETS = {
+      low5:  ['neck', 'jaw', 'lip-trill', 'hum'],
+      full8: ['neck', 'jaw', 'rib-breath', 'lip-trill', 'tongue-trill', 'hum-vowel'],
+      cool5: ['yawn', 'lip-trill', 'cooldown']
+    };
+
+    const CHAIN_WARMUP_IDS = new Set(['neck', 'jaw', 'yawn']);
+    const CHAIN_OPEN_IDS = new Set(['lip-trill', 'tongue-trill', 'straw', 'straw-glide', 'straw-water', 'straw-song', 'hum']);
+    const CHAIN_STAGE_ORDER = {
+      '热身': 1, 'SOVT': 2, '呼吸': 3, '共鸣': 4, '声区基础': 5, '低音': 5,
+      '音域换声': 6, '稳定性': 6, '混声': 7, '灵活性': 7, '咬字': 7,
+      '转音': 8, '风格与演唱': 8, '咽音': 9, '音色与装饰': 9, '哨音': 9, '冷却': 10
+    };
+
+    function _getAllVocalExList() {
+      const raw = [...((window.VL && VL.vocalEx) || []), ...((window.VL && VL.techEx) || [])];
+      const seen = new Set();
+      return raw.filter(x => x && x.id && !seen.has(x.id) && seen.add(x.id));
+    }
+    function _findVlExById(id) {
+      return _getAllVocalExList().find(x => x.id === id) || null;
+    }
+    function _getOrderedChainIds(idSetOrArr) {
+      const list = Array.from(idSetOrArr).map(id => _findVlExById(id)).filter(Boolean);
+      const rank = (ex) => {
+        if (CHAIN_WARMUP_IDS.has(ex.id)) return 10;
+        if (CHAIN_OPEN_IDS.has(ex.id)) return 20;
+        if (ex.id === 'cooldown') return 99;
+        return (CHAIN_STAGE_ORDER[ex.cat] || 6) * 10;
+      };
+      list.sort((a, b) => rank(a) - rank(b));
+      return list.map(x => x.id);
+    }
+
+    function toggleCustomChainBox() {
+      const box = document.getElementById('vl-custom-chain-box');
+      if (!box) return;
+      const willOpen = box.classList.contains('hidden');
+      box.classList.toggle('hidden');
+      if (willOpen) renderVocalChainPicker();
+    }
+
+    function resetVocalChainDefaults() {
+      window._vocalChainSelected = new Set(['neck', 'jaw', 'lip-trill', 'hum']);
+      renderVocalChainPicker();
+    }
+
+    function toggleChainExChoice(exId) {
+      const sel = window._vocalChainSelected;
+      if (sel.has(exId)) {
+        // 护嗓底线：热身至少保留 1 项，开嗓至少保留 1 项
+        if (CHAIN_WARMUP_IDS.has(exId)) {
+          const leftWarm = Array.from(sel).filter(id => id !== exId && CHAIN_WARMUP_IDS.has(id));
+          if (!leftWarm.length) {
+            showToast('🔒 热身（颈肩/下颌/打哈欠）至少保留 1 项，避免冷嗓直唱伤声带', 'warn');
+            renderVocalChainPicker();
+            return;
+          }
+        }
+        if (CHAIN_OPEN_IDS.has(exId)) {
+          const leftOpen = Array.from(sel).filter(id => id !== exId && CHAIN_OPEN_IDS.has(id));
+          if (!leftOpen.length) {
+            showToast('🔒 开嗓（唇颤/舌颤/吸管/哼鸣）至少保留 1 项，先建立气流再练技巧', 'warn');
+            renderVocalChainPicker();
+            return;
+          }
+        }
+        sel.delete(exId);
+      } else {
+        sel.add(exId);
+      }
+      renderVocalChainPicker();
+    }
+
+    function renderVocalChainPicker() {
+      const root = document.getElementById('vl-chain-picker-root');
+      if (!root) return;
+      const all = _getAllVocalExList();
+      const sel = window._vocalChainSelected;
+      // 确保必选底线始终满足
+      if (!Array.from(sel).some(id => CHAIN_WARMUP_IDS.has(id))) sel.add('neck');
+      if (!Array.from(sel).some(id => CHAIN_OPEN_IDS.has(id))) sel.add('lip-trill');
+
+      const groups = [
+        { key: 'warmup', title: '① 热身放松（必选 ≥1 项）', badge: '护嗓必选', items: all.filter(x => CHAIN_WARMUP_IDS.has(x.id)) },
+        { key: 'open',   title: '② 轻开嗓 SOVT（必选 ≥1 项）', badge: '护嗓必选', items: all.filter(x => CHAIN_OPEN_IDS.has(x.id)) },
+      ];
+      const restCats = [...new Set(all.filter(x => !CHAIN_WARMUP_IDS.has(x.id) && !CHAIN_OPEN_IDS.has(x.id)).map(x => x.cat || '其他'))];
+      restCats.forEach(cat => {
+        const items = all.filter(x => !CHAIN_WARMUP_IDS.has(x.id) && !CHAIN_OPEN_IDS.has(x.id) && (x.cat || '其他') === cat);
+        if (items.length) groups.push({ key: 'cat_' + cat, title: `③ 技巧 · ${cat}（${items.length}项）`, badge: '', items });
+      });
+
+      root.innerHTML = groups.map(g => {
+        const pickedInGrp = g.items.filter(x => sel.has(x.id)).length;
+        const isMandatory = g.key === 'warmup' || g.key === 'open';
+        return `
+          <div class="bg-oat/70 border border-line rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-xs text-ink">${escapeHtml(g.title)}</span>
+              <span class="text-[11px] font-bold ${isMandatory ? 'text-terra' : 'text-muted'}">${g.badge ? g.badge + ' · ' : ''}已选 ${pickedInGrp} 项</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${g.items.map(ex => {
+                const active = sel.has(ex.id);
+                return `<button type="button" onclick="toggleChainExChoice('${ex.id}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${active ? 'bg-terra text-white border-terra shadow-sm' : 'bg-card text-ink border-line hover:border-terra/50'}">${active ? '✓ ' : ''}${escapeHtml(ex.name)}</button>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }).join('');
+
+      updateVocalChainAdvisor();
+    }
+
+    function updateVocalChainAdvisor() {
+      const sel = window._vocalChainSelected;
+      const orderedIds = _getOrderedChainIds(sel);
+      const exObjs = orderedIds.map(id => _findVlExById(id)).filter(Boolean);
+      const lv = (window.VL && VL.store && VL.store.state && VL.store.state.level) || 1;
+      let totalSec = 0;
+      exObjs.forEach((ex, i) => {
+        const p = (ex.t && (ex.t[lv] || ex.t[1])) || [1, 45, 0];
+        totalSec += p[0] * p[1] + Math.max(0, p[0] - 1) * (p[2] || 15);
+        if (i < exObjs.length - 1) totalSec += 10;
+      });
+      const mins = Math.max(1, Math.round(totalSec / 60));
+
+      const advice = [];
+      const toAdd = new Set();
+      const hasCat = (cats) => exObjs.some(x => cats.includes(x.cat));
+      const hasIdPrefix = (pfs) => exObjs.some(x => pfs.some(p => x.id.startsWith(p)));
+
+      // 针对不同主攻技巧给出专业护嗓与过渡建议
+      if (hasCat(['混声', '音域换声']) || hasIdPrefix(['mix-', 'siren', 'wu-bridge'])) {
+        if (!sel.has('rib-breath')) toAdd.add('rib-breath');
+        if (!sel.has('wu-bridge') && hasCat(['混声'])) toAdd.add('wu-bridge');
+        if (!sel.has('cooldown')) toAdd.add('cooldown');
+        advice.push('🎯 <b>练混声/换声区建议</b>：先加「肋骨侧向吸气」稳住气柱、用「wu 过换声区」搭桥，练完务必加「练后冷却」。');
+      }
+      if (hasCat(['咽音', '哨音']) || hasIdPrefix(['twang', 'rasp', 'whistle', 'opera'])) {
+        if (!sel.has('yawn')) toAdd.add('yawn');
+        if (!sel.has('straw')) toAdd.add('straw');
+        if (!sel.has('cooldown')) toAdd.add('cooldown');
+        advice.push('⚠️ <b>高负荷音色（咽音/撕裂音/哨音/戏腔）提醒</b>：声带压力较大，建议热身含「打哈欠叹气」+「吸管发声」减压，末尾必须加「练后冷却」，单次总时长控制在 15 分钟内。');
+      }
+      if (hasCat(['低音']) || hasIdPrefix(['low-'])) {
+        if (!sel.has('yawn')) toAdd.add('yawn');
+        if (!sel.has('fry')) toAdd.add('fry');
+        advice.push('🎯 <b>练低音专项建议</b>：配合「打哈欠叹气」和「气泡音」先把喉位自然放低，切忌用力压喉。');
+      }
+      if (hasCat(['转音', '灵活性', '咬字']) || hasIdPrefix(['riff', 'runs', 'staccato', 'twister', 'syllable'])) {
+        if (!sel.has('jaw')) toAdd.add('jaw');
+        advice.push('🎯 <b>练转音/跑句/咬字建议</b>：必须先做「下颌与舌根放松」卸掉咬肌紧张，否则提速容易卡顿。');
+      }
+      if (hasCat(['呼吸', '稳定性']) && !hasCat(['混声', '咽音'])) {
+        if (!sel.has('rib-breath')) toAdd.add('rib-breath');
+        advice.push('🎯 <b>练气息/长音稳定性建议</b>：先做「肋骨侧向吸气」建立侧腰扩张感，再进入长音控气更省力。');
+      }
+      if (mins > 20) {
+        advice.push(`⏱️ <b>时长提醒</b>：当前预计 <b>${mins} 分钟</b>，单次连续练声超过 20 分钟容易声带疲劳，建议精简 1～2 项或拆成上下两轮。`);
+      }
+      if (!advice.length) {
+        advice.push('✅ 当前组合结构均衡（热身 + 开嗓完整），可直接按科学顺序启动闭眼连练。');
+      }
+
+      window._vocalChainRecommendedAdd = Array.from(toAdd).filter(id => !sel.has(id) && !!_findVlExById(id));
+
+      const sumEl = document.getElementById('vl-chain-summary-line');
+      const advEl = document.getElementById('vl-chain-advice-list');
+      const prevEl = document.getElementById('vl-chain-order-preview');
+      const applyBtn = document.getElementById('btn-chain-apply-advice');
+
+      const loadTag = mins <= 15 ? '🟢 护嗓适中' : (mins <= 20 ? '🟡 中高负荷' : '🔴 负荷偏高');
+      if (sumEl) sumEl.textContent = `📊 已选 ${exObjs.length} 项 · 预计 ${mins} 分钟 · ${loadTag}`;
+      if (advEl) advEl.innerHTML = advice.map(a => `<div>${a}</div>`).join('');
+      if (prevEl) prevEl.innerHTML = `<strong class="text-ink">科学执行顺序：</strong>` + exObjs.map((x, i) => `${i + 1}.${escapeHtml(x.name)}`).join(' → ');
+      if (applyBtn) {
+        if (window._vocalChainRecommendedAdd.length) {
+          applyBtn.classList.remove('hidden');
+          const names = window._vocalChainRecommendedAdd.map(id => (_findVlExById(id)?.name || id)).join('、');
+          applyBtn.textContent = `✨ 一键补齐建议项（+${names}）`;
+        } else {
+          applyBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    function applyVocalChainAdvice() {
+      const adds = window._vocalChainRecommendedAdd || [];
+      if (!adds.length) return;
+      adds.forEach(id => window._vocalChainSelected.add(id));
+      renderVocalChainPicker();
+      showToast(`✨ 已按专业建议补齐 ${adds.length} 项并重排科学顺序`, 'success');
+    }
+
+    function startVocalChainPreset(key) {
+      const ids = VOCAL_CHAIN_PRESETS[key] || VOCAL_CHAIN_PRESETS.low5;
+      startVocalChainWithIds(ids);
+    }
+
+    function startCustomVocalChain() {
+      const ordered = _getOrderedChainIds(window._vocalChainSelected);
+      if (!ordered.length) { showToast('请至少勾选 1 个练习项目'); return; }
+      startVocalChainWithIds(ordered);
+    }
+
+    function startVocalChainWithIds(ids) {
+      const valid = ids.filter(id => !!_findVlExById(id));
+      if (!valid.length) { showToast('未找到可串烧的练习项'); return; }
+      if (window._vocalChainState.transitionTimer) clearTimeout(window._vocalChainState.transitionTimer);
+      window._vocalChainState = { active: true, ids: valid, idx: 0, transitionTimer: null };
+      _openCurrentChainItem();
+    }
+
+    function _openCurrentChainItem() {
+      const st = window._vocalChainState;
+      if (!st.active || st.idx >= st.ids.length) return;
+      const exId = st.ids[st.idx];
+      const ex = _findVlExById(exId);
+      if (!ex) { stopVocalChain(); return; }
+      const banner = document.getElementById('vl-chain-banner');
+      const statusEl = document.getElementById('vl-chain-status');
+      const nextEx = (st.idx + 1 < st.ids.length) ? _findVlExById(st.ids[st.idx + 1]) : null;
+      if (banner) banner.classList.remove('hidden');
+      if (statusEl) statusEl.textContent = `🔥 串烧连练 ${st.idx + 1}/${st.ids.length}：${ex.name}` + (nextEx ? ` → 下一项：${nextEx.name}` : '（最后一项）');
+      openVlExerciseModal(exId);
+    }
+
+    function advanceVocalChainAfterEx() {
+      const st = window._vocalChainState;
+      if (!st.active) return;
+      if (st.idx + 1 >= st.ids.length) {
+        st.active = false;
+        const banner = document.getElementById('vl-chain-banner');
+        if (banner) banner.classList.add('hidden');
+        if (typeof playCoachClip === 'function') playCoachClip('chain_done');
+        showToast('🎉 整套开嗓串烧全部完成，可以开始练歌了！', 'success');
+        return;
+      }
+      const nextEx = _findVlExById(st.ids[st.idx + 1]);
+      if (typeof playCoachClip === 'function') playCoachClip('next_ex_prep');
+      showToast(`✅ 本项完成！10 秒后自动进入「${nextEx ? nextEx.name : '下一项'}」`);
+      st.transitionTimer = setTimeout(() => {
+        if (!window._vocalChainState.active) return;
+        st.idx++;
+        _openCurrentChainItem();
+      }, 10000);
+    }
+
+    function skipToNextChainEx() {
+      const st = window._vocalChainState;
+      if (!st.active) return;
+      if (st.transitionTimer) { clearTimeout(st.transitionTimer); st.transitionTimer = null; }
+      if (st.idx + 1 >= st.ids.length) { stopVocalChain(); return; }
+      st.idx++;
+      _openCurrentChainItem();
+    }
+
+    function stopVocalChain() {
+      const st = window._vocalChainState;
+      if (st.transitionTimer) { clearTimeout(st.transitionTimer); st.transitionTimer = null; }
+      st.active = false;
+      const banner = document.getElementById('vl-chain-banner');
+      if (banner) banner.classList.add('hidden');
+      closeVlExerciseModal();
+      showToast('已结束串烧连练');
+    }
+
 
     function launchVlExerciseInLock() {
       if (!vlActiveExObj) return;
