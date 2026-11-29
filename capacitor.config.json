@@ -1,0 +1,11 @@
+{
+  "appId": "com.vocalguardian.app",
+  "appName": "低电量声乐养成所",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
