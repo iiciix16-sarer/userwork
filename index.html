@@ -342,7 +342,10 @@
   <header class="sticky top-0 z-30 bg-card/95 backdrop-blur-md border-b border-line shadow-soft">
     <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2.5 space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2">
+          <button id="btn-nav-back" type="button" onclick="goNavBack()" class="hidden px-2.5 py-1.5 rounded-xl bg-apricot border border-line hover:border-terra text-xs font-bold text-ink active:scale-95 transition-all shrink-0 items-center gap-1" title="返回上一级页面">
+            <span>←</span><span>返回</span>
+          </button>
           <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-terra to-[#E8A567] flex items-center justify-center shadow-glow shrink-0">
             <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9 18V5l12-2v13"></path>
@@ -3422,7 +3425,94 @@
     function toggleNightMode() { state.nightMode = !state.nightMode; saveState(); applyTheme(); showToast(state.nightMode ? '🌙 已切到夜间柔光' : '☀️ 已切回日间模式', 'info'); }
 
     let currentTab = 'schedule';
+    const _navStack = [];
+    let _isRestoringNav = false;
+    function _captureNavSnapshot() {
+      return {
+        tab: currentTab,
+        vsub: typeof activeVocalSubTab !== 'undefined' ? activeVocalSubTab : 'warmup',
+        lsub: typeof activeLangSubTab !== 'undefined' ? activeLangSubTab : 'cards',
+        lab: typeof activeLabTab !== 'undefined' ? activeLabTab : 'theory0',
+        dsub: typeof activeDatesSubTab !== 'undefined' ? activeDatesSubTab : 'countdown'
+      };
+    }
+    function _sameNavSnap(a, b) {
+      return a && b && a.tab === b.tab && a.vsub === b.vsub && a.lsub === b.lsub && a.lab === b.lab && a.dsub === b.dsub;
+    }
+    function _pushNavHistory(prevSnap) {
+      if (_isRestoringNav || !prevSnap) return;
+      const curSnap = _captureNavSnapshot();
+      if (_sameNavSnap(prevSnap, curSnap)) return;
+      _navStack.push(prevSnap);
+      if (_navStack.length > 40) _navStack.shift();
+      try { history.pushState({ vgNavDepth: _navStack.length }, ''); } catch (e) {}
+      _updateNavBackBtn();
+    }
+    function _updateNavBackBtn() {
+      const btn = document.getElementById('btn-nav-back');
+      if (!btn) return;
+      const show = _navStack.length > 0 || currentTab !== 'schedule';
+      btn.classList.toggle('hidden', !show);
+      btn.classList.toggle('inline-flex', show);
+    }
+    function _closeTopOpenModalIfAny() {
+      const modalClosers = [
+        ['lightbox-modal', () => closeLightbox()],
+        ['doc-preview-modal', () => closeDocPreviewModal()],
+        ['doc-editor-modal', () => closeDocNoteEditor()],
+        ['dict-import-modal', () => closeDictImportModal()],
+        ['gb-pre-rec-modal', () => closeGbPreRecModal()],
+        ['quick-lyric-modal', () => closeQuickLyricModal()],
+        ['lyric-reminder-modal', () => closeLyricReminderModal()],
+        ['lang-reminder-modal', () => closeLangReminderModal()],
+        ['gb-reminder-modal', () => closeGbReminderModal()],
+        ['quick-note-modal', () => closeQuickNoteModal()],
+        ['reminders-modal', () => closeRemindersModal()],
+        ['history-modal', () => closeHistoryModal()],
+        ['backup-modal', () => closeBackupModal()],
+        ['os-guide-modal', () => closeOsGuideModal()],
+        ['bedtime-modal', () => closeBedtimeModal()],
+        ['task-time-modal', () => closeTaskTimeModal()],
+        ['custom-dish-modal', () => closeCustomDishModal()],
+        ['vl-exercise-modal', () => closeVlExerciseModal()],
+        ['camera-rec-modal', () => closeCameraRecordModal()],
+        ['rescue-3min-modal', () => closeRescue3MinModal()]
+      ];
+      for (const [id, closeFn] of modalClosers) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) { closeFn(); return true; }
+      }
+      return false;
+    }
+    function goNavBack() {
+      if (_closeTopOpenModalIfAny()) return;
+      if (!_navStack.length) {
+        if (currentTab !== 'schedule') { _isRestoringNav = true; switchTab('schedule'); _isRestoringNav = false; _updateNavBackBtn(); }
+        return;
+      }
+      const prev = _navStack.pop();
+      _isRestoringNav = true;
+      try {
+        switchTab(prev.tab);
+        if (prev.tab === 'vocal' && typeof switchVocalSubTab === 'function') {
+          switchVocalSubTab(prev.vsub);
+          if (prev.vsub === 'songwriting' && typeof setLabTab === 'function') setLabTab(prev.lab);
+        } else if (prev.tab === 'lang' && typeof switchLangSubTab === 'function') {
+          switchLangSubTab(prev.lsub);
+        } else if (prev.tab === 'dates' && typeof switchDatesSubTab === 'function') {
+          switchDatesSubTab(prev.dsub);
+        }
+      } finally {
+        _isRestoringNav = false;
+        _updateNavBackBtn();
+      }
+    }
+    window.addEventListener('popstate', () => {
+      if (_closeTopOpenModalIfAny()) return;
+      if (_navStack.length > 0 || currentTab !== 'schedule') goNavBack();
+    });
     function switchTab(tabId) {
+      const _prevSnap = _captureNavSnapshot();
       currentTab = tabId;
       document.querySelectorAll('.tab-panel').forEach(el => el.classList.toggle('hidden', el.id !== `tab-${tabId}`));
       document.querySelectorAll('.desktop-tab-btn').forEach(btn => {
@@ -3444,6 +3534,8 @@
       if (tabId !== 'vocal') { stopVlLiveMeter(); vlRunLeaveHooks(); stopTheoryAudio(); stopAnatomyPlay(); stopLegoPlay(); }
       if (tabId === 'vocal') renderActiveVocalSubTab();
       if (tabId === 'schedule') renderScheduleTab();
+      _pushNavHistory(_prevSnap);
+      _updateNavBackBtn();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     document.querySelectorAll('.desktop-tab-btn, .mobile-tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -7921,6 +8013,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function switchVocalSubTab(sub) {
+      const _prevSnap = currentTab === 'vocal' ? _captureNavSnapshot() : null;
       if (vlLiveMeterOff && sub !== 'check') stopVlLiveMeter();
       if (activeVocalSubTab === 'ear' && sub !== 'ear') vlRunLeaveHooks();
       if (activeVocalSubTab === 'songwriting' && sub !== 'songwriting') { stopTheoryAudio(); stopAnatomyPlay(); stopLegoPlay(); }
@@ -7933,6 +8026,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           : 'vsub-btn px-3.5 py-2 rounded-2xl text-xs font-bold shrink-0 transition-all bg-apricot/70 border border-line text-muted hover:text-ink';
       });
       renderActiveVocalSubTab();
+      if (_prevSnap) _pushNavHistory(_prevSnap);
     }
 
     function renderActiveVocalSubTab() {
@@ -8719,6 +8813,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     let activeLabTab = 'theory0';
 
     function setLabTab(tab) {
+      const _prevSnap = (currentTab === 'vocal' && activeVocalSubTab === 'songwriting') ? _captureNavSnapshot() : null;
       if (tab !== 'theory0') { stopTheoryAudio(); stopTh0ExamTimer(); }
       if (tab !== 'anatomy') stopAnatomyPlay();
       if (tab !== 'lego') stopLegoPlay();
@@ -8730,6 +8825,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           ? 'lab-tab-btn px-3.5 py-2 rounded-2xl text-xs font-bold transition-all bg-plum text-white shadow-sm'
           : 'lab-tab-btn px-3.5 py-2 rounded-2xl text-xs font-bold transition-all bg-apricot border border-line text-muted hover:text-ink';
       });
+      if (_prevSnap) _pushNavHistory(_prevSnap);
     }
 
 
@@ -12510,6 +12606,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     let langExamState = { active: false, lang: 'mix', mode: 'meaning', qs: [], idx: 0, right: 0, answered: false, done: false };
 
     function switchLangSubTab(sub) {
+      const _prevSnap = currentTab === 'lang' ? _captureNavSnapshot() : null;
       activeLangSubTab = sub;
       document.querySelectorAll('.lsub-panel').forEach(p => p.classList.toggle('hidden', p.id !== `lsub-${sub}`));
       document.querySelectorAll('.lsub-btn').forEach(b => {
@@ -12520,6 +12617,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       else if (sub === 'exam') renderLangExamHome();
       else if (sub === 'scene') renderLangSceneSubTab();
       else if (sub === 'sentence') renderLangSentenceSubTab();
+      if (_prevSnap) _pushNavHistory(_prevSnap);
     }
 
     function toggleLangEnabled(langId) {
@@ -13126,7 +13224,9 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     window.addEventListener('DOMContentLoaded', async () => {
       applyTheme(); await initIndexedDB(); await refreshCustomRingtonesCache(); await refreshPracticeVideosCache(); await refreshDocsVaultCache();
+      _isRestoringNav = true;
       ensureValidWeeklyMealPlan(); renderPianoKeyboard(); switchVocalSubTab('warmup'); renderAllViews(); switchTab('schedule'); switchDatesSubTab('countdown');
+      _navStack.length = 0; _isRestoringNav = false; _updateNavBackBtn();
       if (state.currentDay.sleepState === 'sleeping') showSleepLockOverlay();
       setInterval(() => { updateClockAndBedtime(); checkDueReminders(); }, 1000);
     });
