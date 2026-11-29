@@ -2300,6 +2300,30 @@
         <button onclick="closeRemindersModal()" class="px-3 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink">✕ 关闭</button>
       </div>
 
+      <div id="native-android-perm-panel" class="bg-apricot/65 border border-terra/30 rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-sm text-ink">📱 安卓 App 原生闹钟与防切屏权限</h3>
+            <p class="text-[11px] text-muted mt-0.5">开启后，即使划掉 App 或锁屏，每日提醒也能准时弹窗响铃；专注时还能调用系统「屏幕固定」防手滑切出。</p>
+          </div>
+          <span id="native-env-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-card border border-line text-muted">检测环境中…</span>
+        </div>
+        <div id="native-perm-badges" class="flex flex-wrap gap-1.5 text-[11px]">
+          <span id="perm-badge-notif" class="px-2.5 py-1 rounded-full bg-card border border-line text-muted">🔔 通知：未检测</span>
+          <span id="perm-badge-alarm" class="px-2.5 py-1 rounded-full bg-card border border-line text-muted">⏰ 精确闹钟：未检测</span>
+          <span id="perm-badge-battery" class="px-2.5 py-1 rounded-full bg-card border border-line text-muted">🔋 后台保活：未检测</span>
+          <span id="perm-badge-overlay" class="px-2.5 py-1 rounded-full bg-card border border-line text-muted">🛡️ 悬浮窗：未检测</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="syncNativeAndroidAlarms(true)" class="px-3.5 py-2 rounded-xl bg-terra text-white text-xs font-bold shadow-sm active:scale-95 transition">🔔 一键授权并同步系统闹钟</button>
+          <button type="button" onclick="sendNativeTestNotification()" class="px-3 py-2 rounded-xl bg-card border border-line text-xs font-bold text-ink active:scale-95 transition">🧪 3秒测试推送</button>
+          <button type="button" onclick="openNativePermSetting('alarm')" class="px-2.5 py-2 rounded-xl bg-card border border-line text-[11px] font-bold text-ink">⏰ 精确闹钟设置</button>
+          <button type="button" onclick="openNativePermSetting('battery')" class="px-2.5 py-2 rounded-xl bg-card border border-line text-[11px] font-bold text-ink">🔋 忽略电池优化</button>
+          <button type="button" onclick="openNativePermSetting('overlay')" class="px-2.5 py-2 rounded-xl bg-card border border-line text-[11px] font-bold text-ink">🛡️ 悬浮窗设置</button>
+          <button type="button" onclick="openNativePermSetting('notif')" class="px-2.5 py-2 rounded-xl bg-card border border-line text-[11px] font-bold text-ink">🔔 通知设置</button>
+        </div>
+      </div>
+
       <div class="bg-card border border-line rounded-3xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-sm text-ink">🎵 铃声库（上传音频 / 麦克风现录 / 5款内置合成）</h3>
@@ -2410,6 +2434,7 @@
 
       <div class="flex flex-wrap justify-center gap-3 w-full max-w-md">
         <button id="btn-lock-timer-toggle" onclick="toggleLockTimer()" class="flex-1 min-w-[130px] py-3 px-4 rounded-2xl bg-terra hover:bg-terraDark text-white font-bold text-sm active:scale-95">▶️ 开始计时</button>
+        <button id="btn-native-screen-pin" type="button" onclick="toggleNativeScreenPin()" class="px-3.5 py-2.5 rounded-2xl bg-card/90 border border-line text-xs font-bold text-ink active:scale-95 transition">🔒 固定屏幕防切出</button>
         <label class="flex-1 min-w-[130px] py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm cursor-pointer flex items-center justify-center gap-1.5">
           <span>📸</span><span>拍照验真</span>
           <input type="file" accept="image/*,video/*" class="hidden" onchange="handleLockProofFile(event)" />
@@ -4483,6 +4508,7 @@
       vlRunLeaveHooks();
       document.getElementById('lock-overlay').classList.add('hidden'); releaseWakeLock('focus-lock'); closeEscapeModal();
       try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+      stopNativeScreenPinSilent();
     }
     let escapeSec = 20, escapeTimer = null;
     function openEscapeModal() {
@@ -5094,7 +5120,7 @@
      * 14. 模块六B：自定义铃声、提醒、历史归档与一键 JSON 备份
      **************************************************************************/
     async function refreshCustomRingtonesCache() { customRingtonesCache = await idbGetAll(STORE_RINGTONES); }
-    function openRemindersModal() { renderRemindersModal(); document.getElementById('reminders-modal').classList.remove('hidden'); }
+    function openRemindersModal() { renderRemindersModal(); document.getElementById('reminders-modal').classList.remove('hidden'); refreshNativePermUI(); }
     function closeRemindersModal() { stopAllRingtonePreview(); document.getElementById('reminders-modal').classList.add('hidden'); }
     function updateRingtoneVolume(val) { state.ringtoneVolume = Number(val); document.getElementById('ringtone-volume-pct').textContent = `${state.ringtoneVolume}%`; if (activeAudioElement) activeAudioElement.volume = getVolGain(); saveState(); }
     async function handleRingtoneFileUpload(e) {
@@ -5164,11 +5190,11 @@
       const shiftScope = document.getElementById('rem-input-shift')?.value || 'all';
       const msg = document.getElementById('rem-input-msg').value.trim() || (tone === 'strict' ? `到点了！快把「${title}」做完再躺！` : `温柔提醒你做「${title}」🌸`);
       state.reminders.push({ id: `rem_${Date.now()}`, time, title, ringtoneId, tone, shiftScope, message: msg, enabled: true });
-      saveState(); resetReminderForm(); renderRemindersModal(); if (currentTab === 'garageband') renderGarageBandTab(); showToast('⏰ 提醒已保存！', 'success');
+      saveState(); syncNativeAndroidAlarms(false); resetReminderForm(); renderRemindersModal(); if (currentTab === 'garageband') renderGarageBandTab(); showToast('⏰ 提醒已保存！', 'success');
     }
     function resetReminderForm() { document.getElementById('rem-edit-id').value = ''; document.getElementById('rem-input-title').value = ''; document.getElementById('rem-input-msg').value = ''; }
-    function toggleReminderEnabled(id) { const r = state.reminders.find(x => x.id === id); if (r) { r.enabled = !r.enabled; saveState(); renderRemindersModal(); } }
-    function deleteReminder(id) { state.reminders = state.reminders.filter(x => x.id !== id); saveState(); renderRemindersModal(); }
+    function toggleReminderEnabled(id) { const r = state.reminders.find(x => x.id === id); if (r) { r.enabled = !r.enabled; saveState(); renderRemindersModal(); syncNativeAndroidAlarms(false); } }
+    function deleteReminder(id) { state.reminders = state.reminders.filter(x => x.id !== id); saveState(); renderRemindersModal(); syncNativeAndroidAlarms(false); }
 
     let lastAlarmMinKey = '';
     function triggerAlarmModal(remId) {
@@ -12417,27 +12443,52 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       return out.replace(/-+$/, '').replace(/-\s+/g, ' ');
     }
 
-    // 原生多语种朗读（iOS Safari / Android Chrome / 桌面浏览器通用，支持 0.75x 慢速跟读）
+    // 多语种朗读（自动兼容安卓 APK WebView / iOS Safari / Chrome，支持 0.75x 慢速跟读）
+    let _activeTtsAudio = null;
+    function _playOnlineTtsFallback(text, langId, rate = 1.0) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      if (_activeTtsAudio) { try { _activeTtsAudio.pause(); } catch (e) {} _activeTtsAudio = null; }
+      const ydLang = langId === 'ja' ? 'jap' : langId === 'ko' ? 'ko' : 'eng';
+      const gLang = langId === 'ja' ? 'ja' : langId === 'ko' ? 'ko' : 'en';
+      const urls = [
+        `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&le=${ydLang}`,
+        `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${gLang}&q=${encodeURIComponent(clean)}`
+      ];
+      let idx = 0;
+      const tryNext = () => {
+        if (idx >= urls.length) { showToast('语音加载失败，请检查手机网络后重试', 'warn'); return; }
+        const audio = new Audio(urls[idx++]);
+        audio.playbackRate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
+        audio.volume = getVolGain();
+        _activeTtsAudio = audio;
+        audio.onerror = () => tryNext();
+        audio.play().catch(() => tryNext());
+      };
+      tryNext();
+    }
     function speakLangText(text, langId, rate = 1.0) {
-      if (!text) return;
-      if (!('speechSynthesis' in window)) {
-        showToast('当前浏览器不支持语音朗读，请用 Safari 或 Chrome 打开', 'warn');
-        return;
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
+        try {
+          const voices = window.speechSynthesis.getVoices() || [];
+          const bcp = LANG_META[langId]?.bcp47 || 'en-US';
+          const prefix = bcp.slice(0, 2).toLowerCase();
+          const match = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix));
+          if (match || voices.length > 0) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(clean);
+            u.lang = bcp;
+            u.rate = rate;
+            if (match) u.voice = match;
+            u.onerror = () => _playOnlineTtsFallback(clean, langId, rate);
+            window.speechSynthesis.speak(u);
+            return;
+          }
+        } catch (e) {}
       }
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(String(text));
-        const bcp = LANG_META[langId]?.bcp47 || 'en-US';
-        u.lang = bcp;
-        u.rate = rate;
-        const voices = window.speechSynthesis.getVoices() || [];
-        const prefix = bcp.slice(0, 2).toLowerCase();
-        const match = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix));
-        if (match) u.voice = match;
-        window.speechSynthesis.speak(u);
-      } catch (e) {
-        showToast('朗读启动失败，请先点击顶部开启声音权限', 'warn');
-      }
+      _playOnlineTtsFallback(clean, langId, rate);
     }
 
     // 英文 exchange 词形变化解析（来自 en_ecdict.csv）
@@ -13235,6 +13286,227 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       if (state.currentDay.sleepState === 'sleeping') showSleepLockOverlay();
       setInterval(() => { updateClockAndBedtime(); checkDueReminders(); }, 1000);
     });
+  
+    // =========================================================================
+    // Android Capacitor 原生通知、权限与屏幕固定 (FocusGuard + LocalNotifications)
+    // =========================================================================
+    let _nativePinned = false;
+    function _getCapPlugins() {
+      return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : null;
+    }
+    function _isNativeAndroidApp() {
+      try {
+        return !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
+      } catch (e) { return false; }
+    }
+
+    async function refreshNativePermUI() {
+      const badge = document.getElementById('native-env-badge');
+      const setPill = (id, label, ok) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = `${label}：${ok === true ? '✅ 已开启' : (ok === false ? '⚠️ 未开启' : '浏览器模式')}`;
+        el.className = ok === true
+          ? 'px-2.5 py-1 rounded-full bg-sage/20 border border-sage/40 text-sage font-bold'
+          : (ok === false ? 'px-2.5 py-1 rounded-full bg-terra/15 border border-terra/35 text-terra font-bold'
+          : 'px-2.5 py-1 rounded-full bg-card border border-line text-muted');
+      };
+      if (!_isNativeAndroidApp()) {
+        if (badge) badge.textContent = '🌐 浏览器模式（装安卓 APK 后生效）';
+        const webOk = ('Notification' in window) ? (Notification.permission === 'granted') : null;
+        setPill('perm-badge-notif', '🔔 通知', webOk);
+        setPill('perm-badge-alarm', '⏰ 精确闹钟', null);
+        setPill('perm-badge-battery', '🔋 后台保活', null);
+        setPill('perm-badge-overlay', '🛡️ 悬浮窗', null);
+        return;
+      }
+      if (badge) {
+        badge.textContent = '📱 已运行在安卓 App 内';
+        badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-sage/20 border border-sage/40 text-sage';
+      }
+      const plugins = _getCapPlugins();
+      try {
+        if (plugins && plugins.FocusGuard && plugins.FocusGuard.getPermissionStatus) {
+          const st = await plugins.FocusGuard.getPermissionStatus();
+          setPill('perm-badge-notif', '🔔 通知', !!st.notifications);
+          setPill('perm-badge-alarm', '⏰ 精确闹钟', !!st.exactAlarm);
+          setPill('perm-badge-battery', '🔋 后台保活', !!st.ignoringBattery);
+          setPill('perm-badge-overlay', '🛡️ 悬浮窗', !!st.overlay);
+          return;
+        }
+      } catch (e) {}
+      try {
+        if (plugins && plugins.LocalNotifications) {
+          const p = await plugins.LocalNotifications.checkPermissions();
+          setPill('perm-badge-notif', '🔔 通知', p.display === 'granted');
+        }
+      } catch (e) {}
+    }
+
+    async function syncNativeAndroidAlarms(interactive = false) {
+      const plugins = _getCapPlugins();
+      if (!_isNativeAndroidApp() || !plugins || !plugins.LocalNotifications) {
+        if (interactive) {
+          if ('Notification' in window) {
+            try {
+              const res = await Notification.requestPermission();
+              showToast(res === 'granted' ? '浏览器通知已授权（后台准时闹钟需安装新版安卓 APK）' : '通知未授权，请在浏览器设置中允许');
+            } catch (e) { showToast('请安装新版安卓 APK 使用系统级后台闹钟'); }
+          } else {
+            showToast('请安装新版安卓 APK 使用系统级后台闹钟');
+          }
+          refreshNativePermUI();
+        }
+        return;
+      }
+      const LN = plugins.LocalNotifications;
+      try {
+        let perm = await LN.checkPermissions();
+        if (perm.display !== 'granted') {
+          if (!interactive) return;
+          perm = await LN.requestPermissions();
+        }
+        if (perm.display !== 'granted') {
+          if (interactive) showToast('请先允许「通知权限」，否则后台闹钟无法弹出');
+          refreshNativePermUI();
+          return;
+        }
+        try {
+          await LN.createChannel({
+            id: 'vocal_guardian_alarms',
+            name: '练声与打卡闹钟',
+            description: '每日练声、三语、库乐队与护嗓定时提醒',
+            importance: 5,
+            visibility: 1,
+            vibration: true,
+            lights: true
+          });
+        } catch (e) {}
+        try {
+          const pending = await LN.getPending();
+          if (pending && Array.isArray(pending.notifications) && pending.notifications.length) {
+            await LN.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+          }
+        } catch (e) {}
+        const activeRems = (state.reminders || []).filter(r => r && r.enabled && r.time && r.time.includes(':'));
+        const toSchedule = activeRems.map((r, idx) => {
+          const parts = r.time.split(':');
+          const hour = Math.max(0, Math.min(23, parseInt(parts[0], 10) || 0));
+          const minute = Math.max(0, Math.min(59, parseInt(parts[1], 10) || 0));
+          return {
+            id: 1000 + idx,
+            title: `${r.tone === 'strict' ? '🔥' : '🌸'} ${r.title || '低电量声乐提醒'}`,
+            body: r.message || `到点啦（${r.time}），打开低电量声乐养成所打卡吧！`,
+            channelId: 'vocal_guardian_alarms',
+            schedule: { on: { hour, minute }, allowWhileIdle: true, repeats: true }
+          };
+        });
+        if (toSchedule.length) {
+          await LN.schedule({ notifications: toSchedule });
+        }
+        if (interactive) {
+          showToast(`✅ 已同步 ${toSchedule.length} 个安卓系统后台闹钟！`);
+        }
+        refreshNativePermUI();
+      } catch (err) {
+        if (interactive) showToast('同步系统闹钟失败，请先点击下方「精确闹钟设置」授权');
+      }
+    }
+
+    async function sendNativeTestNotification() {
+      const plugins = _getCapPlugins();
+      if (!_isNativeAndroidApp() || !plugins || !plugins.LocalNotifications) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          setTimeout(() => { try { new Notification('🌸 低电量声乐养成所测试', { body: '网页通知正常！装新版安卓 APK 可实现关掉 App 也响铃。' }); } catch (e) {} }, 1500);
+          showToast('已发送网页测试通知（1.5 秒后弹出）');
+        } else {
+          showToast('请先点击「一键授权」或安装新版安卓 APK 测试');
+        }
+        return;
+      }
+      const LN = plugins.LocalNotifications;
+      try {
+        let perm = await LN.checkPermissions();
+        if (perm.display !== 'granted') perm = await LN.requestPermissions();
+        if (perm.display !== 'granted') { showToast('请先开启通知权限'); return; }
+        await LN.schedule({
+          notifications: [{
+            id: 9999,
+            title: '🔔 低电量声乐养成所 · 测试成功',
+            body: '安卓系统原生通知已就绪！现在切回桌面或锁屏也能收到定时提醒啦。',
+            channelId: 'vocal_guardian_alarms',
+            schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true }
+          }]
+        });
+        showToast('🧪 已预约 3 秒后推送，现在可以切回桌面或锁屏看看！');
+        refreshNativePermUI();
+      } catch (e) {
+        showToast('测试推送失败，请检查通知与精确闹钟权限');
+      }
+    }
+
+    async function openNativePermSetting(kind) {
+      const plugins = _getCapPlugins();
+      if (!_isNativeAndroidApp() || !plugins || !plugins.FocusGuard) {
+        showToast('该按钮仅在安装好的新版安卓 APK 内生效');
+        return;
+      }
+      try {
+        if (kind === 'alarm') await plugins.FocusGuard.openExactAlarmSettings();
+        else if (kind === 'battery') await plugins.FocusGuard.openBatterySettings();
+        else if (kind === 'overlay') await plugins.FocusGuard.openOverlaySettings();
+        else await plugins.FocusGuard.openNotificationSettings();
+        setTimeout(refreshNativePermUI, 1500);
+      } catch (e) {
+        showToast('无法直接跳转，请在手机系统「设置 -> 应用管理」中手动开启');
+      }
+    }
+
+    async function toggleNativeScreenPin() {
+      const plugins = _getCapPlugins();
+      const btn = document.getElementById('btn-native-screen-pin');
+      if (!_isNativeAndroidApp() || !plugins || !plugins.FocusGuard) {
+        showToast('🔒 屏幕固定防切出需在新版安卓 APK 内使用（也可在系统设置开启「屏幕固定」）');
+        return;
+      }
+      try {
+        if (!_nativePinned) {
+          await plugins.FocusGuard.startScreenPinning();
+          _nativePinned = true;
+          if (btn) btn.textContent = '🔓 解除屏幕固定';
+          showToast('🔒 已请求安卓系统固定屏幕，点弹窗确认后就无法切去刷别的 App 啦');
+        } else {
+          await plugins.FocusGuard.stopScreenPinning();
+          _nativePinned = false;
+          if (btn) btn.textContent = '🔒 固定屏幕防切出';
+          showToast('🔓 已解除屏幕固定');
+        }
+      } catch (e) {
+        showToast('请先在手机「设置 -> 安全 -> 屏幕固定/应用固定」中开启总开关');
+      }
+    }
+
+    function stopNativeScreenPinSilent() {
+      if (!_nativePinned) return;
+      _nativePinned = false;
+      const btn = document.getElementById('btn-native-screen-pin');
+      if (btn) btn.textContent = '🔒 固定屏幕防切出';
+      try {
+        const plugins = _getCapPlugins();
+        if (plugins && plugins.FocusGuard) plugins.FocusGuard.stopScreenPinning();
+      } catch (e) {}
+    }
+
+    // 启动时在安卓 APK 内静默同步一次闹钟 & 刷新权限状态
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        if (_isNativeAndroidApp()) {
+          syncNativeAndroidAlarms(false);
+          refreshNativePermUI();
+        }
+      }, 1500);
+    });
+
   </script>
 </body>
 </html>

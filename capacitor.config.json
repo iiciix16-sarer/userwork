@@ -5,7 +5,10 @@
   "server": {
     "androidScheme": "https"
   },
-  "android": {
-    "allowMixedContent": true
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_launcher",
+      "iconColor": "#C87556"
+    }
   }
 }
