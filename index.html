@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <title>低电量声乐养成所 v4.6.1</title>
+  <title>低电量声乐养成所 v4.6.2</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -362,7 +362,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v4.6.1</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v4.6.2</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -12492,38 +12492,51 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       };
       tryNext();
     }
+    function getLangTtsMode() {
+      return (state.langStudy && state.langStudy.ttsMode) || 'auto';
+    }
+    function setLangTtsMode(mode) {
+      if (!state.langStudy) state.langStudy = {};
+      state.langStudy.ttsMode = mode;
+      saveState();
+      const map = { auto: '智能（英走系统 · 日韩走在线）', online: '全部在线清晰人声', native: '全部系统离线TTS' };
+      showToast('🔊 发声模式已切换：' + (map[mode] || mode));
+      if (typeof renderLangTab === 'function') renderLangTab();
+    }
     async function speakLangText(text, langId, rate = 1.0) {
       const clean = String(text || '').trim();
       if (!clean) return;
-      // 1. 安卓 APK 内优先尝试调用系统原生 TextToSpeech（支持离线；若手机缺日/韩语音包则自动切到有道在线人声）
-      try {
-        const plugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : null;
-        if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.speak === 'function') {
-          const bcp = LANG_META[langId]?.bcp47 || 'en-US';
-          const res = await plugins.FocusGuard.speak({ text: clean, lang: bcp, rate: Number(rate) || 1.0 });
-          if (res && res.spoken) return;
-        }
-      } catch (e) {}
-      // 2. 桌面/手机浏览器优先用 Web Speech API
-      if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
+      const mode = getLangTtsMode();
+      // iQOO/vivo 等国产系统自带 TTS 对日/韩会返回 SUCCESS 但实际静音，因此 auto 模式下仅英语优先走原生 TTS，日/韩直接走在线人声
+      const allowNative = (mode === 'native') || (mode === 'auto' && langId === 'en');
+      if (allowNative) {
+        try {
+          const plugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : null;
+          if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.speak === 'function') {
+            const bcp = LANG_META[langId]?.bcp47 || 'en-US';
+            const res = await plugins.FocusGuard.speak({ text: clean, lang: bcp, rate: Number(rate) || 1.0 });
+            if (res && res.spoken) return;
+          }
+        } catch (e) {}
+      }
+      if (mode !== 'online' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
         try {
           const voices = window.speechSynthesis.getVoices() || [];
           const bcp = LANG_META[langId]?.bcp47 || 'en-US';
           const prefix = bcp.slice(0, 2).toLowerCase();
           const match = voices.find(v => (v.lang || '').toLowerCase().startsWith(bcp.toLowerCase())) || voices.find(v => (v.lang || '').toLowerCase().startsWith(prefix));
-          if (match || voices.length > 0) {
+          if (match) {
             window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(clean);
             u.lang = bcp;
             u.rate = rate;
-            if (match) u.voice = match;
+            u.voice = match;
             u.onerror = () => _playOnlineTtsFallback(clean, langId, rate);
             window.speechSynthesis.speak(u);
             return;
           }
         } catch (e) {}
       }
-      // 3. 兜底：有道词典在线清晰人声（国内直连）+ Google TTS 备用
       _playOnlineTtsFallback(clean, langId, rate);
     }
 
