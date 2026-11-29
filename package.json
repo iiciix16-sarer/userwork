@@ -2,7 +2,7 @@
   "name": "vocal-guardian-app",
   "version": "4.6.0",
   "private": true,
-  "description": "低电量声乐养成所 Android APK 自动构建配置（含原生通知与权限）",
+  "description": "低电量声乐养成所 v4.6 Android APK（热更新 + 原生通知与语音）",
   "dependencies": {
     "@capacitor/core": "^6.1.2",
     "@capacitor/local-notifications": "^6.1.1"

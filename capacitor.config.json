@@ -3,7 +3,8 @@
   "appName": "低电量声乐养成所",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "cleartext": true
   },
   "plugins": {
     "LocalNotifications": {
