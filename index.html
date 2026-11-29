@@ -2,13 +2,14 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
+  <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <title>低电量声乐养成所 v4.6</title>
+  <title>低电量声乐养成所 v4.6.1</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -361,7 +362,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v4.6</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v4.6.1</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -12448,25 +12449,46 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     function _playOnlineTtsFallback(text, langId, rate = 1.0) {
       const clean = String(text || '').trim();
       if (!clean) return;
-      if (_activeTtsAudio) { try { _activeTtsAudio.pause(); } catch (e) {} _activeTtsAudio = null; }
+      if (_activeTtsAudio) {
+        try { _activeTtsAudio.pause(); _activeTtsAudio.src = ''; } catch (e) {}
+        _activeTtsAudio = null;
+      }
       const ydLang = langId === 'ja' ? 'jap' : langId === 'ko' ? 'ko' : 'eng';
       const bdLang = langId === 'ja' ? 'jp' : langId === 'ko' ? 'kor' : 'en';
       const bdSpd = (Number(rate) || 1.0) < 0.85 ? 2 : 3;
       const gLang = langId === 'ja' ? 'ja' : langId === 'ko' ? 'ko' : 'en';
-      const urls = [
-        `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&le=${ydLang}`,
-        `https://fanyi.baidu.com/gettts?lan=${bdLang}&text=${encodeURIComponent(clean)}&spd=${bdSpd}&source=web`,
-        `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${gLang}&q=${encodeURIComponent(clean)}`
-      ];
+      const baiduUrl = `https://fanyi.baidu.com/gettts?lan=${bdLang}&text=${encodeURIComponent(clean)}&spd=${bdSpd}&source=web`;
+      const youdaoUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&le=${ydLang}&type=1`;
+      const googleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${gLang}&q=${encodeURIComponent(clean)}`;
+      // 日/韩优先走百度清晰人声（配合 no-referrer 国内直连最稳），英语优先走有道词典人声
+      const urls = (langId === 'ja' || langId === 'ko')
+        ? [baiduUrl, youdaoUrl, googleUrl]
+        : [youdaoUrl, baiduUrl, googleUrl];
       let idx = 0;
       const tryNext = () => {
-        if (idx >= urls.length) { showToast('语音加载失败，请检查手机网络后重试', 'warn'); return; }
-        const audio = new Audio(urls[idx++]);
+        if (idx >= urls.length) {
+          showToast('当前语种语音加载失败，请检查手机网络后重试', 'warn');
+          return;
+        }
+        const url = urls[idx++];
+        const audio = new Audio();
+        audio.preload = 'auto';
         audio.playbackRate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
         audio.volume = getVolGain();
         _activeTtsAudio = audio;
-        audio.onerror = () => tryNext();
-        audio.play().catch(() => tryNext());
+        let settled = false;
+        const failOnce = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (_activeTtsAudio === audio) tryNext();
+        };
+        const timer = setTimeout(failOnce, 3500);
+        audio.onplaying = () => { settled = true; clearTimeout(timer); };
+        audio.onerror = failOnce;
+        audio.onstalled = () => {};
+        audio.src = url;
+        audio.play().catch(failOnce);
       };
       tryNext();
     }
