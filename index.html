@@ -12467,15 +12467,25 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       };
       tryNext();
     }
-    function speakLangText(text, langId, rate = 1.0) {
+    async function speakLangText(text, langId, rate = 1.0) {
       const clean = String(text || '').trim();
       if (!clean) return;
+      // 1. 安卓 APK 内优先尝试调用系统原生 TextToSpeech（支持离线；若手机缺日/韩语音包则自动切到有道在线人声）
+      try {
+        const plugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : null;
+        if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.speak === 'function') {
+          const bcp = LANG_META[langId]?.bcp47 || 'en-US';
+          const res = await plugins.FocusGuard.speak({ text: clean, lang: bcp, rate: Number(rate) || 1.0 });
+          if (res && res.spoken) return;
+        }
+      } catch (e) {}
+      // 2. 桌面/手机浏览器优先用 Web Speech API
       if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
         try {
           const voices = window.speechSynthesis.getVoices() || [];
           const bcp = LANG_META[langId]?.bcp47 || 'en-US';
           const prefix = bcp.slice(0, 2).toLowerCase();
-          const match = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix));
+          const match = voices.find(v => (v.lang || '').toLowerCase().startsWith(bcp.toLowerCase())) || voices.find(v => (v.lang || '').toLowerCase().startsWith(prefix));
           if (match || voices.length > 0) {
             window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(clean);
@@ -12488,6 +12498,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           }
         } catch (e) {}
       }
+      // 3. 兜底：有道词典在线清晰人声（国内直连）+ Google TTS 备用
       _playOnlineTtsFallback(clean, langId, rate);
     }
 
