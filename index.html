@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <title>低电量声乐养成所 v5.0</title>
+  <title>低电量声乐养成所 v5.1</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -362,7 +362,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.0</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.1</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -528,51 +528,96 @@
           </div>
         </div>
 
-        <!-- v4.6 三皮肤轮换互动喝水台（🎵音阶柱 / 🍊卡皮巴拉温泉 / 🔮液态玻璃球） -->
-        <div class="lg:col-span-5 bg-card border border-line rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-3 relative overflow-hidden">
+        <!-- v5.1 智能喝水打卡 & 动态防打扰提醒（无动画极简版） -->
+        <div class="lg:col-span-5 bg-card border border-line rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-3.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <h3 id="water-skin-title" class="font-bold text-base text-ink flex items-center gap-1.5"><span>🌿</span><span>每日小植物</span></h3>
-              <p id="kettle-mood-text" class="text-xs text-muted mt-0.5 truncate">每喝一杯温水点亮一个音阶，润嗓回血~</p>
+              <h3 class="font-bold text-base text-ink flex items-center gap-1.5"><span>💧</span><span>智能喝水打卡</span></h3>
+              <p id="water-sub-hint" class="text-[11px] text-muted mt-0.5">勤快喝水不打扰，超间隔未喝自动提醒</p>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button onclick="cycleWaterSkin()" class="px-2 py-1 rounded-xl bg-plumSoft border border-plum/30 text-plum text-[11px] font-bold hover:border-plum active:scale-95 transition-all" title="切换喝水互动皮肤（每日开机也会自动轮换）">🎨 换皮肤</button>
-              <button id="btn-water-mute" onclick="toggleWaterMute()" class="w-7 h-7 rounded-xl bg-apricot border border-line text-xs flex items-center justify-center hover:border-sage" title="音效开关">🔊</button>
-              <span class="px-2 py-1 rounded-xl bg-sageSoft text-sage font-bold text-xs tabular-nums">
-                <span id="water-cups-num">0</span>/8
-              </span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="toggleWaterSettingsBox()" class="px-2.5 py-1 rounded-xl bg-apricot border border-line text-[11px] font-bold text-ink active:scale-95">⚙️ 目标/间隔</button>
+              <span id="water-pct-badge" class="px-2.5 py-1 rounded-xl bg-sageSoft text-sage font-bold text-xs tabular-nums">0%</span>
             </div>
           </div>
 
-          <!-- 三皮肤小胶囊指示器 -->
-          <div id="water-skin-pills" class="flex items-center justify-center gap-1.5">
-            <button onclick="setWaterSkin('plant')" data-wskin="plant" class="wskin-pill px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all">🌿 每日植物</button>
-            <button onclick="setWaterSkin('capybara')" data-wskin="capybara" class="wskin-pill px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all">🍊 卡皮巴拉</button>
-            <button onclick="setWaterSkin('orb')" data-wskin="orb" class="wskin-pill px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all">🔮 玻璃球</button>
+          <!-- 可折叠设置面板：每日目标 / 提醒间隔 / 顺延门槛 / 开关 -->
+          <div id="water-settings-box" class="hidden bg-oat border border-line rounded-2xl p-3 space-y-2.5 text-xs">
+            <div class="grid grid-cols-3 gap-2">
+              <label class="space-y-1">
+                <span class="text-[11px] font-bold text-muted block">每日目标 (ml)</span>
+                <input id="water-set-goal" type="number" min="500" max="5000" step="100" value="2000" class="w-full px-2.5 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink tabular-nums" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-[11px] font-bold text-muted block">提醒间隔 (分)</span>
+                <input id="water-set-interval" type="number" min="20" max="240" step="10" value="90" class="w-full px-2.5 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink tabular-nums" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-[11px] font-bold text-muted block">顺延门槛 (ml)</span>
+                <input id="water-set-threshold" type="number" min="10" max="500" step="10" value="100" class="w-full px-2.5 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink tabular-nums" />
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink cursor-pointer">
+                <input id="water-set-enabled" type="checkbox" checked class="accent-terra" />
+                <span>开启智能提醒（自动跟随排班就寝免打扰）</span>
+              </label>
+              <button type="button" onclick="saveWaterSettings()" class="px-3 py-1.5 rounded-xl bg-terra text-white text-[11px] font-bold active:scale-95">保存设置</button>
+            </div>
           </div>
 
-          <!-- 互动动画舞台 -->
-          <div class="relative flex items-center justify-center min-h-[168px] py-1">
-            <div id="kettle-droplet" class="hidden absolute top-0 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
-              <svg width="18" height="24" viewBox="0 0 20 26">
-                <path d="M10 1 C10 1 18 11 18 17 A8 8 0 1 1 2 17 C2 11 10 1 10 1 Z" fill="#63B3ED"/>
-              </svg>
+          <!-- 今日核心进度 -->
+          <div class="space-y-2">
+            <div class="flex items-baseline justify-between gap-2">
+              <div class="tabular-nums">
+                <span id="water-ml-num" class="text-2xl font-extrabold text-ink">0</span>
+                <span class="text-xs font-bold text-muted"> / <span id="water-goal-display">2000</span> ml</span>
+              </div>
+              <span id="water-remain-text" class="text-xs font-bold text-terra tabular-nums">还差 2000 ml</span>
             </div>
-            <div id="kettle-stars" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center z-20">
-              <span class="text-2xl star-burst">✨🌟🎵🌟✨</span>
+            <div class="w-full h-2.5 rounded-full bg-apricot overflow-hidden border border-line/60">
+              <div id="water-progress-bar" class="h-full rounded-full bg-sage transition-all duration-300" style="width:0%"></div>
             </div>
-            <div id="capy-heart-fx" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-lg heart-pop">💛✨</div>
-            <div id="water-visual-stage" class="w-full flex items-center justify-center"></div>
+            <span id="water-cups-num" class="hidden">0</span>
           </div>
 
-          <div class="flex items-center justify-between gap-2">
-            <button onclick="drinkOneCup()" class="flex-1 py-2.5 rounded-2xl bg-sage hover:opacity-95 text-white font-bold text-xs shadow-sm active:scale-95 transition-all">
-              💧 喝一杯温水 (+250ml)
+          <!-- 上次喝水 & 下次提醒状态条 -->
+          <div id="water-status-box" class="bg-apricot/55 border border-line rounded-2xl p-3 space-y-1 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-muted">上次打卡</span>
+              <span id="water-last-drink-text" class="font-bold text-ink tabular-nums">今日暂未打卡</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-muted">下次提醒</span>
+              <span id="water-next-remind-text" class="font-bold text-sage tabular-nums">计算中…</span>
+            </div>
+          </div>
+
+          <!-- 精准输入 ml + 快捷杯量 -->
+          <div class="space-y-2">
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <input id="water-custom-ml-input" type="number" min="10" max="2000" step="10" placeholder="输入本次喝了多少 ml（如 250）" onkeydown="if(event.key==='Enter')logCustomWaterInput()" class="w-full px-3 py-2 rounded-2xl bg-oat border border-line text-xs font-bold text-ink tabular-nums pr-10" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted">ml</span>
+              </div>
+              <button type="button" onclick="logCustomWaterInput()" class="px-4 py-2 rounded-2xl bg-sage hover:bg-sage/90 text-white text-xs font-bold shrink-0 shadow-sm active:scale-95">💧 打卡</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="logWaterIntake(50)" class="px-2.5 py-1.5 rounded-xl bg-oat border border-line text-[11px] font-bold text-muted hover:text-ink active:scale-95">+50ml 润嗓</button>
+              <button type="button" onclick="logWaterIntake(150)" class="px-2.5 py-1.5 rounded-xl bg-apricot/70 border border-line text-[11px] font-bold text-ink active:scale-95">+150ml</button>
+              <button type="button" onclick="logWaterIntake(250)" class="px-2.5 py-1.5 rounded-xl bg-apricot/70 border border-line text-[11px] font-bold text-ink active:scale-95">+250ml</button>
+              <button type="button" onclick="logWaterIntake(350)" class="px-2.5 py-1.5 rounded-xl bg-apricot/70 border border-line text-[11px] font-bold text-ink active:scale-95">+350ml</button>
+              <button type="button" onclick="logWaterIntake(500)" class="px-2.5 py-1.5 rounded-xl bg-apricot/70 border border-line text-[11px] font-bold text-ink active:scale-95">+500ml</button>
+            </div>
+          </div>
+
+          <!-- 今日喝水流水（可展开撤销） -->
+          <div class="pt-1 border-t border-line/70">
+            <button type="button" onclick="toggleWaterLogsBox()" class="w-full flex items-center justify-between text-[11px] font-bold text-muted hover:text-ink">
+              <span id="water-logs-toggle-label">📋 今日喝水记录（0 笔）</span>
+              <span>展开 / 收起 ▾</span>
             </button>
-            <button onclick="undoOneCup()" class="px-3 py-2.5 rounded-2xl bg-apricot border border-line text-xs font-bold text-muted hover:text-ink active:scale-95" title="撤销一杯">
-              -1
-            </button>
-            <span class="text-xs font-bold text-muted tabular-nums"><span id="water-ml-num">0</span>ml</span>
+            <div id="water-logs-list" class="hidden mt-2 space-y-1.5 max-h-36 overflow-y-auto text-[11px]"></div>
           </div>
         </div>
       </div>
@@ -621,7 +666,7 @@
       </div>
 
       <!-- 子页 0: 🗺️ 学习计划（28天声乐乐理无焦虑路线图 + 自定义学习计划） -->
-      <!-- v5.0 科学开嗓 & 全技巧串烧编排器 -->
+      <!-- v5.1 科学开嗓 & 全技巧串烧编排器 -->
       <div class="bg-card border border-line rounded-3xl p-4 sm:p-5 shadow-soft space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -643,7 +688,7 @@
               <span class="font-bold text-ink" id="vl-chain-summary-line">📊 正在计算科学编排…</span>
               <div class="flex flex-wrap gap-1.5">
                 <button type="button" id="btn-chain-apply-advice" onclick="applyVocalChainAdvice()" class="hidden px-2.5 py-1 rounded-xl bg-terra text-white text-[11px] font-bold active:scale-95">✨ 一键按建议补齐</button>
-                <button type="button" onclick="resetVocalChainDefaults()" class="px-2.5 py-1 rounded-xl bg-card border border-line text-[11px] font-bold text-muted">重置默认</button>
+                <button type="button" onclick="resetVocalChainDefaults()" class="px-2.5 py-1 rounded-xl bg-card border border-terra/40 text-[11px] font-bold text-terra active:scale-95">🔄 一键重置</button>
               </div>
             </div>
             <div id="vl-chain-advice-list" class="space-y-1 text-[11px] text-ink/90 leading-relaxed"></div>
@@ -2718,6 +2763,7 @@
       <div id="vl-chain-banner" class="hidden bg-terra/12 border border-terra/35 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="font-bold text-ink" id="vl-chain-status">🔥 串烧连练 1/4</div>
         <div class="flex items-center gap-1.5">
+          <button type="button" onclick="restartVocalChain()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">🔄 重头开始</button>
           <button type="button" onclick="skipToNextChainEx()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">⏭ 跳到下一项</button>
           <button type="button" onclick="stopVocalChain()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-terra">✕ 结束串烧</button>
         </div>
@@ -4085,321 +4131,272 @@
     /**************************************************************************
      * 7. 首页仪表盘、方案B 低电量小水壶动画 & 日程时间轴
      **************************************************************************/
-    const WATER_SKINS = ['plant', 'capybara', 'orb'];
-    const DAILY_PLANTS = [
-      { id: 'tulip', icon: '🌷', name: '暖橙郁金香', pot: '#D97757', potRim: '#C26142', mood8: '🌷 暖橙郁金香完全绽放！今天 2000ml 完美达标！' },
-      { id: 'sunflower', icon: '🌻', name: '小向日葵', pot: '#C98A5B', potRim: '#A86E43', mood8: '🌻 小向日葵迎着太阳盛开啦！能量满满！' },
-      { id: 'cactus', icon: '🌵', name: '开花仙人掌', pot: '#C77D63', potRim: '#A9624B', mood8: '🌵 仙人掌头顶开出小红花啦！2000ml 达标！' },
-      { id: 'monstera', icon: '🌿', name: '森系龟背竹', pot: '#7D8B7E', potRim: '#627063', mood8: '🌿 龟背竹舒展出油亮大开背叶！声带超水润！' },
-      { id: 'lavender', icon: '🪻', name: '安神薰衣草', pot: '#8E7AB5', potRim: '#735F99', mood8: '🪻 紫色薰衣草满穗盛开，连呼吸都变温柔啦！' },
-      { id: 'chamomile', icon: '🌼', name: '护嗓洋甘菊', pot: '#B58963', potRim: '#946B49', mood8: '🌼 护嗓洋甘菊开满小花，嗓子润润的！' },
-      { id: 'strawberry', icon: '🍓', name: '红果小草莓', pot: '#D07A68', potRim: '#B25E4D', mood8: '🍓 结出甜甜的小草莓啦！今天喝水大胜利！' }
-    ];
-
-    function getActiveWaterSkin() {
-      if (state.waterSkin === 'eq') state.waterSkin = 'plant';
-      if (!WATER_SKINS.includes(state.waterSkin)) state.waterSkin = 'plant';
-      return state.waterSkin;
-    }
-    function getTodayPlant() {
-      if (typeof state.waterPlantIdx !== 'number' || !Number.isFinite(state.waterPlantIdx)) {
-        state.waterPlantIdx = new Date().getDate() % DAILY_PLANTS.length;
+    const WATER_SKINS = ['plant'];
+    function getActiveWaterSkin() { return 'plant'; }
+    function getTodayPlant() { return { icon: '💧', name: '智能喝水' }; }
+    // ---- v5.1 智能喝水打卡 & 动态防打扰提醒引擎（门槛顺延 + 跟随排班就寝免打扰）----
+    function getWaterSettings() {
+      if (!state.waterSettings || typeof state.waterSettings !== 'object') {
+        state.waterSettings = { goalMl: 2000, intervalMin: 90, minResetMl: 100, enabled: true };
       }
-      return DAILY_PLANTS[((state.waterPlantIdx % DAILY_PLANTS.length) + DAILY_PLANTS.length) % DAILY_PLANTS.length];
-    }
-    function cycleTodayPlant() {
-      getTodayPlant();
-      state.waterPlantIdx = (state.waterPlantIdx + 1) % DAILY_PLANTS.length;
-      saveState();
-      if (!state.waterMuted) playQuickFeedbackChime('ding');
-      renderWaterKettle(true);
-      const p = getTodayPlant();
-      showToast(`${p.icon} 今日植物已换为：${p.name}`, 'info');
-    }
-    function pokePlant() {
-      if (!state.waterMuted) playQuickFeedbackChime('ding');
-      const fx = document.getElementById('capy-heart-fx');
-      if (fx) { fx.textContent = `${getTodayPlant().icon}✨`; fx.classList.remove('hidden', 'heart-pop'); void fx.offsetWidth; fx.classList.add('heart-pop'); setTimeout(() => { fx.classList.add('hidden'); fx.textContent = '💛✨'; }, 850); }
-      const g = document.getElementById('plant-growth-group');
-      if (g) { g.classList.remove('plant-sway'); void g.offsetWidth; g.classList.add('plant-sway'); }
-    }
-    let capyPoked = false;
-    function pokeCapybara() {
-      capyPoked = true;
-      if (!state.waterMuted) playQuickFeedbackChime('ding');
-      const fx = document.getElementById('capy-heart-fx');
-      if (fx) { fx.textContent = '💛✨'; fx.classList.remove('hidden', 'heart-pop'); void fx.offsetWidth; fx.classList.add('heart-pop'); setTimeout(() => fx.classList.add('hidden'), 850); }
-      const wrap = document.getElementById('capy-svg-wrap');
-      if (wrap) { wrap.classList.remove('kettle-pop'); void wrap.offsetWidth; wrap.classList.add('kettle-pop'); }
-      renderWaterKettle(false);
-      setTimeout(() => { capyPoked = false; renderWaterKettle(false); }, 650);
-    }
-    function setWaterSkin(skin) {
-      if (!WATER_SKINS.includes(skin)) return;
-      state.waterSkin = skin; saveState();
-      renderWaterKettle(true);
-    }
-    function cycleWaterSkin() {
-      const cur = getActiveWaterSkin();
-      const next = WATER_SKINS[(WATER_SKINS.indexOf(cur) + 1) % WATER_SKINS.length];
-      setWaterSkin(next);
-      const names = { plant: `🌿 每日植物 (${getTodayPlant().name})`, capybara: '🍊 卡皮巴拉泡温泉', orb: '🔮 液态渐变玻璃球' };
-      showToast(`🎨 已切换喝水皮肤：${names[next]}`, 'info');
+      const s = state.waterSettings;
+      if (!s.goalMl || s.goalMl < 300) s.goalMl = 2000;
+      if (!s.intervalMin || s.intervalMin < 15) s.intervalMin = 90;
+      if (!s.minResetMl || s.minResetMl < 10) s.minResetMl = 100;
+      if (typeof s.enabled !== 'boolean') s.enabled = true;
+      return s;
     }
 
-    function buildPlantSvgInner(plant, cups) {
-      const moistSoil = cups >= 1 ? '#5E4332' : '#9C826E';
-      const scale = cups === 0 ? 1 : (0.64 + (cups / 8) * 0.42);
-      let foliage = '';
-      if (cups === 0) {
-        foliage = `<path d="M100 118 Q99 102 95 94" fill="none" stroke="#7FA386" stroke-width="3.2" stroke-linecap="round"/>
-          <ellipse cx="87" cy="95" rx="10" ry="5" fill="#8EAD94" transform="rotate(-28 87 95)"/>
-          <ellipse cx="105" cy="99" rx="8.5" ry="4.5" fill="#6E8B74" transform="rotate(24 105 99)"/>`;
-      } else if (plant.id === 'tulip') {
-        const stemH = 124 - cups * 7.5;
-        foliage = `
-          <path d="M100 124 Q98 ${(124 + stemH) / 2} 100 ${stemH}" fill="none" stroke="#6E8B74" stroke-width="4" stroke-linecap="round"/>
-          <path d="M100 116 Q76 104 72 84 Q88 94 100 110 Z" fill="#6E8B74"/>
-          ${cups >= 3 ? `<path d="M100 112 Q124 98 128 78 Q112 90 100 108 Z" fill="#7FA386"/>` : ''}
-          ${cups >= 5 ? `<g transform="translate(100,${stemH})">
-            <path d="M0 4 C-14 2 -16 -16 -9 -24 C-4 -18 -2 -14 0 -10 C2 -14 4 -18 9 -24 C16 -16 14 2 0 4 Z" fill="${cups >= 8 ? '#E87A5D' : '#E59A7E'}"/>
-            ${cups >= 7 ? `<path d="M0 4 C-8 0 -8 -18 0 -28 C8 -18 8 0 0 4 Z" fill="#F29E74"/>` : ''}
-          </g>` : ''}
-        `;
-      } else if (plant.id === 'sunflower') {
-        const stemH = 124 - cups * 7.8;
-        const petals = cups >= 6 ? [0,30,60,90,120,150,180,210,240,270,300,330].map(a => `<ellipse cx="0" cy="-16" rx="4.2" ry="9" fill="#F4C152" transform="rotate(${a})"/>`).join('') : '';
-        foliage = `
-          <path d="M100 124 Q102 ${(124 + stemH) / 2} 100 ${stemH}" fill="none" stroke="#6E8B74" stroke-width="4.5" stroke-linecap="round"/>
-          <ellipse cx="85" cy="104" rx="13" ry="6.5" fill="#7FA386" transform="rotate(-25 85 104)"/>
-          ${cups >= 3 ? `<ellipse cx="115" cy="96" rx="13" ry="6.5" fill="#6E8B74" transform="rotate(22 115 96)"/>` : ''}
-          ${cups >= 5 ? `<g transform="translate(100,${stemH})">${petals}<circle cx="0" cy="0" r="${cups >= 7 ? 10 : 7}" fill="#6E4B3A"/><circle cx="-2" cy="-2" r="2.2" fill="#8C644E"/></g>` : ''}
-        `;
-      } else if (plant.id === 'cactus') {
-        const h = 30 + cups * 6.5;
-        const topY = 124 - h;
-        foliage = `
-          <rect x="82" y="${topY}" width="36" height="${h}" rx="18" fill="#6E8B74"/>
-          <line x1="93" y1="${topY + 8}" x2="93" y2="122" stroke="#5A7560" stroke-width="1.8" stroke-dasharray="4 4"/>
-          <line x1="107" y1="${topY + 8}" x2="107" y2="122" stroke="#5A7560" stroke-width="1.8" stroke-dasharray="4 4"/>
-          ${cups >= 3 ? `<path d="M82 ${topY + 26} Q64 ${topY + 26} 64 ${topY + 12} Q64 ${topY + 2} 72 ${topY + 2} Q78 ${topY + 2} 78 ${topY + 14} L82 ${topY + 18}" fill="#7FA386"/>` : ''}
-          ${cups >= 5 ? `<path d="M118 ${topY + 34} Q136 ${topY + 34} 136 ${topY + 20} Q136 ${topY + 10} 128 ${topY + 10} Q122 ${topY + 10} 122 ${topY + 22} L118 ${topY + 26}" fill="#7FA386"/>` : ''}
-          ${cups >= 7 ? `<g transform="translate(100,${topY - 2})"><circle cx="-6" cy="-3" r="5" fill="#F29E8E"/><circle cx="6" cy="-3" r="5" fill="#F29E8E"/><circle cx="0" cy="-8" r="5.5" fill="#D97757"/><circle cx="0" cy="-2" r="3" fill="#FBF1DC"/></g>` : ''}
-        `;
-      } else if (plant.id === 'monstera') {
-        foliage = `
-          <path d="M100 124 Q94 98 78 82" fill="none" stroke="#5B7862" stroke-width="3.2" stroke-linecap="round"/>
-          <path d="M78 82 C62 76 62 56 78 52 C94 56 94 76 78 82 Z" fill="#6E8B74"/>
-          ${cups >= 3 ? `<path d="M100 124 Q108 94 126 76" fill="none" stroke="#5B7862" stroke-width="3.2" stroke-linecap="round"/><path d="M126 76 C110 70 110 48 126 44 C144 48 144 70 126 76 Z" fill="#7FA386"/>` : ''}
-          ${cups >= 5 ? `<path d="M100 124 Q100 84 100 58" fill="none" stroke="#4D6953" stroke-width="3.6" stroke-linecap="round"/><path d="M100 62 C78 54 78 28 100 22 C122 28 122 54 100 62 Z" fill="#6E8B74"/><line x1="86" y1="42" x2="96" y2="44" stroke="var(--bg-card)" stroke-width="2.2" stroke-linecap="round"/><line x1="114" y1="38" x2="104" y2="42" stroke="var(--bg-card)" stroke-width="2.2" stroke-linecap="round"/>` : ''}
-        `;
-      } else if (plant.id === 'lavender') {
-        const stalks = cups >= 5 ? [-18, 0, 18] : cups >= 3 ? [-12, 12] : [0];
-        const topY = 124 - cups * 8;
-        foliage = stalks.map((dx, si) => {
-          const ty = topY + (si === 1 ? -4 : 6);
-          const buds = cups >= 4 ? [0, 8, 16, 24].slice(0, Math.min(4, cups - 3)).map(dy => `<ellipse cx="${100 + dx - 3}" cy="${ty + dy}" rx="4" ry="2.8" fill="#A695CC"/><ellipse cx="${100 + dx + 3}" cy="${ty + dy + 2}" rx="4" ry="2.8" fill="#8E7AB5"/>`).join('') : '';
-          return `<path d="M100 124 Q${100 + dx * 0.5} 96 ${100 + dx} ${ty}" fill="none" stroke="#6E8B74" stroke-width="2.8" stroke-linecap="round"/>${buds}`;
-        }).join('');
-      } else if (plant.id === 'chamomile') {
-        const flowers = cups >= 7 ? [[76, 66], [100, 50], [124, 68]] : cups >= 4 ? [[84, 72], [116, 68]] : [[100, 86]];
-        foliage = flowers.map(([fx, fy]) => `
-          <path d="M100 124 Q${(100 + fx) / 2} 98 ${fx} ${fy}" fill="none" stroke="#6E8B74" stroke-width="2.8" stroke-linecap="round"/>
-          ${cups >= 3 ? `<g transform="translate(${fx},${fy})">
-            ${[0,45,90,135,180,225,270,315].map(a => `<ellipse cx="0" cy="-8" rx="3" ry="6" fill="#FFFFFF" stroke="#EAE0D2" stroke-width="0.6" transform="rotate(${a})"/>`).join('')}
-            <circle cx="0" cy="0" r="4.8" fill="#F2C94C"/>
-          </g>` : `<circle cx="${fx}" cy="${fy}" r="4.5" fill="#9BB07C"/>`}
-        `).join('');
-      } else {
-        // strawberry
-        foliage = `
-          <path d="M100 124 Q80 100 72 86" fill="none" stroke="#6E8B74" stroke-width="3" stroke-linecap="round"/>
-          <path d="M100 124 Q120 100 128 86" fill="none" stroke="#6E8B74" stroke-width="3" stroke-linecap="round"/>
-          <ellipse cx="76" cy="90" rx="13" ry="8" fill="#6E8B74" transform="rotate(-20 76 90)"/>
-          <ellipse cx="124" cy="90" rx="13" ry="8" fill="#7FA386" transform="rotate(20 124 90)"/>
-          ${cups >= 3 ? `<ellipse cx="100" cy="78" rx="15" ry="9" fill="#6E8B74"/>` : ''}
-          ${cups >= 5 && cups < 7 ? `<circle cx="84" cy="76" r="5" fill="#FFF"/><circle cx="84" cy="76" r="2" fill="#F2C94C"/><circle cx="116" cy="78" r="5" fill="#FFF"/><circle cx="116" cy="78" r="2" fill="#F2C94C"/>` : ''}
-          ${cups >= 7 ? `<path d="M78 82 Q72 94 82 100 Q92 94 86 82 Z" fill="#E05A47"/><circle cx="80" cy="89" r="1" fill="#FBF1DC"/><circle cx="84" cy="92" r="1" fill="#FBF1DC"/>
-            <path d="M114 80 Q108 92 118 98 Q128 92 122 80 Z" fill="#E05A47"/><circle cx="116" cy="87" r="1" fill="#FBF1DC"/><circle cx="120" cy="90" r="1" fill="#FBF1DC"/>` : ''}
-        `;
-      }
-      const sparkles = cups >= 8 ? `<text x="54" y="46" font-size="13">✨</text><text x="136" y="42" font-size="12">✨</text>` : '';
-      return `
-        <div class="relative flex flex-col items-center cursor-pointer select-none" onclick="pokePlant()" title="点一下戳戳小植物">
-          <svg width="200" height="156" viewBox="0 0 200 156" class="overflow-visible">
-            ${sparkles}
-            <g id="plant-growth-group" style="transform: scale(${scale.toFixed(2)}); transform-origin: 100px 124px; transition: transform 0.6s cubic-bezier(0.34,1.3,0.64,1);">
-              ${foliage}
-            </g>
-            <!-- 泥土与圆润陶土花盆 -->
-            <ellipse cx="100" cy="122" rx="34" ry="7" fill="${moistSoil}" style="transition: fill 0.5s ease;"/>
-            <path d="M68 122 L76 150 Q100 156 124 150 L132 122 Z" fill="${plant.pot}"/>
-            <rect x="62" y="116" width="76" height="10" rx="5" fill="${plant.potRim}"/>
-            <path d="M76 130 L80 145" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="3" stroke-linecap="round"/>
-          </svg>
-          <button type="button" onclick="event.stopPropagation(); cycleTodayPlant()" class="mt-0.5 px-2.5 py-0.5 rounded-full bg-apricot/80 border border-line hover:border-sage text-[10px] font-bold text-ink active:scale-95">
-            ${plant.icon} 今日限定：${plant.name} · 换一株 ↻
-          </button>
-        </div>`;
-    }
-
-    function renderWaterKettle(pop = false) {
-      const cups = Math.max(0, Math.min(8, state.currentDay.waterCups || 0));
-      const skin = getActiveWaterSkin();
-      document.getElementById('water-cups-num').textContent = cups;
-      document.getElementById('water-ml-num').textContent = cups * 250;
-      document.getElementById('btn-water-mute').textContent = state.waterMuted ? '🔇' : '🔊';
-
-      document.querySelectorAll('.wskin-pill').forEach(b => {
-        const on = b.dataset.wskin === skin;
-        b.className = on
-          ? 'wskin-pill px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-terra text-white shadow-sm transition-all'
-          : 'wskin-pill px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-apricot/80 border border-line text-muted hover:text-ink transition-all';
-      });
-
-      const titleEl = document.getElementById('water-skin-title');
-      const moodEl = document.getElementById('kettle-mood-text');
-      const stage = document.getElementById('water-visual-stage');
-      if (!stage) return;
-
-      if (skin === 'plant') {
-        const plant = getTodayPlant();
-        titleEl.innerHTML = `<span>${plant.icon}</span><span>声带小温室 · ${plant.name}</span>`;
-        moodEl.textContent = cups === 0 ? '泥土还干干的，浇第一杯温水唤醒今日小苗~'
-          : cups <= 3 ? `🌱 小苗吸饱温水正在拔高！（戳叶子会轻轻摇晃）`
-          : cups <= 7 ? `✨ 枝叶舒展冒花苞啦，再浇 ${8 - cups} 杯就盛开！`
-          : plant.mood8;
-        stage.innerHTML = buildPlantSvgInner(plant, cups);
-        if (pop) {
-          const g = document.getElementById('plant-growth-group');
-          if (g) { g.classList.remove('plant-sway'); void g.offsetWidth; g.classList.add('plant-sway'); }
+    function ensureTodayWaterLogs() {
+      if (!Array.isArray(state.currentDay.waterLogs)) {
+        state.currentDay.waterLogs = [];
+        const oldCups = Number(state.currentDay.waterCups || 0);
+        if (oldCups > 0 && !state.currentDay.waterMl) {
+          state.currentDay.waterLogs.push({ id: 'legacy_' + Date.now(), ml: oldCups * 250, at: Date.now(), qualified: true });
         }
-      } else if (skin === 'capybara') {
-        titleEl.innerHTML = '<span>🍊</span><span>卡皮巴拉泡温泉</span>';
-        moodEl.textContent = cups <= 2 ? '木桶水还浅，卡皮巴拉犯困打盹中…（戳戳脑袋试试）'
-          : cups <= 5 ? '温水漫上来啦，漂来一颗香香的小橘子~（可戳脑袋互动）'
-          : cups <= 7 ? '✨ 热气袅袅超舒服，再加一点温水就满汤啦！'
-          : '🍊 头顶橘子满分泡汤！今天 2000ml 完美达标！';
-        const waterY = Math.round(138 - (cups / 8) * 44);
-        const eyesSvg = capyPoked
-          ? `<path d="M88 73 Q93 68 98 73" fill="none" stroke="#3D2B1F" stroke-width="2.6" stroke-linecap="round"/><path d="M120 73 Q125 68 130 73" fill="none" stroke="#3D2B1F" stroke-width="2.6" stroke-linecap="round"/>`
-          : cups <= 2
-            ? `<line x1="88" y1="74" x2="98" y2="75" stroke="#3D2B1F" stroke-width="2.6" stroke-linecap="round"/><line x1="120" y1="75" x2="130" y2="74" stroke="#3D2B1F" stroke-width="2.6" stroke-linecap="round"/><text x="148" y="54" fill="#8E7AB5" font-size="11" font-weight="700">zZ</text>`
-            : cups === 8
-              ? `<path d="M88 74 Q93 68 98 74" fill="none" stroke="#3D2B1F" stroke-width="2.6" stroke-linecap="round"/><path d="M120 74 Q125 68 130 74" fill="none" stroke="#3D2B1F" stroke-width="2.6" stroke-linecap="round"/>`
-              : `<circle cx="93" cy="73" r="3.2" fill="#3D2B1F"/><circle cx="125" cy="73" r="3.2" fill="#3D2B1F"/><circle cx="91.8" cy="71.8" r="1.1" fill="#FFF"/><circle cx="123.8" cy="71.8" r="1.1" fill="#FFF"/>`;
-        const headOrange = cups >= 8
-          ? `<g><circle cx="110" cy="34" r="11" fill="#F2994A"/><ellipse cx="110" cy="23" rx="4.5" ry="2.2" fill="#6E8B74" transform="rotate(-18 110 23)"/><circle cx="106" cy="31" r="2.2" fill="#FFFFFF" fill-opacity="0.45"/></g>`
-          : '';
-        const floatOranges = cups >= 3
-          ? `<circle cx="54" cy="${waterY + 4}" r="8" fill="#F2994A"/><circle cx="51" cy="${waterY + 1}" r="1.8" fill="#FFF" fill-opacity="0.45"/>` +
-            (cups >= 6 ? `<circle cx="166" cy="${waterY + 6}" r="7.5" fill="#F2A65A"/><circle cx="163" cy="${waterY + 3}" r="1.6" fill="#FFF" fill-opacity="0.45"/>` : '')
-          : '';
-        const steamSvg = cups >= 2
-          ? `<path class="steam-wisp" d="M52 72 Q46 58 54 46" fill="none" stroke="var(--text-muted)" stroke-opacity="0.4" stroke-width="2.4" stroke-linecap="round"/>
-             <path class="steam-wisp" style="animation-delay:0.9s" d="M168 70 Q174 56 166 44" fill="none" stroke="var(--text-muted)" stroke-opacity="0.4" stroke-width="2.4" stroke-linecap="round"/>`
-          : '';
-        stage.innerHTML = `
-          <div id="capy-svg-wrap" class="relative cursor-pointer select-none ${pop ? 'kettle-pop' : ''}" onclick="pokeCapybara()" title="点一下戳戳卡皮巴拉">
-            <svg width="220" height="162" viewBox="0 0 220 162" class="overflow-visible">
-              <defs>
-                <clipPath id="onsen-tub-clip"><path d="M26 92 L194 92 L182 148 Q110 156 38 148 Z"/></clipPath>
-                <linearGradient id="onsenWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8FD3E8"/><stop offset="100%" stop-color="#5BA8C4"/></linearGradient>
-              </defs>
-              ${steamSvg}
-              <!-- 木桶后壁 -->
-              <ellipse cx="110" cy="92" rx="84" ry="15" fill="#C9A27B" stroke="#9B724E" stroke-width="2.5"/>
-              <ellipse cx="110" cy="92" rx="76" ry="11" fill="#8C6443" fill-opacity="0.35"/>
-              <!-- 卡皮巴拉身体与脑袋 -->
-              <g>
-                <ellipse cx="77" cy="54" rx="8" ry="10" fill="#A67B56" transform="rotate(-18 77 54)"/>
-                <ellipse cx="141" cy="54" rx="8" ry="10" fill="#A67B56" transform="rotate(18 141 54)"/>
-                <rect x="68" y="45" width="84" height="64" rx="34" fill="#C49A72"/>
-                <ellipse cx="110" cy="84" rx="22" ry="13" fill="#B2855C"/>
-                <circle cx="104" cy="81" r="2.2" fill="#3D2B1F"/><circle cx="116" cy="81" r="2.2" fill="#3D2B1F"/>
-                <path d="M105 87 Q110 91 115 87" fill="none" stroke="#3D2B1F" stroke-width="2" stroke-linecap="round"/>
-                <circle cx="82" cy="82" r="5" fill="#F29E8E" fill-opacity="0.55"/>
-                <circle cx="138" cy="82" r="5" fill="#F29E8E" fill-opacity="0.55"/>
-                ${eyesSvg}
-                ${headOrange}
-              </g>
-              <!-- 温泉水面 -->
-              <g clip-path="url(#onsen-tub-clip)">
-                <g style="transform: translateY(${waterY - 92}px); transition: transform 0.65s cubic-bezier(0.34,1.3,0.64,1);">
-                  <path class="kettle-wave-1" d="M-30 92 Q-10 86 10 92 T50 92 T90 92 T130 92 T170 92 T210 92 T250 92 L250 165 L-30 165 Z" fill="url(#onsenWater)" fill-opacity="0.88"/>
-                </g>
-                ${floatOranges}
-              </g>
-              <!-- 木桶前壁与木纹箍 -->
-              <path d="M26 92 L38 148 Q110 158 182 148 L194 92 Q110 105 26 92 Z" fill="#D5AE86" fill-opacity="0.72" stroke="#9B724E" stroke-width="2.5"/>
-              <path d="M31 116 Q110 127 189 116" fill="none" stroke="#9B724E" stroke-width="3"/>
-              <path d="M36 138 Q110 148 184 138" fill="none" stroke="#9B724E" stroke-width="3"/>
-            </svg>
-          </div>`;
+      }
+      const total = state.currentDay.waterLogs.reduce((acc, x) => acc + (Number(x.ml) || 0), 0);
+      state.currentDay.waterMl = total;
+      state.currentDay.waterCups = Math.min(8, Math.round(total / 250));
+      return state.currentDay.waterLogs;
+    }
+
+    function _getBedtimeQuietWindow() {
+      const bedStr = (typeof getCurrentBedtime === 'function') ? getCurrentBedtime() : '23:30';
+      const [bh, bm] = bedStr.split(':').map(n => parseInt(n, 10) || 0);
+      const now = new Date();
+      const bedToday = new Date(now);
+      bedToday.setHours(bh, bm, 0, 0);
+      let bedTs = bedToday.getTime();
+      const bedYesterday = bedTs - 86400000;
+      if (now.getTime() >= bedYesterday - 45 * 60000 && now.getTime() <= bedYesterday + 8 * 3600000) {
+        return { bedStr, inQuietNow: true, quietStartTs: bedYesterday - 45 * 60000 };
+      }
+      if (bedTs < now.getTime() - 8 * 3600000) bedTs += 86400000;
+      const quietStartTs = bedTs - 45 * 60000;
+      const inQuietNow = (state.currentDay.sleepState === 'sleeping') || (now.getTime() >= quietStartTs && now.getTime() <= bedTs + 8 * 3600000);
+      return { bedStr, inQuietNow, quietStartTs };
+    }
+
+    function computeNextWaterRemindInfo() {
+      const cfg = getWaterSettings();
+      const logs = ensureTodayWaterLogs();
+      const totalMl = state.currentDay.waterMl || 0;
+      const bedInfo = _getBedtimeQuietWindow();
+      if (!cfg.enabled) return { state: 'disabled', text: '提醒已关闭', nextTs: null };
+      if (totalMl >= cfg.goalMl) return { state: 'done', text: '✅ 今日已达标，停止提醒', nextTs: null };
+      if (bedInfo.inQuietNow) return { state: 'quiet', text: `🌙 跟随排班免打扰（就寝 ${bedInfo.bedStr}）`, nextTs: null };
+
+      const qualLogs = logs.filter(x => x && x.qualified);
+      let baseTs = qualLogs.length ? qualLogs[qualLogs.length - 1].at : (state.currentDay.waterLastResetAt || null);
+      if (!baseTs) {
+        baseTs = Date.now();
+        state.currentDay.waterLastResetAt = baseTs;
+      }
+      const nextTs = baseTs + cfg.intervalMin * 60000;
+      if (nextTs >= bedInfo.quietStartTs) {
+        return { state: 'quiet_later', text: `🌙 临近排班就寝（${bedInfo.bedStr}），今日不再提醒`, nextTs: null };
+      }
+      const now = Date.now();
+      const dt = new Date(nextTs);
+      const hhmm = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      if (now >= nextTs) {
+        const overMin = Math.max(1, Math.floor((now - nextTs) / 60000));
+        return { state: 'overdue', text: `🔔 已超时 ${overMin} 分钟（原定 ${hhmm}），快喝口水！`, nextTs };
+      }
+      const leftMin = Math.max(1, Math.ceil((nextTs - now) / 60000));
+      return { state: 'scheduled', text: `⏰ ${hhmm}（${leftMin} 分钟后 · 满${cfg.minResetMl}ml自动顺延）`, nextTs };
+    }
+
+    async function scheduleDynamicWaterNotification() {
+      const plugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : null;
+      if (!plugins || !plugins.LocalNotifications) return;
+      const LN = plugins.LocalNotifications;
+      try {
+        await LN.cancel({ notifications: [{ id: 8801 }] }).catch(() => {});
+        const info = computeNextWaterRemindInfo();
+        if (info.state !== 'scheduled' || !info.nextTs || info.nextTs <= Date.now() + 5000) return;
+        const perm = await LN.checkPermissions();
+        if (perm.display !== 'granted') return;
+        const cfg = getWaterSettings();
+        await LN.schedule({
+          notifications: [{
+            id: 8801,
+            title: '💧 该喝水润嗓啦',
+            body: `距上次喝水已过 ${cfg.intervalMin} 分钟，今日已喝 ${state.currentDay.waterMl || 0}/${cfg.goalMl} ml，来喝一口吧！`,
+            channelId: 'vocal_guardian_alarms',
+            schedule: { at: new Date(info.nextTs), allowWhileIdle: true }
+          }]
+        });
+      } catch (e) {}
+    }
+
+    function toggleWaterSettingsBox() {
+      const box = document.getElementById('water-settings-box');
+      if (!box) return;
+      const cfg = getWaterSettings();
+      const g = document.getElementById('water-set-goal'); if (g) g.value = cfg.goalMl;
+      const iv = document.getElementById('water-set-interval'); if (iv) iv.value = cfg.intervalMin;
+      const th = document.getElementById('water-set-threshold'); if (th) th.value = cfg.minResetMl;
+      const en = document.getElementById('water-set-enabled'); if (en) en.checked = cfg.enabled;
+      box.classList.toggle('hidden');
+    }
+
+    function saveWaterSettings() {
+      const cfg = getWaterSettings();
+      const g = parseInt(document.getElementById('water-set-goal')?.value, 10);
+      const iv = parseInt(document.getElementById('water-set-interval')?.value, 10);
+      const th = parseInt(document.getElementById('water-set-threshold')?.value, 10);
+      const en = !!document.getElementById('water-set-enabled')?.checked;
+      if (g >= 300 && g <= 6000) cfg.goalMl = g;
+      if (iv >= 15 && iv <= 300) cfg.intervalMin = iv;
+      if (th >= 10 && th <= 1000) cfg.minResetMl = th;
+      cfg.enabled = en;
+      saveState();
+      document.getElementById('water-settings-box')?.classList.add('hidden');
+      renderWaterKettle();
+      scheduleDynamicWaterNotification();
+      showToast(`💧 已保存：目标 ${cfg.goalMl}ml · 间隔 ${cfg.intervalMin}分 · 门槛 ${cfg.minResetMl}ml`, 'success');
+    }
+
+    function logCustomWaterInput() {
+      const inp = document.getElementById('water-custom-ml-input');
+      if (!inp) return;
+      const ml = parseInt(inp.value, 10);
+      if (!ml || ml <= 0 || ml > 3000) {
+        showToast('请输入有效的饮水量（10～3000 ml）', 'warn');
+        return;
+      }
+      inp.value = '';
+      logWaterIntake(ml);
+    }
+
+    function logWaterIntake(ml) {
+      const amt = Math.max(10, Math.min(3000, parseInt(ml, 10) || 0));
+      if (!amt) return;
+      const cfg = getWaterSettings();
+      const logs = ensureTodayWaterLogs();
+      const qualified = amt >= cfg.minResetMl;
+      const now = Date.now();
+      logs.push({ id: 'w_' + now + '_' + Math.random().toString(36).slice(2, 5), ml: amt, at: now, qualified });
+      if (qualified) {
+        state.currentDay.waterLastResetAt = now;
+        state.currentDay._waterLastAlertTs = 0;
+      }
+      ensureTodayWaterLogs();
+      saveState();
+      renderWaterKettle();
+      scheduleDynamicWaterNotification();
+      const total = state.currentDay.waterMl || 0;
+      if (total >= cfg.goalMl) {
+        showToast(`🎉 +${amt}ml！今日 ${total}/${cfg.goalMl}ml 已达标，后续提醒已自动停止`, 'success');
+      } else if (qualified) {
+        showToast(`💧 +${amt}ml 已打卡！下次提醒已顺延 ${cfg.intervalMin} 分钟`, 'success');
       } else {
-        titleEl.innerHTML = '<span>🔮</span><span>液态渐变玻璃球</span>';
-        const pct = Math.round((cups / 8) * 100);
-        moodEl.textContent = cups === 0 ? '轻点玻璃球即可注入温水能量，极简耐看~'
-          : cups < 8 ? `润嗓液位 ${pct}% · 柔和渐变流动护航中`
-          : '✨ 100% 满盈发光！今天水分已蓄满！';
-        const waveY = Math.round(146 - (cups / 8) * 114);
-        stage.innerHTML = `
-          <button onclick="drinkOneCup()" class="relative focus:outline-none cursor-pointer active:scale-95 transition-transform ${pop ? 'orb-slosh' : ''}" aria-label="点击液态球喝水">
-            <svg width="160" height="160" viewBox="0 0 160 160" class="overflow-visible">
-              <defs>
-                <clipPath id="glass-orb-clip"><circle cx="80" cy="80" r="64"/></clipPath>
-                <linearGradient id="orbGrad1" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#7FA386"/>
-                  <stop offset="55%" stop-color="#6CB2D1"/>
-                  <stop offset="100%" stop-color="#8E7AB5"/>
-                </linearGradient>
-                <linearGradient id="orbGrad2" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#A5D8DD" stop-opacity="0.65"/>
-                  <stop offset="100%" stop-color="#8E7AB5" stop-opacity="0.45"/>
-                </linearGradient>
-                <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="65%" stop-color="#6E8B74" stop-opacity="${cups >= 8 ? '0.28' : '0.1'}"/>
-                  <stop offset="100%" stop-color="#6E8B74" stop-opacity="0"/>
-                </radialGradient>
-              </defs>
-              <circle cx="80" cy="80" r="76" fill="url(#orbGlow)"/>
-              <circle cx="80" cy="80" r="65" fill="var(--bg-apricot)" fill-opacity="0.48" stroke="var(--border-line)" stroke-width="2.5"/>
-              <g clip-path="url(#glass-orb-clip)">
-                <g style="transform: translateY(${waveY}px); transition: transform 0.7s cubic-bezier(0.34,1.3,0.64,1);">
-                  <path class="kettle-wave-2" d="M-40 4 Q-20 -4 0 4 T40 4 T80 4 T120 4 T160 4 T200 4 T240 4 L240 160 L-40 160 Z" fill="url(#orbGrad2)"/>
-                  <path class="kettle-wave-1" d="M-40 7 Q-20 15 0 7 T40 7 T80 7 T120 7 T160 7 T200 7 T240 7 L240 160 L-40 160 Z" fill="url(#orbGrad1)" fill-opacity="0.9"/>
-                  <circle cx="55" cy="36" r="3" fill="#FFF" fill-opacity="0.6" class="bubble-anim"/>
-                  <circle cx="98" cy="48" r="2.2" fill="#FFF" fill-opacity="0.55" class="bubble-anim" style="animation-delay:0.7s"/>
-                </g>
-              </g>
-              <path d="M40 52 Q52 34 74 30" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4.5" stroke-linecap="round"/>
-              <text x="80" y="85" text-anchor="middle" font-size="22" font-weight="700" fill="${cups >= 5 ? '#FFFFFF' : 'var(--text-ink)'}">${pct}%</text>
-              <text x="80" y="102" text-anchor="middle" font-size="10" font-weight="600" fill="${cups >= 5 ? 'rgba(255,255,255,0.85)' : 'var(--text-muted)'}">${cups * 250} ml</text>
-            </svg>
-          </button>`;
+        showToast(`💧 +${amt}ml 已计入总量（低于顺延门槛 ${cfg.minResetMl}ml，下次提醒时间不变）`);
       }
     }
 
-    function drinkOneCup() {
-      const cur = state.currentDay.waterCups || 0;
-      if (cur >= 8) {
-        if (!state.waterMuted) playQuickFeedbackChime('success');
-        showToast('🌟 今天 8 杯温水已经满血达标啦！', 'success'); return;
+    function deleteWaterLogItem(logId) {
+      const logs = ensureTodayWaterLogs();
+      state.currentDay.waterLogs = logs.filter(x => x.id !== logId);
+      const qual = state.currentDay.waterLogs.filter(x => x.qualified);
+      state.currentDay.waterLastResetAt = qual.length ? qual[qual.length - 1].at : Date.now();
+      ensureTodayWaterLogs();
+      saveState();
+      renderWaterKettle();
+      scheduleDynamicWaterNotification();
+      showToast('已撤销该笔喝水记录');
+    }
+
+    function toggleWaterLogsBox() {
+      const el = document.getElementById('water-logs-list');
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function renderWaterKettle() {
+      const cfg = getWaterSettings();
+      const logs = ensureTodayWaterLogs();
+      const totalMl = state.currentDay.waterMl || 0;
+      const pct = Math.min(100, Math.round((totalMl / Math.max(1, cfg.goalMl)) * 100));
+      const remain = Math.max(0, cfg.goalMl - totalMl);
+
+      const mlEl = document.getElementById('water-ml-num'); if (mlEl) mlEl.textContent = totalMl;
+      const gEl = document.getElementById('water-goal-display'); if (gEl) gEl.textContent = cfg.goalMl;
+      const cEl = document.getElementById('water-cups-num'); if (cEl) cEl.textContent = state.currentDay.waterCups || 0;
+      const pctEl = document.getElementById('water-pct-badge'); if (pctEl) pctEl.textContent = `${pct}%`;
+      const barEl = document.getElementById('water-progress-bar'); if (barEl) barEl.style.width = `${pct}%`;
+      const remEl = document.getElementById('water-remain-text');
+      if (remEl) {
+        remEl.textContent = remain > 0 ? `还差 ${remain} ml` : '🎉 今日已达标';
+        remEl.className = remain > 0 ? 'text-xs font-bold text-terra tabular-nums' : 'text-xs font-bold text-sage tabular-nums';
       }
-      state.currentDay.waterCups = cur + 1; saveState();
-      playQuickFeedbackChime('water');
-      const drop = document.getElementById('kettle-droplet');
-      if (drop) { drop.classList.remove('hidden', 'drop-anim'); void drop.offsetWidth; drop.classList.add('drop-anim'); setTimeout(() => drop.classList.add('hidden'), 600); }
-      renderWaterKettle(true);
-      if (state.currentDay.waterCups === 8) {
-        const stars = document.getElementById('kettle-stars'); if (stars) stars.classList.remove('hidden');
-        playQuickFeedbackChime('success');
-        showToast(getActiveWaterSkin() === 'plant' ? getTodayPlant().mood8 : '🎉 2000ml 温水达标！声带水润满血！', 'success');
-        setTimeout(() => stars && stars.classList.add('hidden'), 1100);
+
+      const lastEl = document.getElementById('water-last-drink-text');
+      if (lastEl) {
+        if (!logs.length) {
+          lastEl.textContent = '今日暂未打卡';
+        } else {
+          const last = logs[logs.length - 1];
+          const dt = new Date(last.at);
+          const hhmm = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+          const agoMin = Math.max(0, Math.floor((Date.now() - last.at) / 60000));
+          const agoTxt = agoMin === 0 ? '刚刚' : (agoMin < 60 ? `${agoMin}分钟前` : `${Math.floor(agoMin/60)}小时${agoMin%60}分前`);
+          lastEl.textContent = `${hhmm} · +${last.ml}ml（${agoTxt}）`;
+        }
+      }
+
+      const nextInfo = computeNextWaterRemindInfo();
+      const nextEl = document.getElementById('water-next-remind-text');
+      if (nextEl) {
+        nextEl.textContent = nextInfo.text;
+        nextEl.className = nextInfo.state === 'overdue'
+          ? 'font-bold text-terra tabular-nums'
+          : (nextInfo.state === 'done' ? 'font-bold text-sage tabular-nums' : 'font-bold text-ink tabular-nums');
+      }
+
+      const lblEl = document.getElementById('water-logs-toggle-label');
+      if (lblEl) lblEl.textContent = `📋 今日喝水记录（${logs.length} 笔）`;
+      const listEl = document.getElementById('water-logs-list');
+      if (listEl) {
+        if (!logs.length) {
+          listEl.innerHTML = '<div class="text-muted py-1">还没有喝水记录，输入 ml 或点上方快捷杯量即可打卡。</div>';
+        } else {
+          listEl.innerHTML = [...logs].reverse().map(it => {
+            const dt = new Date(it.at);
+            const hhmm = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+            return `<div class="flex items-center justify-between gap-2 bg-oat rounded-xl px-2.5 py-1.5 border border-line/60">
+              <span class="tabular-nums text-ink font-semibold">${hhmm} · +${it.ml}ml ${it.qualified ? '<span class="text-sage text-[10px]">已顺延</span>' : '<span class="text-muted text-[10px]">未达顺延门槛</span>'}</span>
+              <button type="button" onclick="deleteWaterLogItem('${it.id}')" class="text-terra font-bold text-[10px]">撤销</button>
+            </div>`;
+          }).join('');
+        }
       }
     }
-    function undoOneCup() { if ((state.currentDay.waterCups || 0) <= 0) return; state.currentDay.waterCups--; saveState(); renderWaterKettle(false); }
-    function toggleWaterMute() { state.waterMuted = !state.waterMuted; saveState(); renderWaterKettle(false); }
+
+    function drinkOneCup() { logWaterIntake(250); }
+    function undoOneCup() {
+      const logs = ensureTodayWaterLogs();
+      if (logs.length) deleteWaterLogItem(logs[logs.length - 1].id);
+    }
+    function cycleWaterSkin() {}
+    function setWaterSkin() {}
+    function toggleWaterMute() {}
+
+    setInterval(() => {
+      try {
+        renderWaterKettle();
+        const info = computeNextWaterRemindInfo();
+        if (info.state === 'overdue') {
+          const lastAlert = state.currentDay._waterLastAlertTs || 0;
+          if (Date.now() - lastAlert > 20 * 60000) {
+            state.currentDay._waterLastAlertTs = Date.now();
+            const cfg = getWaterSettings();
+            showToast(`💧 距上次喝水已超 ${cfg.intervalMin} 分钟，喝一口润润嗓子吧！`, 'warn');
+          }
+        }
+      } catch (e) {}
+    }, 60000);
 
     function renderHomeMiniStrip() {
       const todayStr = getCalendarDateStr();
@@ -9045,7 +9042,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       document.getElementById('vl-exercise-modal')?.classList.add('hidden');
       releaseWakeLock('vl-exercise');
     }
-    // ---- v5.0 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
+    // ---- v5.1 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
     window._vocalChainState = { active: false, ids: [], idx: 0, transitionTimer: null };
     window._vocalChainSelected = new Set(['neck', 'jaw', 'lip-trill', 'hum']);
     window._vocalChainRecommendedAdd = [];
@@ -9095,6 +9092,15 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     function resetVocalChainDefaults() {
       window._vocalChainSelected = new Set(['neck', 'jaw', 'lip-trill', 'hum']);
       renderVocalChainPicker();
+      showToast('🔄 已一键重置为默认护嗓开嗓组合');
+    }
+    function restartVocalChain() {
+      const st = window._vocalChainState;
+      if (!st.active || !st.ids.length) return;
+      if (st.transitionTimer) { clearTimeout(st.transitionTimer); st.transitionTimer = null; }
+      st.idx = 0;
+      _openCurrentChainItem();
+      showToast('🔄 已从第 1 项重新开始本套串烧');
     }
 
     function toggleChainExChoice(exId) {
