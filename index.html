@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <title>低电量声乐养成所 v5.1</title>
+  <title>低电量声乐养成所 v5.2</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -362,7 +362,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.1</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.2</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -528,7 +528,7 @@
           </div>
         </div>
 
-        <!-- v5.1 智能喝水打卡 & 动态防打扰提醒（无动画极简版） -->
+        <!-- v5.2 智能喝水打卡 & 动态防打扰提醒（无动画极简版） -->
         <div class="lg:col-span-5 bg-card border border-line rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-3.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
@@ -666,7 +666,7 @@
       </div>
 
       <!-- 子页 0: 🗺️ 学习计划（28天声乐乐理无焦虑路线图 + 自定义学习计划） -->
-      <!-- v5.1 科学开嗓 & 全技巧串烧编排器 -->
+      <!-- v5.2 科学开嗓 & 全技巧串烧编排器 -->
       <div class="bg-card border border-line rounded-3xl p-4 sm:p-5 shadow-soft space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2155,9 +2155,15 @@
   <!-- 强制就寝 + 明日班次/自动定闹钟 + 睡眠手表确认弹窗 -->
   <div id="forced-sleep-modal" class="hidden fixed inset-0 z-[65] bg-[#14110F]/95 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-card text-ink border-2 border-plum rounded-3xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl my-auto">
-      <div class="flex items-center justify-between">
-        <span class="px-3 py-1 rounded-full bg-plumSoft text-plum text-xs font-bold">🌙 最高权限 · 睡前定班次与闹钟</span>
-        <span id="forced-sleep-time-label" class="text-sm font-bold tabular-nums text-terra">23:30</span>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2.5 py-1 rounded-full bg-plumSoft text-plum text-[11px] font-bold shrink-0">🌙 睡前定班次与闹钟</span>
+          <span id="forced-sleep-time-label" class="text-xs font-bold tabular-nums text-terra">23:30</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="stopForcedSleepRing()" class="px-2.5 py-1 rounded-xl bg-apricot border border-line text-[11px] font-bold text-ink active:scale-95">🔇 静音</button>
+          <button type="button" onclick="closeForcedSleepModal()" class="px-2.5 py-1 rounded-xl bg-card border border-line text-[11px] font-bold text-muted hover:text-ink active:scale-95">✕ 返回</button>
+        </div>
       </div>
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-2xl bg-plum text-white flex items-center justify-center text-2xl rec-pulse shrink-0">⌚</div>
@@ -2231,7 +2237,8 @@
       </div>
     </div>
     <div class="w-full max-w-md text-center pt-4 border-t border-white/5">
-      <button onclick="openMidnightUnlockModal()" class="text-xs text-white/30 hover:text-terra underline underline-offset-4 py-2 px-4">
+      <button type="button" onclick="toggleNativeScreenPin()" class="px-4 py-2 rounded-2xl bg-white/10 border border-white/20 text-white/90 text-xs font-bold active:scale-95">🔒 固定屏幕防切出</button>
+        <button onclick="openMidnightUnlockModal()" class="text-xs text-white/30 hover:text-terra underline underline-offset-4 py-2 px-4">
         🚨 深夜突发急事 / 联络某人，申请临时解锁...
       </button>
     </div>
@@ -3752,6 +3759,7 @@
       `).join('');
     }
     function pickSleepTomorrowShift(shiftId) {
+      stopForcedSleepRing();
       sleepPickedTomorrowShift = shiftId;
       const sh = SHIFT_TEMPLATES[shiftId];
       if (sh) document.getElementById('sleep-tomorrow-wake-time').value = sh.wakeTime;
@@ -3759,7 +3767,22 @@
       updateSleepConfirmBtn();
     }
 
+    function stopForcedSleepRing() {
+      try { if (typeof stopAllRingtonePreview === 'function') stopAllRingtonePreview(); } catch (e) {}
+      try { if (typeof stopActiveAlarmAudio === 'function') stopActiveAlarmAudio(); } catch (e) {}
+      if (typeof activeAudioElement !== 'undefined' && activeAudioElement) {
+        try { activeAudioElement.pause(); activeAudioElement.currentTime = 0; } catch (e) {}
+      }
+      if (typeof synthRingtoneTimer !== 'undefined' && synthRingtoneTimer) {
+        try { clearInterval(synthRingtoneTimer); synthRingtoneTimer = null; } catch (e) {}
+      }
+    }
+    function closeForcedSleepModal() {
+      stopForcedSleepRing();
+      document.getElementById('forced-sleep-modal')?.classList.add('hidden');
+    }
     function openForcedSleepModal(manual = false) {
+      stopForcedSleepRing();
       document.getElementById('forced-sleep-time-label').textContent = getCurrentBedtime();
       document.getElementById('sleep-watch-checkbox').checked = false;
       sleepPickedTomorrowShift = state.currentDay.tomorrowShift || '';
@@ -3771,7 +3794,10 @@
       if (rSel) rSel.innerHTML = buildRingtoneOptionsHTML(state.currentDay.tomorrowWakeRingtone || 'builtin_bossy');
       updateSleepConfirmBtn();
       document.getElementById('forced-sleep-modal').classList.remove('hidden');
-      if (!manual) playRingtoneById('builtin_bossy', true);
+      // 仅自动到点时响一声柔和提醒（不再无限循环吵闹），点弹窗内任何选项自动静音
+      if (!manual) {
+        try { playQuickFeedbackChime('ding'); } catch (e) {}
+      }
     }
     function updateSleepConfirmBtn() {
       const watchOk = document.getElementById('sleep-watch-checkbox').checked;
@@ -3795,6 +3821,7 @@
       state.currentDay.sleepState = 'sleeping';
       state.currentDay.tomorrowShift = sleepPickedTomorrowShift || state.currentDay.shift;
       state.currentDay.tomorrowWakeTime = wakeTime;
+      if (typeof scheduleNativeWakeupAlarm === "function") scheduleNativeWakeupAlarm(state.currentDay.tomorrowWakeTime);
       state.currentDay.tomorrowWakeRingtone = wakeRing;
       state.currentDay.wakeAlarmFired = false;
       state.currentDay.wakeAlarmSnoozeUntil = 0;
@@ -4134,7 +4161,7 @@
     const WATER_SKINS = ['plant'];
     function getActiveWaterSkin() { return 'plant'; }
     function getTodayPlant() { return { icon: '💧', name: '智能喝水' }; }
-    // ---- v5.1 智能喝水打卡 & 动态防打扰提醒引擎（门槛顺延 + 跟随排班就寝免打扰）----
+    // ---- v5.2 智能喝水打卡 & 动态防打扰提醒引擎（门槛顺延 + 跟随排班就寝免打扰）----
     function getWaterSettings() {
       if (!state.waterSettings || typeof state.waterSettings !== 'object') {
         state.waterSettings = { goalMl: 2000, intervalMin: 90, minResetMl: 100, enabled: true };
@@ -9042,7 +9069,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       document.getElementById('vl-exercise-modal')?.classList.add('hidden');
       releaseWakeLock('vl-exercise');
     }
-    // ---- v5.1 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
+    // ---- v5.2 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
     window._vocalChainState = { active: false, ids: [], idx: 0, transitionTimer: null };
     window._vocalChainSelected = new Set(['neck', 'jaw', 'lip-trill', 'hum']);
     window._vocalChainRecommendedAdd = [];
@@ -14627,10 +14654,35 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     // 启动时在安卓 APK 内静默同步一次闹钟 & 刷新权限状态
+    async function scheduleNativeWakeupAlarm(hhmmStr) {
+      const plugins = _getCapPlugins();
+      if (!_isNativeAndroidApp() || !plugins || !plugins.LocalNotifications || !hhmmStr || !hhmmStr.includes(':')) return;
+      const LN = plugins.LocalNotifications;
+      try {
+        await LN.cancel({ notifications: [{ id: 8802 }] }).catch(() => {});
+        const perm = await LN.checkPermissions();
+        if (perm.display !== 'granted') return;
+        const [h, m] = hhmmStr.split(':').map(n => parseInt(n, 10) || 0);
+        const dt = new Date();
+        dt.setHours(h, m, 0, 0);
+        if (dt.getTime() <= Date.now() + 30000) dt.setDate(dt.getDate() + 1);
+        await LN.schedule({
+          notifications: [{
+            id: 8802,
+            title: '⏰ 起床闹钟响了！',
+            body: `已经到 ${hhmmStr} 啦，快打开低电量声乐养成所打卡起床！`,
+            channelId: 'vocal_guardian_alarms',
+            schedule: { at: dt, allowWhileIdle: true }
+          }]
+        });
+      } catch (e) {}
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => {
         if (_isNativeAndroidApp()) {
           syncNativeAndroidAlarms(false);
+          if (typeof scheduleDynamicWaterNotification === 'function') scheduleDynamicWaterNotification();
           refreshNativePermUI();
         }
       }, 1500);
