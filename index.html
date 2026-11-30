@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <title>低电量声乐养成所 v5.3</title>
+  <title>低电量声乐养成所 v5.5</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -362,7 +362,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.3</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.5</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -393,9 +393,6 @@
           </button>
           <button id="btn-period-toggle" onclick="togglePeriodMode()" class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-xs font-semibold text-ink hover:border-plum transition-all active:scale-95" title="开启经期温柔护航模式">
             🌸 <span class="hidden sm:inline">经期</span>
-          </button>
-          <button id="btn-night-toggle" onclick="toggleNightMode()" class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-xs font-semibold text-ink hover:border-terra transition-all active:scale-95" title="切换护眼夜间柔光模式">
-            🌙
           </button>
           <button id="btn-minimal-toggle" onclick="toggleMinimalMode()" class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-xs font-semibold text-ink hover:border-sage transition-all active:scale-95" title="极简模式：只留今天一件事、喝水和睡觉倒计时">
             🪫 <span class="hidden sm:inline">极简</span>
@@ -528,7 +525,7 @@
           </div>
         </div>
 
-        <!-- v5.3 智能喝水打卡 & 动态防打扰提醒（无动画极简版） -->
+        <!-- v5.5 智能喝水打卡 & 动态防打扰提醒（无动画极简版） -->
         <div class="lg:col-span-5 bg-card border border-line rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-3.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
@@ -669,7 +666,7 @@
       </div>
 
       <!-- 子页 0: 🗺️ 学习计划（28天声乐乐理无焦虑路线图 + 自定义学习计划） -->
-      <!-- v5.3 科学开嗓 & 全技巧串烧编排器 -->
+      <!-- v5.5 科学开嗓 & 全技巧串烧编排器 -->
       <div class="bg-card border border-line rounded-3xl p-4 sm:p-5 shadow-soft space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2626,6 +2623,17 @@
       <div class="grid grid-cols-1 gap-2.5">
         <button onclick="exportJsonBackup(true)" class="w-full py-2.5 rounded-2xl bg-sage text-white font-bold text-xs active:scale-95">⚡ 导出轻量备份（仅文字与全部进度 · 秒导出）</button>
         <button onclick="exportJsonBackup(false)" class="w-full py-2.5 rounded-2xl bg-plum text-white font-bold text-xs active:scale-95">⬇️ 按勾选模块导出完整备份 (.json)</button>
+        <div class="bg-apricot/60 border border-line rounded-2xl p-3 space-y-2">
+          <div class="text-[11px] font-bold text-ink">📱 安卓 App 专用：免文件一键复制 / 粘贴恢复（解决安卓无法下载 blob 文件）</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="copyLiteBackupText()" class="py-2 rounded-xl bg-terra text-white text-xs font-bold active:scale-95">📋 复制备份文本</button>
+            <button type="button" onclick="togglePasteRestoreBox()" class="py-2 rounded-xl bg-card border border-line text-xs font-bold text-ink active:scale-95">📥 粘贴文本恢复</button>
+          </div>
+          <div id="bk-paste-restore-box" class="hidden space-y-2 pt-1">
+            <textarea id="bk-paste-textarea" rows="4" placeholder="把之前复制到微信/笔记里的备份文本粘贴到这里…" class="w-full p-2.5 rounded-xl bg-card border border-line text-[11px] text-ink font-mono"></textarea>
+            <button type="button" onclick="restoreBackupFromText()" class="w-full py-2 rounded-xl bg-sage text-white text-xs font-bold active:scale-95">✅ 确认从文本恢复数据</button>
+          </div>
+        </div>
         <label class="w-full py-2.5 rounded-2xl bg-apricot border border-line hover:border-terra text-ink font-bold text-xs text-center cursor-pointer active:scale-95">
           ⬆️ 选择备份文件恢复数据（兼容旧版）
           <input type="file" accept=".json,application/json" class="hidden" onchange="importJsonBackup(event)" />
@@ -3552,10 +3560,10 @@
       showToast(state.minimalMode ? '🪫 已切换极简模式：只留今天一件事' : '已退出极简模式', 'success');
     }
     function applyTheme() {
-      document.documentElement.setAttribute('data-theme', state.nightMode ? 'night' : 'light');
-      const btn = document.getElementById('btn-night-toggle'); if (btn) btn.textContent = state.nightMode ? '☀️' : '🌙';
+      state.nightMode = false;
+      document.documentElement.setAttribute('data-theme', 'light');
     }
-    function toggleNightMode() { state.nightMode = !state.nightMode; saveState(); applyTheme(); showToast(state.nightMode ? '🌙 已切到夜间柔光' : '☀️ 已切回日间模式', 'info'); }
+    function toggleNightMode() { applyTheme(); }
 
     let currentTab = 'schedule';
     const _navStack = [];
@@ -4164,7 +4172,7 @@
     const WATER_SKINS = ['plant'];
     function getActiveWaterSkin() { return 'plant'; }
     function getTodayPlant() { return { icon: '💧', name: '智能喝水' }; }
-    // ---- v5.3 智能喝水打卡 & 动态防打扰提醒引擎（门槛顺延 + 跟随排班就寝免打扰）----
+    // ---- v5.5 智能喝水打卡 & 动态防打扰提醒引擎（门槛顺延 + 跟随排班就寝免打扰）----
     function getWaterSettings() {
       if (!state.waterSettings || typeof state.waterSettings !== 'object') {
         state.waterSettings = { goalMl: 2000, intervalMin: 90, minResetMl: 100, enabled: true };
@@ -4239,6 +4247,28 @@
     }
 
     async function scheduleDynamicWaterNotification(interactive = false) {
+      const plugins = (typeof _getCapPlugins === 'function') ? _getCapPlugins() : null;
+      const info = computeNextWaterRemindInfo();
+      const cfg = getWaterSettings();
+      // 优先走 v5.5 原生系统级 AlarmClock 闹钟通道（可穿透 iQOO/OriginOS 锁屏并亮屏响铃）
+      if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.scheduleAlarmClock === 'function') {
+        try {
+          await plugins.FocusGuard.cancelAlarmClock({ id: 8801 }).catch(() => {});
+          if (info.state !== 'scheduled' || !info.nextTs || info.nextTs <= Date.now() + 5000) return;
+          const res = await plugins.FocusGuard.scheduleAlarmClock({
+            id: 8801,
+            triggerAtMs: info.nextTs,
+            title: '💧 该喝水润嗓啦',
+            body: `距上次喝水已过 ${cfg.intervalMin} 分钟，今日已喝 ${state.currentDay.waterMl || 0}/${cfg.goalMl} ml，来喝一口吧！`,
+            repeatDaily: false
+          });
+          if (interactive && res && !res.ok && res.error) {
+            showToast('⚠️ 系统闹钟预约失败：' + res.error, 'warn');
+          }
+          return;
+        } catch (e) {}
+      }
+      // 兼容旧壳子降级走 LocalNotifications
       if (typeof ensureAndroidNotifReady !== 'function') return;
       const ready = await ensureAndroidNotifReady(interactive);
       if (!ready.ok) {
@@ -4248,9 +4278,7 @@
       const LN = ready.LN;
       try {
         await LN.cancel({ notifications: [{ id: 8801 }] }).catch(() => {});
-        const info = computeNextWaterRemindInfo();
         if (info.state !== 'scheduled' || !info.nextTs || info.nextTs <= Date.now() + 5000) return;
-        const cfg = getWaterSettings();
         const res = await safeScheduleAndroidNotif(LN, [{
           id: 8801,
           title: '💧 该喝水润嗓啦',
@@ -4258,12 +4286,8 @@
           channelId: 'vocal_guardian_alarms',
           schedule: { at: new Date(info.nextTs), allowWhileIdle: true }
         }]);
-        if (!res.ok && interactive) {
-          showToast('⚠️ 喝水通知预约失败：' + res.error, 'warn');
-        }
-      } catch (e) {
-        if (interactive) showToast('⚠️ 喝水通知异常：' + (e && e.message ? e.message : e), 'warn');
-      }
+        if (!res.ok && interactive) showToast('⚠️ 喝水通知预约失败：' + res.error, 'warn');
+      } catch (e) {}
     }
 
     function toggleWaterSettingsBox() {
@@ -5364,6 +5388,85 @@
       }
       return n;
     }
+    async function saveBlobToLocalDevice(blob, filename, textFallback = null) {
+      // 1. 手机/安卓 APK 优先尝试调用系统原生分享面板（可直接存到文件管理或发微信文件传输助手）
+      try {
+        const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: filename });
+          showToast(`✅ 已调起系统保存/分享：${filename}`, 'success');
+          return true;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return false;
+      }
+      // 2. 安卓 WebView 不支持 a.download(blob:)，若有纯文本内容则自动复制到剪贴板并提示粘贴保存
+      const isCapNative = !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative));
+      if (isCapNative) {
+        if (textFallback) {
+          try {
+            await navigator.clipboard.writeText(textFallback);
+            showToast('📋 安卓端已自动复制备份文本到剪贴板！直接粘贴到原子笔记/微信即可保存', 'success');
+            return true;
+          } catch (ce) {}
+        }
+        showToast('⚠️ 安卓 App 无法直接下载文件，请使用下方「📋 复制备份文本」保存', 'warn');
+        return false;
+      }
+      // 3. 桌面浏览器走正常文件下载
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      return true;
+    }
+
+    async function copyLiteBackupText() {
+      try {
+        let earMistakes = {};
+        try { earMistakes = JSON.parse(localStorage.getItem('vocallife.ear.mistakes.v1') || '{}') || {}; } catch (e) {}
+        const payload = Object.assign({}, state, { _earMistakes: earMistakes, _idb: null, _backupVersion: 'v5.5' });
+        const jsonStr = JSON.stringify(payload);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(jsonStr);
+          state.lastBackupAt = Date.now(); saveState();
+          showToast('✅ 轻量备份文本已复制！去 iQOO 笔记或微信粘贴保存即可', 'success');
+        } else {
+          const box = document.getElementById('bk-paste-restore-box');
+          const ta = document.getElementById('bk-paste-textarea');
+          if (box) box.classList.remove('hidden');
+          if (ta) { ta.value = jsonStr; ta.select(); }
+          showToast('已生成备份文本，请长按下方输入框全选复制');
+        }
+      } catch (e) {
+        showToast('复制失败：' + (e && e.message ? e.message : e), 'warn');
+      }
+    }
+
+    function togglePasteRestoreBox() {
+      const box = document.getElementById('bk-paste-restore-box');
+      if (box) box.classList.toggle('hidden');
+    }
+
+    function restoreBackupFromText() {
+      const ta = document.getElementById('bk-paste-textarea');
+      const raw = (ta && ta.value || '').trim();
+      if (!raw) { showToast('请先粘贴备份文本', 'warn'); return; }
+      try {
+        const data = JSON.parse(raw);
+        if (!data || !data.currentDay) throw new Error('格式不正确');
+        if (data._earMistakes) {
+          try { localStorage.setItem('vocallife.ear.mistakes.v1', JSON.stringify(data._earMistakes)); } catch (e) {}
+        }
+        delete data._earMistakes; delete data._idb; delete data._backupVersion;
+        state = Object.assign({}, state, data);
+        saveState();
+        showToast('✅ 已从文本成功恢复全部进度，正在刷新页面…', 'success');
+        setTimeout(() => location.reload(), 800);
+      } catch (e) {
+        showToast('备份文本格式有误，请确认复制完整', 'warn');
+      }
+    }
+
     async function exportJsonBackup(lightweight = false) {
       let earMistakes = {};
       try { earMistakes = JSON.parse(localStorage.getItem('vocallife.ear.mistakes.v1') || '{}') || {}; } catch (e) {}
@@ -5381,9 +5484,9 @@
       }
       const mediaCount = Object.values(idbData).reduce((a, r) => a + (Array.isArray(r) ? r.length : 0), 0);
       const payload = Object.assign({}, state, { _earMistakes: earMistakes, _idb: lightweight ? null : idbData, _backupVersion: 'v4.3' });
-      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })), a = document.createElement('a');
-      a.href = url; a.download = `vocal-guardian-v4.3-${lightweight ? 'lite' : 'full'}-${getCalendarDateStr()}.json`; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const fname = `vocal-guardian-v5.5-${lightweight ? 'lite' : 'full'}-${getCalendarDateStr()}.json`;
+      await saveBlobToLocalDevice(new Blob([jsonStr], { type: 'application/json' }), fname, lightweight ? jsonStr : null);
       state.lastBackupAt = Date.now(); saveState(); updateBackupReminderBanner();
       showToast(lightweight ? '⚡ 轻量文字进度备份已秒速下载！' : `💾 完整备份已下载（含 ${mediaCount} 条文档/媒体）！`, 'success');
     }
@@ -9077,7 +9180,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       document.getElementById('vl-exercise-modal')?.classList.add('hidden');
       releaseWakeLock('vl-exercise');
     }
-    // ---- v5.3 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
+    // ---- v5.5 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
     window._vocalChainState = { active: false, ids: [], idx: 0, transitionTimer: null };
     window._vocalChainSelected = new Set(['neck', 'jaw', 'lip-trill', 'hum']);
     window._vocalChainRecommendedAdd = [];
@@ -12720,9 +12823,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     function downloadDocById(id) {
       const doc = docsVaultCache.find(x => x.id === id);
       if (!doc || !doc.blob) { showToast('文件数据缺失', 'warn'); return; }
-      const url = URL.createObjectURL(doc.blob), a = document.createElement('a');
-      a.href = url; a.download = doc.name || 'document'; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      saveBlobToLocalDevice(doc.blob, doc.name || 'document', null);
       showToast(`⬇️ 正在下载：${doc.name}`, 'success');
     }
 
@@ -14570,21 +14671,73 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       }
     }
 
+    function _nextTriggerMsForHHMM(hour, minute) {
+      const dt = new Date();
+      dt.setHours(hour, minute, 0, 0);
+      if (dt.getTime() <= Date.now() + 15000) dt.setDate(dt.getDate() + 1);
+      return dt.getTime();
+    }
+
     async function syncNativeAndroidAlarms(interactive = false) {
       if (!_isNativeAndroidApp()) {
         if (interactive) {
           if ('Notification' in window) {
             try {
               const res = await Notification.requestPermission();
-              showToast(res === 'granted' ? '浏览器通知已授权（后台准时闹钟需安装新版安卓 APK）' : '通知未授权，请在浏览器设置中允许');
-            } catch (e) { showToast('请安装新版安卓 APK 使用系统级后台闹钟'); }
+              showToast(res === 'granted' ? '浏览器通知已授权（后台锁屏闹钟需安装 v5.5 安卓 APK）' : '通知未授权，请在浏览器设置中允许');
+            } catch (e) { showToast('请安装 v5.5 安卓 APK 使用系统级锁屏闹钟'); }
           } else {
-            showToast('请安装新版安卓 APK 使用系统级后台闹钟');
+            showToast('请安装 v5.5 安卓 APK 使用系统级锁屏闹钟');
           }
           refreshNativePermUI();
         }
         return;
       }
+      const plugins = _getCapPlugins();
+      // 1. 优先使用 v5.5 原生 AlarmManager.setAlarmClock 通道（锁屏/杀后台穿透）
+      if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.scheduleAlarmClock === 'function') {
+        try {
+          if (plugins.LocalNotifications) {
+            let p = await plugins.LocalNotifications.checkPermissions().catch(() => ({ display: 'granted' }));
+            if (p.display !== 'granted' && interactive) {
+              await plugins.LocalNotifications.requestPermissions().catch(() => {});
+            }
+          }
+          // 清理旧的 1000..1030 每日闹钟槽位
+          for (let i = 0; i < 30; i++) {
+            await plugins.FocusGuard.cancelAlarmClock({ id: 1000 + i }).catch(() => {});
+          }
+          const activeRems = (state.reminders || []).filter(r => r && r.enabled && r.time && r.time.includes(':'));
+          let okCount = 0;
+          for (let idx = 0; idx < activeRems.length && idx < 30; idx++) {
+            const r = activeRems[idx];
+            const parts = r.time.split(':');
+            const hour = Math.max(0, Math.min(23, parseInt(parts[0], 10) || 0));
+            const minute = Math.max(0, Math.min(59, parseInt(parts[1], 10) || 0));
+            const res = await plugins.FocusGuard.scheduleAlarmClock({
+              id: 1000 + idx,
+              triggerAtMs: _nextTriggerMsForHHMM(hour, minute),
+              title: `${r.tone === 'strict' ? '🔥' : '🌸'} ${r.title || '低电量声乐提醒'}`,
+              body: r.message || `到点啦（${r.time}），打开低电量声乐养成所打卡吧！`,
+              repeatDaily: true,
+              hour,
+              minute
+            });
+            if (res && res.ok) okCount++;
+          }
+          if (typeof scheduleDynamicWaterNotification === 'function') {
+            await scheduleDynamicWaterNotification(false);
+          }
+          if (interactive) {
+            showToast(`✅ 已写入 ${okCount} 个系统级锁屏闹钟（AlarmClock 通道）！`, 'success');
+          }
+          refreshNativePermUI();
+          return;
+        } catch (e) {
+          if (interactive) showToast('⚠️ 系统级闹钟写入出错：' + (e && e.message ? e.message : e), 'warn');
+        }
+      }
+      // 2. 降级兼容旧 APK
       const ready = await ensureAndroidNotifReady(interactive);
       if (!ready.ok) {
         if (interactive) showToast('⚠️ ' + ready.reason, 'warn');
@@ -14593,14 +14746,9 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       }
       const LN = ready.LN;
       try {
-        try {
-          const pending = await LN.getPending();
-          if (pending && Array.isArray(pending.notifications)) {
-            // 只清理每日提醒区间 (1000..1999)，保留喝水(8801)和起床(8802)
-            const oldDaily = pending.notifications.filter(n => n.id >= 1000 && n.id < 2000).map(n => ({ id: n.id }));
-            if (oldDaily.length) await LN.cancel({ notifications: oldDaily });
-          }
-        } catch (e) {}
+        const pending = await LN.getPending().catch(() => ({ notifications: [] }));
+        const oldDaily = (pending.notifications || []).filter(n => n.id >= 1000 && n.id < 2000).map(n => ({ id: n.id }));
+        if (oldDaily.length) await LN.cancel({ notifications: oldDaily }).catch(() => {});
         const activeRems = (state.reminders || []).filter(r => r && r.enabled && r.time && r.time.includes(':'));
         const toSchedule = activeRems.map((r, idx) => {
           const parts = r.time.split(':');
@@ -14614,22 +14762,9 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
             schedule: { on: { hour, minute }, allowWhileIdle: true, repeats: true }
           };
         });
-        let schedRes = { ok: true, mode: 'exact' };
-        if (toSchedule.length) {
-          schedRes = await safeScheduleAndroidNotif(LN, toSchedule);
-        }
-        if (typeof scheduleDynamicWaterNotification === 'function') {
-          await scheduleDynamicWaterNotification(false);
-        }
-        if (interactive) {
-          if (!schedRes.ok) {
-            showToast('⚠️ 闹钟同步失败：' + schedRes.error, 'warn');
-          } else {
-            const pNow = await LN.getPending().catch(() => ({ notifications: [] }));
-            const cnt = (pNow && pNow.notifications) ? pNow.notifications.length : toSchedule.length;
-            showToast(`✅ 同步成功！当前系统队列共 ${cnt} 条待触发通知${schedRes.mode === 'standard' ? '（标准模式，开精确闹钟可更准时）' : ''}`, 'success');
-          }
-        }
+        if (toSchedule.length) await safeScheduleAndroidNotif(LN, toSchedule);
+        if (typeof scheduleDynamicWaterNotification === 'function') await scheduleDynamicWaterNotification(false);
+        if (interactive) showToast(`已同步 ${toSchedule.length} 条通知（升级 v5.5 APK 可开启锁屏亮屏闹钟）`, 'success');
         refreshNativePermUI();
       } catch (err) {
         if (interactive) showToast('⚠️ 同步系统闹钟出错：' + (err && err.message ? err.message : err), 'warn');
@@ -14639,35 +14774,40 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     async function sendNativeTestNotification() {
       if (!_isNativeAndroidApp()) {
         if ('Notification' in window && Notification.permission === 'granted') {
-          setTimeout(() => { try { new Notification('🌸 低电量声乐养成所测试', { body: '网页通知正常！装新版安卓 APK 可实现关掉 App 也响铃。' }); } catch (e) {} }, 1500);
+          setTimeout(() => { try { new Notification('🌸 低电量声乐养成所测试', { body: '网页通知正常！装 v5.5 安卓 APK 可穿透锁屏亮屏提醒。' }); } catch (e) {} }, 1500);
           showToast('已发送网页测试通知（1.5 秒后弹出）');
         } else {
-          showToast('请先点击「一键授权」或安装新版安卓 APK 测试');
+          showToast('请安装 v5.5 安卓 APK 测试锁屏闹钟');
         }
         return;
       }
-      const ready = await ensureAndroidNotifReady(true);
-      if (!ready.ok) {
-        showToast('⚠️ ' + ready.reason, 'warn');
-        refreshNativePermUI();
-        return;
+      const plugins = _getCapPlugins();
+      if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.scheduleAlarmClock === 'function') {
+        try {
+          if (plugins.LocalNotifications) {
+            let p = await plugins.LocalNotifications.checkPermissions().catch(() => ({ display: 'granted' }));
+            if (p.display !== 'granted') await plugins.LocalNotifications.requestPermissions().catch(() => {});
+          }
+          const res = await plugins.FocusGuard.scheduleAlarmClock({
+            id: 9999,
+            triggerAtMs: Date.now() + 5000,
+            title: '🔔 系统级锁屏闹钟测试成功',
+            body: '已通过 AlarmClock 通道穿透锁屏！喝水、练声和起床提醒都能锁屏响铃了。',
+            repeatDaily: false
+          });
+          if (res && res.ok) {
+            showToast(`🧪 已写入系统级 AlarmClock（${res.mode}），现在立刻按电源键锁屏等 5 秒！`, 'success');
+          } else {
+            showToast('⚠️ 预约失败：' + (res && res.error ? res.error : '未知错误'), 'warn');
+          }
+          refreshNativePermUI();
+          return;
+        } catch (e) {
+          showToast('⚠️ 系统闹钟调用异常：' + (e && e.message ? e.message : e), 'warn');
+          return;
+        }
       }
-      const LN = ready.LN;
-      const res = await safeScheduleAndroidNotif(LN, [{
-        id: 9999,
-        title: '🔔 低电量声乐养成所 · 通知测试成功',
-        body: '安卓原生通知频道已打通！喝水、练声与起床闹钟现在都能正常弹出了。',
-        channelId: 'vocal_guardian_alarms',
-        schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }
-      }]);
-      if (res.ok) {
-        const pNow = await LN.getPending().catch(() => ({ notifications: [] }));
-        const cnt = (pNow && pNow.notifications) ? pNow.notifications.length : 1;
-        showToast(`🧪 已预约 5 秒后弹出（系统队列共 ${cnt} 条），现在立刻回桌面或锁屏看看！`, 'success');
-      } else {
-        showToast('⚠️ 测试通知预约失败：' + res.error, 'warn');
-      }
-      refreshNativePermUI();
+      showToast('⚠️ 当前手机装的还是旧版 APK 壳子，请安装 v5.5 新包后再测锁屏闹钟！', 'warn');
     }
 
     async function openNativePermSetting(kind) {
@@ -14725,23 +14865,21 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     // 启动时在安卓 APK 内静默同步一次闹钟 & 刷新权限状态
     async function scheduleNativeWakeupAlarm(hhmmStr) {
       if (!hhmmStr || !hhmmStr.includes(':')) return;
-      const ready = await ensureAndroidNotifReady(true);
-      if (!ready.ok) return;
-      const LN = ready.LN;
-      try {
-        await LN.cancel({ notifications: [{ id: 8802 }] }).catch(() => {});
-        const [h, m] = hhmmStr.split(':').map(n => parseInt(n, 10) || 0);
-        const dt = new Date();
-        dt.setHours(h, m, 0, 0);
-        if (dt.getTime() <= Date.now() + 30000) dt.setDate(dt.getDate() + 1);
-        await safeScheduleAndroidNotif(LN, [{
-          id: 8802,
-          title: '⏰ 起床闹钟响了！',
-          body: `已经到 ${hhmmStr} 啦，快打开低电量声乐养成所打卡起床！`,
-          channelId: 'vocal_guardian_alarms',
-          schedule: { at: dt, allowWhileIdle: true }
-        }]);
-      } catch (e) {}
+      const [h, m] = hhmmStr.split(':').map(n => parseInt(n, 10) || 0);
+      const plugins = _getCapPlugins();
+      if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.scheduleAlarmClock === 'function') {
+        try {
+          await plugins.FocusGuard.cancelAlarmClock({ id: 8802 }).catch(() => {});
+          await plugins.FocusGuard.scheduleAlarmClock({
+            id: 8802,
+            triggerAtMs: _nextTriggerMsForHHMM(h, m),
+            title: '⏰ 起床闹钟响了！',
+            body: `已经到 ${hhmmStr} 啦，快打开低电量声乐养成所打卡起床！`,
+            repeatDaily: false
+          });
+          return;
+        } catch (e) {}
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {

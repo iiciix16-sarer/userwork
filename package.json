@@ -1,8 +1,8 @@
 {
   "name": "vocal-guardian-app",
-  "version": "4.6.0",
+  "version": "5.5.0",
   "private": true,
-  "description": "低电量声乐养成所 v4.6 Android APK（热更新 + 原生通知与语音）",
+  "description": "低电量声乐养成所 v5.5 Android APK（系统级 AlarmClock 锁屏闹钟 + 热更新 + 原生语音）",
   "dependencies": {
     "@capacitor/core": "^6.1.2",
     "@capacitor/local-notifications": "^6.1.1"
