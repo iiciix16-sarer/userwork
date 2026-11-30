@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <title>低电量声乐养成所 v5.2</title>
+  <title>低电量声乐养成所 v5.3</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -362,7 +362,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.2</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.3</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -528,7 +528,7 @@
           </div>
         </div>
 
-        <!-- v5.2 智能喝水打卡 & 动态防打扰提醒（无动画极简版） -->
+        <!-- v5.3 智能喝水打卡 & 动态防打扰提醒（无动画极简版） -->
         <div class="lg:col-span-5 bg-card border border-line rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-3.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
@@ -562,7 +562,10 @@
                 <input id="water-set-enabled" type="checkbox" checked class="accent-terra" />
                 <span>开启智能提醒（自动跟随排班就寝免打扰）</span>
               </label>
-              <button type="button" onclick="saveWaterSettings()" class="px-3 py-1.5 rounded-xl bg-terra text-white text-[11px] font-bold active:scale-95">保存设置</button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="sendNativeTestNotification()" class="px-2.5 py-1.5 rounded-xl bg-card border border-line text-[11px] font-bold text-ink active:scale-95">🧪 5秒测通知</button>
+                <button type="button" onclick="saveWaterSettings()" class="px-3 py-1.5 rounded-xl bg-terra text-white text-[11px] font-bold active:scale-95">保存设置</button>
+              </div>
             </div>
           </div>
 
@@ -666,7 +669,7 @@
       </div>
 
       <!-- 子页 0: 🗺️ 学习计划（28天声乐乐理无焦虑路线图 + 自定义学习计划） -->
-      <!-- v5.2 科学开嗓 & 全技巧串烧编排器 -->
+      <!-- v5.3 科学开嗓 & 全技巧串烧编排器 -->
       <div class="bg-card border border-line rounded-3xl p-4 sm:p-5 shadow-soft space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -4161,7 +4164,7 @@
     const WATER_SKINS = ['plant'];
     function getActiveWaterSkin() { return 'plant'; }
     function getTodayPlant() { return { icon: '💧', name: '智能喝水' }; }
-    // ---- v5.2 智能喝水打卡 & 动态防打扰提醒引擎（门槛顺延 + 跟随排班就寝免打扰）----
+    // ---- v5.3 智能喝水打卡 & 动态防打扰提醒引擎（门槛顺延 + 跟随排班就寝免打扰）----
     function getWaterSettings() {
       if (!state.waterSettings || typeof state.waterSettings !== 'object') {
         state.waterSettings = { goalMl: 2000, intervalMin: 90, minResetMl: 100, enabled: true };
@@ -4235,27 +4238,32 @@
       return { state: 'scheduled', text: `⏰ ${hhmm}（${leftMin} 分钟后 · 满${cfg.minResetMl}ml自动顺延）`, nextTs };
     }
 
-    async function scheduleDynamicWaterNotification() {
-      const plugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : null;
-      if (!plugins || !plugins.LocalNotifications) return;
-      const LN = plugins.LocalNotifications;
+    async function scheduleDynamicWaterNotification(interactive = false) {
+      if (typeof ensureAndroidNotifReady !== 'function') return;
+      const ready = await ensureAndroidNotifReady(interactive);
+      if (!ready.ok) {
+        if (interactive && ready.reason) showToast('⚠️ ' + ready.reason, 'warn');
+        return;
+      }
+      const LN = ready.LN;
       try {
         await LN.cancel({ notifications: [{ id: 8801 }] }).catch(() => {});
         const info = computeNextWaterRemindInfo();
         if (info.state !== 'scheduled' || !info.nextTs || info.nextTs <= Date.now() + 5000) return;
-        const perm = await LN.checkPermissions();
-        if (perm.display !== 'granted') return;
         const cfg = getWaterSettings();
-        await LN.schedule({
-          notifications: [{
-            id: 8801,
-            title: '💧 该喝水润嗓啦',
-            body: `距上次喝水已过 ${cfg.intervalMin} 分钟，今日已喝 ${state.currentDay.waterMl || 0}/${cfg.goalMl} ml，来喝一口吧！`,
-            channelId: 'vocal_guardian_alarms',
-            schedule: { at: new Date(info.nextTs), allowWhileIdle: true }
-          }]
-        });
-      } catch (e) {}
+        const res = await safeScheduleAndroidNotif(LN, [{
+          id: 8801,
+          title: '💧 该喝水润嗓啦',
+          body: `距上次喝水已过 ${cfg.intervalMin} 分钟，今日已喝 ${state.currentDay.waterMl || 0}/${cfg.goalMl} ml，来喝一口吧！`,
+          channelId: 'vocal_guardian_alarms',
+          schedule: { at: new Date(info.nextTs), allowWhileIdle: true }
+        }]);
+        if (!res.ok && interactive) {
+          showToast('⚠️ 喝水通知预约失败：' + res.error, 'warn');
+        }
+      } catch (e) {
+        if (interactive) showToast('⚠️ 喝水通知异常：' + (e && e.message ? e.message : e), 'warn');
+      }
     }
 
     function toggleWaterSettingsBox() {
@@ -4282,7 +4290,7 @@
       saveState();
       document.getElementById('water-settings-box')?.classList.add('hidden');
       renderWaterKettle();
-      scheduleDynamicWaterNotification();
+      scheduleDynamicWaterNotification(true);
       showToast(`💧 已保存：目标 ${cfg.goalMl}ml · 间隔 ${cfg.intervalMin}分 · 门槛 ${cfg.minResetMl}ml`, 'success');
     }
 
@@ -4313,7 +4321,7 @@
       ensureTodayWaterLogs();
       saveState();
       renderWaterKettle();
-      scheduleDynamicWaterNotification();
+      scheduleDynamicWaterNotification(true);
       const total = state.currentDay.waterMl || 0;
       if (total >= cfg.goalMl) {
         showToast(`🎉 +${amt}ml！今日 ${total}/${cfg.goalMl}ml 已达标，后续提醒已自动停止`, 'success');
@@ -9069,7 +9077,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       document.getElementById('vl-exercise-modal')?.classList.add('hidden');
       releaseWakeLock('vl-exercise');
     }
-    // ---- v5.2 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
+    // ---- v5.3 科学开嗓 & 全技巧串烧编排器（全库可选 + 热身/开嗓必选 + 专业搭配建议）----
     window._vocalChainState = { active: false, ids: [], idx: 0, transitionTimer: null };
     window._vocalChainSelected = new Set(['neck', 'jaw', 'lip-trill', 'hum']);
     window._vocalChainRecommendedAdd = [];
@@ -14499,9 +14507,71 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       } catch (e) {}
     }
 
-    async function syncNativeAndroidAlarms(interactive = false) {
+    let _androidChannelCreated = false;
+    async function ensureAndroidNotifReady(interactive = false) {
+      if (!_isNativeAndroidApp()) {
+        return { ok: false, reason: '当前为浏览器模式，系统后台通知仅在安卓 APK 内生效' };
+      }
       const plugins = _getCapPlugins();
-      if (!_isNativeAndroidApp() || !plugins || !plugins.LocalNotifications) {
+      if (!plugins || !plugins.LocalNotifications) {
+        return { ok: false, reason: '当前 APK 缺少 LocalNotifications 插件，请确认 package.json 已更新并重装新版 APK' };
+      }
+      const LN = plugins.LocalNotifications;
+      try {
+        let perm = await LN.checkPermissions();
+        if (perm.display !== 'granted') {
+          if (!interactive) return { ok: false, reason: '未开启通知权限' };
+          perm = await LN.requestPermissions();
+        }
+        if (perm.display !== 'granted') {
+          return { ok: false, reason: '未获得安卓通知权限，请在系统设置中开启「允许通知」' };
+        }
+        if (!_androidChannelCreated) {
+          try {
+            await LN.createChannel({
+              id: 'vocal_guardian_alarms',
+              name: '练声与喝水提醒',
+              description: '每日练声、喝水、三语、库乐队与起床闹钟提醒',
+              importance: 5,
+              visibility: 1,
+              vibration: true,
+              lights: true
+            });
+            _androidChannelCreated = true;
+          } catch (ce) {}
+        }
+        return { ok: true, LN };
+      } catch (e) {
+        return { ok: false, reason: '通知初始化失败：' + (e && e.message ? e.message : String(e)) };
+      }
+    }
+
+    async function safeScheduleAndroidNotif(LN, notifications) {
+      try {
+        await LN.schedule({ notifications });
+        return { ok: true, mode: 'exact' };
+      } catch (err1) {
+        // Android 14/15 若未授权精确闹钟，allowWhileIdle:true 会抛 SecurityException；自动去掉 allowWhileIdle 降级重试
+        try {
+          const relaxed = notifications.map(n => {
+            const copy = Object.assign({}, n);
+            if (copy.schedule) {
+              const sc = Object.assign({}, copy.schedule);
+              delete sc.allowWhileIdle;
+              copy.schedule = sc;
+            }
+            return copy;
+          });
+          await LN.schedule({ notifications: relaxed });
+          return { ok: true, mode: 'standard' };
+        } catch (err2) {
+          return { ok: false, error: (err2 && err2.message) || (err1 && err1.message) || '未知调度错误' };
+        }
+      }
+    }
+
+    async function syncNativeAndroidAlarms(interactive = false) {
+      if (!_isNativeAndroidApp()) {
         if (interactive) {
           if ('Notification' in window) {
             try {
@@ -14515,33 +14585,20 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         }
         return;
       }
-      const LN = plugins.LocalNotifications;
+      const ready = await ensureAndroidNotifReady(interactive);
+      if (!ready.ok) {
+        if (interactive) showToast('⚠️ ' + ready.reason, 'warn');
+        refreshNativePermUI();
+        return;
+      }
+      const LN = ready.LN;
       try {
-        let perm = await LN.checkPermissions();
-        if (perm.display !== 'granted') {
-          if (!interactive) return;
-          perm = await LN.requestPermissions();
-        }
-        if (perm.display !== 'granted') {
-          if (interactive) showToast('请先允许「通知权限」，否则后台闹钟无法弹出');
-          refreshNativePermUI();
-          return;
-        }
-        try {
-          await LN.createChannel({
-            id: 'vocal_guardian_alarms',
-            name: '练声与打卡闹钟',
-            description: '每日练声、三语、库乐队与护嗓定时提醒',
-            importance: 5,
-            visibility: 1,
-            vibration: true,
-            lights: true
-          });
-        } catch (e) {}
         try {
           const pending = await LN.getPending();
-          if (pending && Array.isArray(pending.notifications) && pending.notifications.length) {
-            await LN.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+          if (pending && Array.isArray(pending.notifications)) {
+            // 只清理每日提醒区间 (1000..1999)，保留喝水(8801)和起床(8802)
+            const oldDaily = pending.notifications.filter(n => n.id >= 1000 && n.id < 2000).map(n => ({ id: n.id }));
+            if (oldDaily.length) await LN.cancel({ notifications: oldDaily });
           }
         } catch (e) {}
         const activeRems = (state.reminders || []).filter(r => r && r.enabled && r.time && r.time.includes(':'));
@@ -14557,21 +14614,30 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
             schedule: { on: { hour, minute }, allowWhileIdle: true, repeats: true }
           };
         });
+        let schedRes = { ok: true, mode: 'exact' };
         if (toSchedule.length) {
-          await LN.schedule({ notifications: toSchedule });
+          schedRes = await safeScheduleAndroidNotif(LN, toSchedule);
+        }
+        if (typeof scheduleDynamicWaterNotification === 'function') {
+          await scheduleDynamicWaterNotification(false);
         }
         if (interactive) {
-          showToast(`✅ 已同步 ${toSchedule.length} 个安卓系统后台闹钟！`);
+          if (!schedRes.ok) {
+            showToast('⚠️ 闹钟同步失败：' + schedRes.error, 'warn');
+          } else {
+            const pNow = await LN.getPending().catch(() => ({ notifications: [] }));
+            const cnt = (pNow && pNow.notifications) ? pNow.notifications.length : toSchedule.length;
+            showToast(`✅ 同步成功！当前系统队列共 ${cnt} 条待触发通知${schedRes.mode === 'standard' ? '（标准模式，开精确闹钟可更准时）' : ''}`, 'success');
+          }
         }
         refreshNativePermUI();
       } catch (err) {
-        if (interactive) showToast('同步系统闹钟失败，请先点击下方「精确闹钟设置」授权');
+        if (interactive) showToast('⚠️ 同步系统闹钟出错：' + (err && err.message ? err.message : err), 'warn');
       }
     }
 
     async function sendNativeTestNotification() {
-      const plugins = _getCapPlugins();
-      if (!_isNativeAndroidApp() || !plugins || !plugins.LocalNotifications) {
+      if (!_isNativeAndroidApp()) {
         if ('Notification' in window && Notification.permission === 'granted') {
           setTimeout(() => { try { new Notification('🌸 低电量声乐养成所测试', { body: '网页通知正常！装新版安卓 APK 可实现关掉 App 也响铃。' }); } catch (e) {} }, 1500);
           showToast('已发送网页测试通知（1.5 秒后弹出）');
@@ -14580,25 +14646,28 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         }
         return;
       }
-      const LN = plugins.LocalNotifications;
-      try {
-        let perm = await LN.checkPermissions();
-        if (perm.display !== 'granted') perm = await LN.requestPermissions();
-        if (perm.display !== 'granted') { showToast('请先开启通知权限'); return; }
-        await LN.schedule({
-          notifications: [{
-            id: 9999,
-            title: '🔔 低电量声乐养成所 · 测试成功',
-            body: '安卓系统原生通知已就绪！现在切回桌面或锁屏也能收到定时提醒啦。',
-            channelId: 'vocal_guardian_alarms',
-            schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true }
-          }]
-        });
-        showToast('🧪 已预约 3 秒后推送，现在可以切回桌面或锁屏看看！');
+      const ready = await ensureAndroidNotifReady(true);
+      if (!ready.ok) {
+        showToast('⚠️ ' + ready.reason, 'warn');
         refreshNativePermUI();
-      } catch (e) {
-        showToast('测试推送失败，请检查通知与精确闹钟权限');
+        return;
       }
+      const LN = ready.LN;
+      const res = await safeScheduleAndroidNotif(LN, [{
+        id: 9999,
+        title: '🔔 低电量声乐养成所 · 通知测试成功',
+        body: '安卓原生通知频道已打通！喝水、练声与起床闹钟现在都能正常弹出了。',
+        channelId: 'vocal_guardian_alarms',
+        schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }
+      }]);
+      if (res.ok) {
+        const pNow = await LN.getPending().catch(() => ({ notifications: [] }));
+        const cnt = (pNow && pNow.notifications) ? pNow.notifications.length : 1;
+        showToast(`🧪 已预约 5 秒后弹出（系统队列共 ${cnt} 条），现在立刻回桌面或锁屏看看！`, 'success');
+      } else {
+        showToast('⚠️ 测试通知预约失败：' + res.error, 'warn');
+      }
+      refreshNativePermUI();
     }
 
     async function openNativePermSetting(kind) {
@@ -14655,26 +14724,23 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     // 启动时在安卓 APK 内静默同步一次闹钟 & 刷新权限状态
     async function scheduleNativeWakeupAlarm(hhmmStr) {
-      const plugins = _getCapPlugins();
-      if (!_isNativeAndroidApp() || !plugins || !plugins.LocalNotifications || !hhmmStr || !hhmmStr.includes(':')) return;
-      const LN = plugins.LocalNotifications;
+      if (!hhmmStr || !hhmmStr.includes(':')) return;
+      const ready = await ensureAndroidNotifReady(true);
+      if (!ready.ok) return;
+      const LN = ready.LN;
       try {
         await LN.cancel({ notifications: [{ id: 8802 }] }).catch(() => {});
-        const perm = await LN.checkPermissions();
-        if (perm.display !== 'granted') return;
         const [h, m] = hhmmStr.split(':').map(n => parseInt(n, 10) || 0);
         const dt = new Date();
         dt.setHours(h, m, 0, 0);
         if (dt.getTime() <= Date.now() + 30000) dt.setDate(dt.getDate() + 1);
-        await LN.schedule({
-          notifications: [{
-            id: 8802,
-            title: '⏰ 起床闹钟响了！',
-            body: `已经到 ${hhmmStr} 啦，快打开低电量声乐养成所打卡起床！`,
-            channelId: 'vocal_guardian_alarms',
-            schedule: { at: dt, allowWhileIdle: true }
-          }]
-        });
+        await safeScheduleAndroidNotif(LN, [{
+          id: 8802,
+          title: '⏰ 起床闹钟响了！',
+          body: `已经到 ${hhmmStr} 啦，快打开低电量声乐养成所打卡起床！`,
+          channelId: 'vocal_guardian_alarms',
+          schedule: { at: dt, allowWhileIdle: true }
+        }]);
       } catch (e) {}
     }
 
