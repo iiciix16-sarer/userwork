@@ -55,12 +55,12 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android permissions, WebView audio unlock, and FocusGuard native plugin
+      - name: Configure Android permissions, AlarmReceiver (setAlarmClock), and FocusGuard native plugin
         run: |
           python3 - << 'PY'
           import os
 
-          # 1. Inject permissions, TTS_SERVICE query, and cleartext traffic into AndroidManifest.xml
+          # 1. Inject permissions, TTS_SERVICE query, cleartext traffic, and AlarmReceiver into AndroidManifest.xml
           manifest_path = 'android/app/src/main/AndroidManifest.xml'
           with open(manifest_path, 'r', encoding='utf-8') as f:
               xml = f.read()
@@ -72,6 +72,7 @@ jobs:
               '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
               '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
               '<uses-permission android:name="android.permission.USE_EXACT_ALARM" />',
+              '<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />',
               '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
               '<uses-permission android:name="android.permission.VIBRATE" />',
               '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
@@ -86,12 +87,170 @@ jobs:
               xml = xml.replace('<application', tts_query + '<application', 1)
           if 'android:usesCleartextTraffic' not in xml:
               xml = xml.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+          if 'AlarmReceiver' not in xml:
+              receiver_xml = '        <receiver android:name=".AlarmReceiver" android:enabled="true" android:exported="false" />\n    </application>'
+              xml = xml.replace('</application>', receiver_xml, 1)
           with open(manifest_path, 'w', encoding='utf-8') as f:
               f.write(xml)
 
-          # 2. Create FocusGuardPlugin.java (Native TTS + Screen Pinning + Permission Settings)
           pkg_dir = 'android/app/src/main/java/com/vocalguardian/app'
           os.makedirs(pkg_dir, exist_ok=True)
+
+          # 2. Create AlarmReceiver.java (Wakes lock screen via WakeLock + FullScreenIntent + Alarm Channel + Daily Auto-Reschedule)
+          receiver_java = """package com.vocalguardian.app;
+
+          import android.app.AlarmManager;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.media.AudioAttributes;
+          import android.media.RingtoneManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+          import java.util.Calendar;
+
+          public class AlarmReceiver extends BroadcastReceiver {
+              public static final String CHANNEL_ID = "vocal_alarm_clock_v2";
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  int id = intent.getIntExtra("alarm_id", 9001);
+                  String title = intent.getStringExtra("title");
+                  String body = intent.getStringExtra("body");
+                  boolean repeatDaily = intent.getBooleanExtra("repeat_daily", false);
+                  int hour = intent.getIntExtra("hour", -1);
+                  int minute = intent.getIntExtra("minute", -1);
+                  if (title == null || title.isEmpty()) title = "低电量声乐养成所提醒";
+                  if (body == null || body.isEmpty()) body = "到点啦，快打开 App 打卡吧！";
+
+                  // 1. 强行点亮并唤醒锁屏 10 秒
+                  try {
+                      PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                      if (pm != null) {
+                          @SuppressWarnings("deprecation")
+                          PowerManager.WakeLock wl = pm.newWakeLock(
+                              PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE,
+                              "vocalguardian:AlarmWakeLock"
+                          );
+                          wl.acquire(10000L);
+                      }
+                  } catch (Exception ignored) {}
+
+                  // 2. 创建最高优先级闹钟通知频道（带系统响铃与震动）
+                  NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
+                      if (ch == null) {
+                          ch = new NotificationChannel(CHANNEL_ID, "系统级锁屏闹钟与喝水提醒", NotificationManager.IMPORTANCE_HIGH);
+                          ch.setDescription("通过系统 AlarmClock 通道触发，支持锁屏亮屏提醒");
+                          ch.enableVibration(true);
+                          ch.setVibrationPattern(new long[]{0, 450, 220, 450});
+                          ch.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+                          ch.setBypassDnd(true);
+                          Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                          if (soundUri != null) {
+                              AudioAttributes attrs = new AudioAttributes.Builder()
+                                  .setUsage(AudioAttributes.USAGE_ALARM)
+                                  .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                  .build();
+                              ch.setSound(soundUri, attrs);
+                          }
+                          nm.createNotificationChannel(ch);
+                      }
+                  }
+
+                  // 3. 弹出最高优先级锁屏通知 + FullScreenIntent
+                  Intent openIntent = new Intent(context, MainActivity.class);
+                  openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                  PendingIntent contentPi = PendingIntent.getActivity(context, id, openIntent, piFlags);
+
+                  NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                      .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                      .setContentTitle(title)
+                      .setContentText(body)
+                      .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                      .setPriority(NotificationCompat.PRIORITY_MAX)
+                      .setCategory(NotificationCompat.CATEGORY_ALARM)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                      .setAutoCancel(true)
+                      .setDefaults(NotificationCompat.DEFAULT_ALL)
+                      .setContentIntent(contentPi)
+                      .setFullScreenIntent(contentPi, true);
+
+                  if (nm != null) {
+                      nm.notify(id, builder.build());
+                  }
+
+                  // 4. 若为每日循环提醒，自动为明天同一时间续约下一场 AlarmClock
+                  if (repeatDaily && hour >= 0 && minute >= 0) {
+                      try {
+                          Calendar cal = Calendar.getInstance();
+                          cal.add(Calendar.DAY_OF_YEAR, 1);
+                          cal.set(Calendar.HOUR_OF_DAY, hour);
+                          cal.set(Calendar.MINUTE, minute);
+                          cal.set(Calendar.SECOND, 0);
+                          cal.set(Calendar.MILLISECOND, 0);
+                          scheduleSystemAlarm(context, id, cal.getTimeInMillis(), title, body, true, hour, minute);
+                      } catch (Exception ignored) {}
+                  }
+              }
+
+              public static String scheduleSystemAlarm(Context context, int id, long triggerAtMs, String title, String body, boolean repeatDaily, int hour, int minute) {
+                  AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return "error:NoAlarmManager";
+
+                  Intent recvIntent = new Intent(context, AlarmReceiver.class);
+                  recvIntent.putExtra("alarm_id", id);
+                  recvIntent.putExtra("title", title);
+                  recvIntent.putExtra("body", body);
+                  recvIntent.putExtra("repeat_daily", repeatDaily);
+                  recvIntent.putExtra("hour", hour);
+                  recvIntent.putExtra("minute", minute);
+                  int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                  PendingIntent opPi = PendingIntent.getBroadcast(context, id, recvIntent, piFlags);
+
+                  Intent showIntent = new Intent(context, MainActivity.class);
+                  PendingIntent showPi = PendingIntent.getActivity(context, id + 50000, showIntent, piFlags);
+
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                          AlarmManager.AlarmClockInfo info = new AlarmManager.AlarmClockInfo(triggerAtMs, showPi);
+                          am.setAlarmClock(info, opPi);
+                          return "setAlarmClock";
+                      } else {
+                          am.setExact(AlarmManager.RTC_WAKEUP, triggerAtMs, opPi);
+                          return "setExact";
+                      }
+                  } catch (SecurityException se) {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, opPi);
+                          return "setAndAllowWhileIdle";
+                      }
+                      am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, opPi);
+                      return "set";
+                  }
+              }
+
+              public static void cancelSystemAlarm(Context context, int id) {
+                  AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  Intent recvIntent = new Intent(context, AlarmReceiver.class);
+                  int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                  PendingIntent opPi = PendingIntent.getBroadcast(context, id, recvIntent, piFlags);
+                  am.cancel(opPi);
+              }
+          }
+          """
+          with open(os.path.join(pkg_dir, 'AlarmReceiver.java'), 'w', encoding='utf-8') as f:
+              f.write(receiver_java)
+
+          # 3. Create FocusGuardPlugin.java (setAlarmClock + Native TTS + Screen Pinning + Permission Settings)
           plugin_java = """package com.vocalguardian.app;
 
           import android.app.Activity;
@@ -123,6 +282,49 @@ jobs:
                           ttsReady = (status == TextToSpeech.SUCCESS);
                       });
                   } catch (Exception ignored) {}
+              }
+
+              @PluginMethod
+              public void scheduleAlarmClock(PluginCall call) {
+                  int id = call.getInt("id", 9001);
+                  Long triggerObj = call.getLong("triggerAtMs", 0L);
+                  long triggerAtMs = triggerObj != null ? triggerObj : 0L;
+                  String title = call.getString("title", "低电量声乐养成所提醒");
+                  String body = call.getString("body", "到点啦，快打开 App 打卡吧！");
+                  Boolean repObj = call.getBoolean("repeatDaily", false);
+                  boolean repeatDaily = repObj != null && repObj;
+                  Integer hObj = call.getInt("hour", -1);
+                  Integer mObj = call.getInt("minute", -1);
+                  int hour = hObj != null ? hObj : -1;
+                  int minute = mObj != null ? mObj : -1;
+
+                  JSObject res = new JSObject();
+                  if (triggerAtMs <= 0L) {
+                      res.put("ok", false);
+                      res.put("error", "Invalid triggerAtMs");
+                      call.resolve(res);
+                      return;
+                  }
+                  try {
+                      String mode = AlarmReceiver.scheduleSystemAlarm(getContext(), id, triggerAtMs, title, body, repeatDaily, hour, minute);
+                      res.put("ok", !mode.startsWith("error:"));
+                      res.put("mode", mode);
+                      if (mode.startsWith("error:")) res.put("error", mode);
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      res.put("ok", false);
+                      res.put("error", e.getMessage());
+                      call.resolve(res);
+                  }
+              }
+
+              @PluginMethod
+              public void cancelAlarmClock(PluginCall call) {
+                  int id = call.getInt("id", 9001);
+                  try {
+                      AlarmReceiver.cancelSystemAlarm(getContext(), id);
+                  } catch (Exception ignored) {}
+                  call.resolve();
               }
 
               @PluginMethod
@@ -300,7 +502,7 @@ jobs:
           with open(os.path.join(pkg_dir, 'FocusGuardPlugin.java'), 'w', encoding='utf-8') as f:
               f.write(plugin_java)
 
-          # 3. Register FocusGuardPlugin & disable WebView media playback gesture restriction in MainActivity.java
+          # 4. MainActivity.java
           main_java = """package com.vocalguardian.app;
 
           import android.os.Bundle;
@@ -337,6 +539,6 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vocal-guardian-android-apk-v4.6
+          name: vocal-guardian-android-apk-v5.5
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
