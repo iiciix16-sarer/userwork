@@ -5671,9 +5671,19 @@
         return new Blob([arr], { type: mime });
       } catch (e) { return null; }
     }
+    function validateBackupMedia(store, row, linked = false) {
+      if (!((typeof row.id === 'string' && row.id) || Number.isFinite(row.id))) throw new Error('媒体编号缺失');
+      if (linked && store === STORE_VIDEOS && typeof row.url === 'string' && row.url.trim()) return;
+      if (!(row.blob instanceof Blob) || (Number.isFinite(row.size) && row.size !== row.blob.size) ||
+          (store !== STORE_DOCS && row.blob.size === 0)) {
+        const label = { [STORE_DOCS]:'文档', [STORE_MEDIA]:'打卡', [STORE_RINGTONES]:'铃声', [STORE_DEMOS]:'示范', [STORE_VIDEOS]:'视频' };
+        throw new Error((label[store] || '媒体') + '库有文件缺失或大小不符，请检查后重试');
+      }
+    }
     async function exportIdbStore(store) {
       const rows = await idbGetAll(store, true), out = [];
       for (const row of rows) {
+        validateBackupMedia(store, row, row.blob == null);
         const copy = { ...row };
         if (row.blob instanceof Blob) { copy._blobDataUrl = await blobToDataUrl(row.blob); copy._blobType = row.blob.type || ''; delete copy.blob; }
         out.push(copy);
@@ -5742,14 +5752,14 @@
         if (!array(_idb[name])) fail('媒体列表不完整');
         const ids = new Set();
         for (const row of _idb[name]) {
-          if (!((typeof row.id === 'string' && row.id) || Number.isFinite(row.id)) || ids.has(row.id)) fail('媒体编号缺失或重复');
+          if (ids.has(row.id)) fail('媒体编号重复');
           ids.add(row.id);
           const { _blobDataUrl, _blobType, ...copy } = row;
           if (_blobDataUrl != null) {
             if (typeof _blobDataUrl !== 'string' || !_blobDataUrl.startsWith('data:') || !_blobDataUrl.includes(';base64,')) fail('媒体内容损坏');
             copy.blob = dataUrlToBlob(_blobDataUrl);
-            if (!copy.blob || (Number.isFinite(copy.size) && copy.blob.size !== copy.size)) fail('媒体数据不完整');
-          } else if (!(name === STORE_VIDEOS && copy.url)) fail('缺少媒体内容');
+          }
+          validateBackupMedia(name, copy, _blobDataUrl == null && copy.blob == null);
           writes.push([name, copy]);
         }
         if (ids.size) stores.push(name);
