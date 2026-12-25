@@ -1084,6 +1084,7 @@
             <div id="th0-chapter-bar" class="flex flex-wrap gap-1.5"></div>
           </div>
 
+          <div id="th0-resume-panel" class="hidden flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amberSoft p-3 text-xs font-semibold"></div>
           <div id="th0-chapter-stage" class="bg-card border border-line rounded-3xl p-5 shadow-soft space-y-4"></div>
         </div>
 
@@ -2792,7 +2793,7 @@
       <div id="vl-ex-demo-mount"></div>
       <div class="flex flex-wrap gap-2 pt-2 border-t border-line">
         <button id="btn-vl-ex-lock" onclick="launchVlExerciseInLock()" class="flex-1 py-2.5 rounded-2xl bg-[#2E2924] hover:bg-terra text-[#FAF6F0] font-bold text-xs">🔒 锁屏跟练此动作</button>
-        <button onclick="logVlExerciseDone()" class="flex-1 py-2.5 rounded-2xl bg-sage text-white font-bold text-xs">✅ 记一次完成</button>
+        <button id="btn-vl-ex-done" onclick="logVlExerciseDone()" class="flex-1 py-2.5 rounded-2xl bg-sage text-white font-bold text-xs">✅ 记一次完成</button>
       </div>
     </div>
   </div>
@@ -3416,7 +3417,116 @@
     }
 
     let state = loadAppState();
-    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+    // 跨页保存只合并本页实际改动，保留其他标签刚写入的数据。
+    let savedSnapshot = JSON.stringify(state), savedRaw = null, stateSaveFailed = false;
+    try { savedRaw = localStorage.getItem(STORAGE_KEY); } catch {}
+    // 保留最近写入的共同起点，检测两个页面在同一时刻从同一版分别保存的情况。
+    const localBases = [];
+    const newWriteId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+    function writeLine(data) { return Array.isArray(data?._writeLine) ? data._writeLine : ['initial']; }
+    const sameValue = (a,b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+    const plainRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    function mergeAppValues(base, mine, theirs, key = '') {
+      if (sameValue(mine, base)) return theirs;
+      if (sameValue(theirs, base) || sameValue(mine, theirs)) return mine;
+      if (key === 'currentDay' && mine && theirs && mine.dayKey !== theirs.dayKey) {
+        return mine.dayKey > theirs.dayKey ? mine : theirs;
+      }
+      if (Array.isArray(mine) && Array.isArray(theirs)) {
+        const by = v => plainRecord(v) && v.id != null ? 'i:' + v.id :
+          key === 'historyArchive' ? 'd:' + v.dayKey : JSON.stringify(v);
+        const map = a => new Map((Array.isArray(a) ? a : []).map(v => [by(v),v]));
+        const old = map(base), local = map(mine), remote = map(theirs);
+        if (local.size !== mine.length || remote.size !== theirs.length) {
+          if (Array.isArray(base) && base.every((x,i) => sameValue(mine[i],x) && sameValue(theirs[i],x)))
+            return theirs.concat(mine.slice(base.length));
+          return mine;
+        }
+        const out = [];
+        for (const id of new Set([...remote.keys(), ...local.keys()])) {
+          const v = mergeAppValues(old.get(id), local.get(id), remote.get(id));
+          if (v !== undefined) out.push(v);
+        }
+        return out;
+      }
+      if (plainRecord(mine) && plainRecord(theirs)) {
+        const out = {};
+        for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+          if (k === '__proto__') continue;
+          const val = mergeAppValues(base?.[k], mine[k], theirs[k], k);
+          if (val !== undefined) out[k] = val;
+        }
+        return out;
+      }
+      return mine;
+    }
+    function mergeLatestState(raw) {
+      if (!raw || raw === savedRaw) return;
+      const other = JSON.parse(raw);
+      if (!plainRecord(other) || !other.currentDay?.dayKey) return;
+      const previous = JSON.parse(savedSnapshot), incoming = writeLine(other);
+      const fork = !incoming.includes(writeLine(previous)[0]) &&
+        localBases.find(b => incoming.slice(1).includes(b.id));
+      const merged = mergeAppValues(fork ? JSON.parse(fork.snapshot) : previous, JSON.parse(JSON.stringify(state)), other);
+      if (other._writeLine) merged._writeLine = other._writeLine;
+      localBases.length = 0;
+      // 保留 state 对象，避免已有事件持有过期引用。
+      Object.keys(state).forEach(k => { if (!(k in merged)) delete state[k]; });
+      Object.assign(state, merged);
+      savedSnapshot = savedRaw = raw;
+      ensureTodayWaterLogs();
+      return !!fork;
+    }
+    function noteSaveFailure() {
+      stateSaveFailed = true;
+      if (document.getElementById('state-save-warning')) return;
+      const bar = document.createElement('div');
+      bar.id = 'state-save-warning';
+      bar.setAttribute('role','alert');
+      bar.className = 'fixed top-2 left-3 right-3 mx-auto max-w-lg p-3 rounded-xl bg-terra text-white text-xs shadow-lg';
+      bar.style.zIndex = 100000;
+      bar.textContent = '本次进度未保存。请保留此页，检查浏览器存储空间或权限后重试。 ';
+      const retry = document.createElement('button');
+      retry.textContent = '重试保存';
+      retry.className = 'font-bold underline';
+      retry.onclick = () => { if (saveState()) { retryDayAt = 0; updateClockAndBedtime(); showToast('进度已保存','success'); } };
+      bar.appendChild(retry);
+      document.body.appendChild(bar);
+    }
+    function markStateSaved(raw) {
+      savedSnapshot = savedRaw = raw;
+      stateSaveFailed = false;
+      document.getElementById('state-save-warning')?.remove();
+    }
+    function saveState() {
+      try {
+        mergeLatestState(localStorage.getItem(STORAGE_KEY));
+        if (savedRaw && JSON.stringify(state) === savedRaw) { markStateSaved(savedRaw); return true; }
+        const lineage = writeLine(JSON.parse(savedSnapshot));
+        const nextLine = [newWriteId(), ...lineage.slice(0, 8)];
+        const raw = JSON.stringify({ ...state, _writeLine: nextLine });
+        localStorage.setItem(STORAGE_KEY, raw);
+        localBases.unshift({ id:lineage[0], snapshot:savedSnapshot });
+        if (localBases.length > 8) localBases.pop();
+        state._writeLine = nextLine;
+        markStateSaved(raw);
+        return true;
+      } catch (err) { noteSaveFailure(); return false; }
+    }
+    window.addEventListener('storage', e => {
+      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw === savedRaw) return;
+        const wasSleeping = state.currentDay.sleepState === 'sleeping';
+        if (mergeLatestState(raw)) saveState();
+        if (wasSleeping && state.currentDay.sleepState !== 'sleeping') hideSleepOverlays();
+        if (currentTab === 'schedule') renderScheduleTab();
+        else if (currentTab === 'meals') renderMealsTab();
+        updateFabNoteBadge();
+        if (window.VL?.audio) VL.audio.setSensitivity(Number(state.vl?.micGate) || 2.5);
+      } catch (err) { console.warn('跨页同步暂时不可用', err); }
+    });
 
     const IDB_NAME = 'VocalGuardianV3DB', STORE_MEDIA = 'mediaItems', STORE_RINGTONES = 'customRingtones', STORE_VIDEOS = 'practiceVideos', STORE_DEMOS = 'exerciseDemos', STORE_DOCS = 'documentsVault';
     let idb = null, customRingtonesCache = [], practiceVideosCache = [], docsVaultCache = [];
@@ -3444,13 +3554,14 @@
         tx.onerror = (e) => reject(e);
       });
     }
-    function idbGetAll(store) {
-      return new Promise((resolve) => {
-        if (!idb) return resolve([]);
+    function idbGetAll(store, strict = false) {
+      return new Promise((resolve, reject) => {
+        const failed = () => strict ? reject(new Error('无法读取 ' + store)) : resolve([]);
+        if (!idb) return failed();
         const tx = idb.transaction(store, 'readonly');
         const req = tx.objectStore(store).getAll();
         req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
-        req.onerror = () => resolve([]);
+        req.onerror = tx.onabort = failed;
       });
     }
     function idbDelete(store, key) {
@@ -3654,6 +3765,8 @@
     });
     function switchTab(tabId) {
       const _prevSnap = _captureNavSnapshot();
+      if (currentTab === 'media' && tabId !== 'media') leaveRecorder('wall',wallRec,wallRecActive,toggleWallAudioRecord);
+      if (currentTab === 'vocal' && tabId !== 'vocal' && !document.getElementById('vl-exercise-modal').classList.contains('hidden')) closeVlExerciseModal();
       currentTab = tabId;
       document.querySelectorAll('.tab-panel').forEach(el => el.classList.toggle('hidden', el.id !== `tab-${tabId}`));
       document.querySelectorAll('.desktop-tab-btn').forEach(btn => {
@@ -3672,7 +3785,8 @@
       if (tabId === 'shopping') renderShoppingTab();
       if (tabId === 'dates') renderDatesTab();
       if (tabId === 'meals') renderMealsTab();
-      if (tabId !== 'vocal') { stopVlLiveMeter(); vlRunLeaveHooks(); stopTheoryAudio(); stopAnatomyPlay(); stopLegoPlay(); }
+      if (tabId !== 'vocal') pauseTheoryExam();
+      if (tabId !== 'vocal') { stopVlLiveMeter(); vlNoiseOwner?.abort(); closeVlTestRunner(); vlRunLeaveHooks(); stopTheoryAudio(); stopAnatomyPlay(); stopLegoPlay(); }
       if (tabId === 'vocal') renderActiveVocalSubTab();
       if (tabId === 'schedule') renderScheduleTab();
       _pushNavHistory(_prevSnap);
@@ -3682,6 +3796,7 @@
     document.querySelectorAll('.desktop-tab-btn, .mobile-tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
     function showToast(msg, type = 'info') {
+      if (stateSaveFailed && type === 'success') return;
       const box = document.getElementById('toast-box'), div = document.createElement('div');
       const bg = type === 'success' ? 'bg-sage text-white' : type === 'warn' ? 'bg-terra text-white' : 'bg-[#2E2924] text-[#FAF6F0]';
       div.className = `${bg} px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold transition-all duration-300 opacity-0 -translate-y-2 text-center`;
@@ -3723,8 +3838,54 @@
     function getCurrentBedtime() { const sh = getActiveShift(); return state.customBedtimes[sh.id] || sh.defaultSleepTime; }
     function getTaskTime(task) { return task.isSleep ? (state.customTaskTimes[task.id] || getCurrentBedtime()) : (state.customTaskTimes[task.id] || task.time); }
 
+    function localDueAt(day, hhmm) {
+      return new Date(day + 'T' + hhmm + ':00').getTime();
+    }
+    function nextWakeAt(hhmm, now = new Date()) {
+      const today = getCalendarDateStr(now);
+      const at = localDueAt(today, hhmm);
+      return at > now.getTime() ? at : localDueAt(addDaysStr(today, 1), hhmm);
+    }
+    function bedtimeDueAt(day) {
+      const bed = getCurrentBedtime();
+      return localDueAt(bed < getActiveShift().wakeTime ? addDaysStr(day, 1) : day, bed);
+    }
+    let lastCalendarPaint = '', dayChanging = false, retryDayAt = 0;
+    function paintLocalDate(now = new Date()) {
+      const today = getCalendarDateStr(now);
+      const carrying = state.currentDay.dayKey < today;
+      const header = document.getElementById('header-day-badge');
+      header.textContent = `${today.slice(5)} · ${getActiveShift().name}`;
+      document.getElementById('hero-date-pill').textContent = `${today} ${WEEKDAY_LABELS[getWeekdayIdx(now)]}`;
+      const manual = document.querySelector('[onclick="openManualNewDayConfirm()"]');
+      if (manual) {
+        manual.hidden = !carrying;
+        manual.textContent = carrying ? `结束 ${state.currentDay.dayKey.slice(5)} 班次，进入今天` : '手动结束昨天·开新一天';
+      }
+      lastCalendarPaint = today;
+    }
+    function syncCalendarDay(now = new Date()) {
+      const today = getCalendarDateStr(now);
+      if (lastCalendarPaint !== today) paintLocalDate(now);
+      if (dayChanging || state.currentDay.dayKey >= today || state.currentDay.sleepState === 'sleeping' || now.getTime() < retryDayAt) return;
+      const day = state.currentDay;
+      // 零点后才就寝的班次保留至预定就寝时间，睡眠锁或正在延后的提醒继续按原班次处理。
+      const bedtime = bedtimeDueAt(day.dayKey);
+      if (day.forcedSleepSnoozeUntil > now.getTime()) return;
+      if (getCalendarDateStr(new Date(bedtime)) === today &&
+          (now.getTime() < bedtime + 60000 ||
+           (now.getTime() < bedtime + 3600000 && (!day.forcedSleepTriggered ||
+            !document.getElementById('forced-sleep-modal').classList.contains('hidden'))))) return;
+      wakeUpAndStartNewDay(true);
+    }
+    function resumeCalendarChecks() {
+      if (document.visibilityState === 'hidden') return;
+      updateClockAndBedtime();
+      checkDueReminders();
+    }
     function updateClockAndBedtime() {
       const now = new Date();
+      syncCalendarDay(now);
       document.getElementById('live-clock').textContent = now.toLocaleTimeString('zh-CN', { hour12: false });
       const sClk = document.getElementById('sleep-lock-clock');
       if (sClk) sClk.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -3739,21 +3900,26 @@
       const mins = Math.floor((target - now) / 60000);
       document.getElementById('top-bedtime-countdown').textContent = `${Math.floor(mins / 60)}小时${String(mins % 60).padStart(2, '0')}分`;
 
-      const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      if (state.currentDay.sleepState === 'awake') {
-        const snoozeOver = Date.now() >= (state.currentDay.forcedSleepSnoozeUntil || 0);
-        if (nowHHMM === bedStr && !state.currentDay.forcedSleepTriggered && snoozeOver) {
-          state.currentDay.forcedSleepTriggered = true; saveState(); openForcedSleepModal(false);
-        } else if (state.currentDay.forcedSleepSnoozeUntil > 0 && Date.now() >= state.currentDay.forcedSleepSnoozeUntil) {
-          state.currentDay.forcedSleepSnoozeUntil = 0; saveState(); openForcedSleepModal(false);
+      const day = state.currentDay, ts = now.getTime();
+      if (day.sleepState === 'awake') {
+        const due = bedtimeDueAt(day.dayKey);
+        const snooze = Number(day.forcedSleepSnoozeUntil) || 0;
+        if ((snooze > 0 && ts >= snooze) ||
+            (!snooze && !day.forcedSleepTriggered && ts >= due && ts < due + 3600000)) {
+          day.forcedSleepTriggered = true;
+          day.forcedSleepSnoozeUntil = 0;
+          saveState();
+          openForcedSleepModal(false);
         }
-      } else if (state.currentDay.sleepState === 'sleeping') {
-        const wakeTime = state.currentDay.tomorrowWakeTime;
-        const wakeSnoozeUntil = state.currentDay.wakeAlarmSnoozeUntil || 0;
-        if (wakeSnoozeUntil > 0 && Date.now() >= wakeSnoozeUntil) {
-          state.currentDay.wakeAlarmSnoozeUntil = 0; saveState(); triggerForcedWakeAlarm(false);
-        } else if (wakeTime && nowHHMM === wakeTime && !state.currentDay.wakeAlarmFired && wakeSnoozeUntil === 0) {
-          state.currentDay.wakeAlarmFired = true; saveState(); triggerForcedWakeAlarm(false);
+      } else if (day.sleepState === 'sleeping' && day.tomorrowWakeTime) {
+        const snooze = Number(day.wakeAlarmSnoozeUntil) || 0;
+        // 旧存档只有班次日期和起床时分。
+        const due = Number(day.wakeDueAt) || localDueAt(addDaysStr(day.dayKey, 1), day.tomorrowWakeTime);
+        if ((snooze > 0 && ts >= snooze) || (!snooze && !day.wakeAlarmFired && ts >= due)) {
+          day.wakeAlarmSnoozeUntil = 0;
+          day.wakeAlarmFired = true;
+          saveState();
+          triggerForcedWakeAlarm(false);
         }
       }
     }
@@ -3832,6 +3998,7 @@
       state.currentDay.sleepState = 'sleeping';
       state.currentDay.tomorrowShift = sleepPickedTomorrowShift || state.currentDay.shift;
       state.currentDay.tomorrowWakeTime = wakeTime;
+      state.currentDay.wakeDueAt = nextWakeAt(wakeTime);
       if (typeof scheduleNativeWakeupAlarm === "function") scheduleNativeWakeupAlarm(state.currentDay.tomorrowWakeTime);
       state.currentDay.tomorrowWakeRingtone = wakeRing;
       state.currentDay.wakeAlarmFired = false;
@@ -3928,6 +4095,7 @@
     function archiveCurrentDay() {
       const sh = getActiveShift(), total = sh.tasks.length;
       const done = sh.tasks.filter(t => state.currentDay.completedTaskIds.includes(t.id)).length;
+      if (state.historyArchive.some(h => h.dayKey === state.currentDay.dayKey)) return;
       state.historyArchive.unshift({
         dayKey: state.currentDay.dayKey, shiftName: `${sh.icon} ${sh.name}`,
         completionPct: total ? Math.round((done / total) * 100) : 0, doneCount: done, totalCount: total,
@@ -3938,41 +4106,80 @@
     }
 
     let bootPickedShift = 'earlySplit', bootPickedEnergy = 'med';
-    function wakeUpAndStartNewDay() {
+    function hideSleepOverlays() {
       clearInterval(tempUnlockTimerHandle);
-      document.getElementById('temp-unlock-banner').classList.add('hidden');
-      document.getElementById('sleep-lock-screen').classList.add('hidden');
+      for (const id of ['temp-unlock-banner','sleep-lock-screen','forced-wake-modal','forced-sleep-modal'])
+        document.getElementById(id)?.classList.add('hidden');
       releaseWakeLock('sleep-lock');
-      try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
-
-      const prevUnlock = (state.currentDay.midnightUnlockLogs || []).length;
-      const prevWater = state.currentDay.waterCups || 0;
-      archiveCurrentDay();
-
-      // 唤醒标了「明天继续提醒」的随手记
-      (state.quickNotes || []).forEach(n => {
-        if (n.remindTomorrow) { n.status = 'pending'; n.remindTomorrow = false; }
-      });
-
-      const plannedShift = state.currentDay.tomorrowShift || state.currentDay.shift;
-      const hadPlanned = !!state.currentDay.tomorrowShift;
-      state.currentDay = createInitialCurrentDay(plannedShift, 'med');
-      state.selectedWeekday = getWeekdayIdx();
-      const curSkin = getActiveWaterSkin();
-      state.waterSkin = WATER_SKINS[(WATER_SKINS.indexOf(curSkin) + 1) % WATER_SKINS.length];
-      getTodayPlant();
-      state.waterPlantIdx = (state.waterPlantIdx + 1) % DAILY_PLANTS.length;
-      saveState();
-
-      bootPickedShift = plannedShift; bootPickedEnergy = 'med';
-      document.getElementById('boot-yesterday-summary').textContent =
-        `昨天已归档（喝水 ${prevWater}/8 杯${prevUnlock > 0 ? `，深夜临时解锁 ${prevUnlock} 次` : '，一夜安睡零破戒 👏'}）。${hadPlanned ? `已按昨晚设定自动选中「${SHIFT_TEMPLATES[plannedShift].name}」，选好此刻电量就出发！` : '选好今天班次和电量就出发！'}`;
-      renderMorningBootModal();
-      document.getElementById('morning-boot-modal').classList.remove('hidden');
+      try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {}
     }
-
+    function wakeUpAndStartNewDay(automatic = false) {
+      if (dayChanging) return false;
+      try { mergeLatestState(localStorage.getItem(STORAGE_KEY)); } catch { noteSaveFailure(); return false; }
+      const prev = state.currentDay, today = getCalendarDateStr();
+      const asleep = prev.sleepState === 'sleeping';
+      if (automatic && asleep) return false;
+      if (prev.dayKey >= today && !asleep) {
+        paintLocalDate();
+        if (!automatic) showToast('已是今天，保留现有进度。');
+        return false;
+      }
+      dayChanging = true;
+      const oldState = state;
+      try {
+        state = { ...oldState, historyArchive: oldState.historyArchive.slice() };
+        const plannedShift = prev.tomorrowShift || prev.shift;
+        if (prev.dayKey < today) {
+          archiveCurrentDay();
+          state.quickNotes = (state.quickNotes || []).map(n => n.remindTomorrow ?
+            { ...n, status: 'pending', remindTomorrow: false } : n);
+          state.currentDay = createInitialCurrentDay(plannedShift, 'med');
+          state.selectedWeekday = getWeekdayIdx();
+          if (state.langStudy && state.langStudy.todayKey !== today) {
+            state.langStudy = { ...state.langStudy, todayKey: today, todayDone: { en: [], ja: [], ko: [] } };
+          }
+        } else {
+          // 当天凌晨才入睡或临时起床时，只解锁，不清空当天任务。
+          const { tomorrowShift, tomorrowWakeTime, tomorrowWakeRingtone, wakeDueAt, wakeAlarmFired,
+            wakeAlarmSnoozeUntil, ...rest } = prev;
+          state.currentDay = { ...rest, shift: plannedShift, sleepState:'awake', sleepStartedAt:null };
+        }
+        if (!saveState()) {
+          state = oldState;
+          retryDayAt = Date.now() + 15000;
+          if (asleep) showSleepLockOverlay();
+          return false;
+        }
+        retryDayAt = 0;
+        if (asleep || !automatic) {
+          stopAllRingtonePreview();
+          hideSleepOverlays();
+          const guard = typeof _getCapPlugins === 'function' && _getCapPlugins()?.FocusGuard;
+          if (guard?.cancelAlarmClock) guard.cancelAlarmClock({id:8802}).catch(()=>{});
+        } else document.getElementById('forced-sleep-modal')?.classList.add('hidden');
+        renderScheduleTab();
+        renderMealsTab();
+        renderDatesTab();
+        updateFabNoteBadge();
+        if (currentTab === 'lang' && activeLangSubTab === 'cards') {
+          activeCardPos = 0; cardFlipped = false; renderLangTab();
+        }
+        if (currentTab === 'vocal' && activeVocalSubTab === 'plan') renderStudyPlanSubTab();
+        if (typeof scheduleDynamicWaterNotification === 'function') scheduleDynamicWaterNotification(false);
+        if (!automatic && prev.dayKey < today) {
+          bootPickedShift = plannedShift; bootPickedEnergy = 'med';
+          const unlocks = (prev.midnightUnlockLogs || []).length;
+          document.getElementById('boot-yesterday-summary').textContent =
+            `${prev.dayKey} 已归档，喝水 ${prev.waterCups || 0}/8 杯，深夜临时解锁 ${unlocks} 次。已选中「${SHIFT_TEMPLATES[plannedShift].name}」。`;
+          renderMorningBootModal();
+          document.getElementById('morning-boot-modal').classList.remove('hidden');
+        }
+        return true;
+      } finally { dayChanging = false; }
+    }
     function openManualNewDayConfirm() {
-      openConfirmModal('手动结束昨天，开启新的一天？', '会把当前日程进度、小水壶喝水数归档进历史记录，并弹出「今日选班次」与「昨日随手记清理」（采购清单、倒/顺数日、视频库不会清空）。', () => wakeUpAndStartNewDay());
+      if (state.currentDay.dayKey >= getCalendarDateStr()) { showToast('已是今天，保留现有进度。'); return; }
+      openConfirmModal('结束上一班次，开启今天？', '归档上一天的日程和喝水记录。采购清单、倒数日和视频库都会保留。', () => wakeUpAndStartNewDay());
     }
 
     function renderMorningBootModal() {
@@ -4008,10 +4215,10 @@
       if (cnt > 0) { b.textContent = cnt; b.classList.remove('hidden'); } else b.classList.add('hidden');
     }
     function openQuickNoteModal() { renderQuickNoteList(); document.getElementById('quick-note-modal').classList.remove('hidden'); setTimeout(() => document.getElementById('quick-note-input').focus(), 60); }
-    function closeQuickNoteModal() { document.getElementById('quick-note-modal').classList.add('hidden'); }
+    function closeQuickNoteModal() { leaveRecorder("note",qnRec,qnRecActive,toggleQuickNoteVoiceRecord); document.getElementById('quick-note-modal').classList.add('hidden'); }
     function submitQuickNote(e) {
       e.preventDefault(); const inp = document.getElementById('quick-note-input'), txt = inp.value.trim(); if (!txt) return;
-      state.quickNotes.unshift({ id: `qn_${Date.now()}`, text: txt, createdAt: Date.now(), dayKey: state.currentDay.dayKey, status: 'pending', remindTomorrow: false, remindAt: null });
+      state.quickNotes.unshift({ id: `qn_${Date.now()}`, text: txt, createdAt: Date.now(), dayKey: getCalendarDateStr(), status: 'pending', remindTomorrow: false, remindAt: null });
       saveState(); inp.value = ''; renderQuickNoteList(); updateFabNoteBadge(); playQuickFeedbackChime('ding');
       showToast('✏️ 已随手记下，明天开机自动问你！', 'success');
     }
@@ -4156,12 +4363,24 @@
     function toggleNoteUsefulOptions(id) { if (expandedUsefulNoteIds.has(id)) expandedUsefulNoteIds.delete(id); else expandedUsefulNoteIds.add(id); renderNotesReviewList(); }
     function setNoteActionTomorrow(id) { const n = state.quickNotes.find(x => x.id === id); if (!n) return; n.remindTomorrow = true; n.status = 'archived'; saveState(); updateFabNoteBadge(); renderNotesReviewList(); showToast('📅 已留到明天开机提醒', 'success'); }
     function setNoteActionArchive(id) { const n = state.quickNotes.find(x => x.id === id); if (!n) return; n.status = 'archived'; n.remindTomorrow = false; saveState(); updateFabNoteBadge(); renderNotesReviewList(); showToast('📌 已长期归档', 'success'); }
-    function scheduleNoteReminderAtHHMM(noteObj, hhmm) {
+    function scheduleNoteReminderAtHHMM(noteObj, hhmm, when = null) {
+      const now = Date.now(), today = getCalendarDateStr();
+      const due = when || localDueAt(today, hhmm);
+      if (!Number.isFinite(due) || due + 60000 <= now) { showToast('这个时间已过，请重新选择。','warn'); return; }
+      const date = getCalendarDateStr(new Date(due));
       noteObj.status = 'archived'; noteObj.remindAt = hhmm;
-      state.reminders.push({ id: `rem_note_${Date.now()}`, time: hhmm, title: `随手记提醒：${noteObj.text.slice(0, 18)}`, ringtoneId: 'builtin_chime', tone: 'gentle', message: `你刚才标记这条有用，现在提醒你：${noteObj.text}`, enabled: true });
-      saveState(); updateFabNoteBadge(); renderNotesReviewList(); showToast(`⏰ 已设定今日 ${hhmm} 响铃！`, 'success');
+      state.reminders.push({ id: `rem_note_${now}_${Math.random().toString(36).slice(2,7)}`, time: hhmm, onceAt: due,
+        title: `随手记提醒：${noteObj.text.slice(0, 18)}`, ringtoneId: 'builtin_chime', tone: 'gentle',
+        message: `你刚才标记这条有用，现在提醒你：${noteObj.text}`, enabled: true });
+      if (!saveState()) return;
+      syncNativeAndroidAlarms(false); updateFabNoteBadge(); renderNotesReviewList();
+      showToast(`⏰ 已设定${date === today ? '今日' : date} ${hhmm} 响铃！`, 'success');
     }
-    function setNoteActionLaterMins(id, mins) { const n = state.quickNotes.find(x => x.id === id); if (!n) return; const t = new Date(Date.now() + mins * 60000); scheduleNoteReminderAtHHMM(n, `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`); }
+    function setNoteActionLaterMins(id, mins) {
+      const n = state.quickNotes.find(x => x.id === id); if (!n) return;
+      const t = new Date(Date.now() + mins * 60000);
+      scheduleNoteReminderAtHHMM(n, `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`, t.getTime());
+    }
     function setNoteActionExactTime(id) { const n = state.quickNotes.find(x => x.id === id), inp = document.getElementById(`note-time-${id}`); if (n && inp?.value) scheduleNoteReminderAtHHMM(n, inp.value); }
     function snoozeNotesReview1Hour() { document.getElementById('notes-review-modal').classList.add('hidden'); state.notesReviewSnoozeUntil = Date.now() + 60 * 60 * 1000; saveState(); showToast('⏱️ 1小时后再弹出问你', 'info'); }
     function finishNotesReview() { document.getElementById('notes-review-modal').classList.add('hidden'); showToast('✨ 随手记审阅完成！', 'success'); }
@@ -4343,7 +4562,7 @@
         state.currentDay._waterLastAlertTs = 0;
       }
       ensureTodayWaterLogs();
-      saveState();
+      if (!saveState()) { renderWaterKettle(); return; }
       renderWaterKettle();
       scheduleDynamicWaterNotification(true);
       const total = state.currentDay.waterMl || 0;
@@ -4480,8 +4699,10 @@
     function selectEnergy(lvl) { state.currentDay.energy = lvl; saveState(); renderScheduleTab(); renderActiveVocalSubTab(); showToast(`电量：${ENERGY_CONFIG[lvl].label}`, 'info'); }
     function toggleScheduleTask(id) {
       const list = state.currentDay.completedTaskIds, i = list.indexOf(id);
-      if (i === -1) { list.push(id); playQuickFeedbackChime('success'); showToast('打卡成功 ✨', 'success'); } else list.splice(i, 1);
-      saveState(); renderScheduleTab();
+      if (i === -1) list.push(id); else list.splice(i, 1);
+      const saved = saveState();
+      renderScheduleTab();
+      if (saved && i === -1) { playQuickFeedbackChime('success'); showToast('打卡成功 ✨', 'success'); }
     }
     function confirmResetTodayTimeline() { openConfirmModal('重置今日勾选？', '仅清空今天的行动打勾，不会影响小水壶、采购清单、视频库和打卡墙。', () => { state.currentDay.completedTaskIds = []; saveState(); renderScheduleTab(); }); }
     function openBedtimeModal() { document.getElementById('bedtime-picker-input').value = getCurrentBedtime(); document.getElementById('bedtime-modal').classList.remove('hidden'); }
@@ -4496,9 +4717,8 @@
     function renderScheduleTab() {
       const sh = getActiveShift(), done = state.currentDay.completedTaskIds || [];
       document.getElementById('top-shift-select').value = sh.id;
-      document.getElementById('header-day-badge').textContent = `${state.currentDay.dayKey.slice(5)} · ${sh.name}`;
+      paintLocalDate();
       document.getElementById('top-energy-pills').innerHTML = Object.values(ENERGY_CONFIG).map(e => `<button onclick="selectEnergy('${e.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${state.currentDay.energy === e.id ? 'bg-card text-terra shadow-sm' : 'text-muted'}">${e.short}</button>`).join('');
-      document.getElementById('hero-date-pill').textContent = `${state.currentDay.dayKey} ${WEEKDAY_LABELS[state.currentDay.weekdayIdx ?? getWeekdayIdx()]}`;
       document.getElementById('hero-streak-pill').textContent = `🔥 护航第 ${state.historyArchive.length + 1} 天`;
       document.getElementById('hero-low-energy-notice').classList.toggle('hidden', state.currentDay.energy !== 'low');
       document.getElementById('hero-shift-title').textContent = `${sh.icon} ${sh.name} · ${sh.badge}`;
@@ -5198,24 +5418,67 @@
     function mapCatToWallTag(cat) { return cat === '饮食' ? '每日干饭' : cat === '体能' ? '体能' : cat === '作息' ? '睡前打卡' : '练声'; }
     async function saveMediaEntry(blob, tag, note, forcedType = null) {
       const m = blob.type || '', type = forcedType || (m.startsWith('video/') ? 'video' : m.startsWith('audio/') ? 'audio' : 'image');
-      try { await idbPut(STORE_MEDIA, { id: `media_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, type, tag: tag || '练声', note: note || '打卡成功 ✨', blob, createdAt: Date.now() }); playQuickFeedbackChime('success'); if (currentTab === 'media') renderMediaWall(); }
-      catch (e) { showToast('本地存储失败', 'warn'); }
+      try { await idbPut(STORE_MEDIA, { id: `media_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, type, tag: tag || '练声', note: note || '打卡成功 ✨', blob, createdAt: Date.now() }); playQuickFeedbackChime('success'); if (currentTab === 'media') renderMediaWall(); return true; }
+      catch (e) { showToast('本地存储失败', 'warn'); return false; }
     }
     async function handleWallFileUpload(e) { const f = e.target.files?.[0]; if (!f) return; const tag = document.getElementById('wall-upload-tag').value, noteEl = document.getElementById('wall-upload-note'); await saveMediaEntry(f, tag, noteEl.value.trim() || `${tag}打卡 ✨`); noteEl.value = ''; e.target.value = ''; renderMediaWall(); }
     async function quickTaskPhotoCheckin(e, taskId, cat, title) { const f = e.target.files?.[0]; if (!f) return; await saveMediaEntry(f, mapCatToWallTag(cat), `完成：${title}`); if (!state.currentDay.completedTaskIds.includes(taskId)) { state.currentDay.completedTaskIds.push(taskId); saveState(); renderScheduleTab(); } e.target.value = ''; showToast('📸 已入墙并自动勾选！', 'success'); }
 
+    // 离开录制页先停止采集，再决定是否留下已录的片段。
+    const captureRequests = new Map();
+    function releaseCapture(stream) { stream?.getTracks().forEach(t => t.stop()); }
+    async function requestCapture(kind, constraints, btn) {
+      if (captureRequests.has(kind)) return null;
+      const token = {btn};
+      captureRequests.set(kind, token); btn.disabled = true;
+      try {
+        const input = await navigator.mediaDevices.getUserMedia(constraints);
+        if (captureRequests.get(kind) !== token) { releaseCapture(input); return null; }
+        return input;
+      } finally {
+        if (captureRequests.get(kind) === token) { captureRequests.delete(kind); btn.disabled = false; }
+      }
+    }
+    function cancelCapture(kind) {
+      const token = captureRequests.get(kind);
+      if (token) { token.btn.disabled = false; captureRequests.delete(kind); }
+    }
+    function leaveRecorder(kind, rec, active, toggle) {
+      cancelCapture(kind);
+      if (!active || !rec) return;
+      rec.askToSave = true;
+      toggle();
+      releaseCapture(rec.stream);
+    }
+    function keepRecordedClip(ask, label, save) {
+      const run = () => Promise.resolve().then(save).catch(() => showToast('录音保存失败，请检查浏览器可用空间。','warn'));
+      if (!ask) return run();
+      openConfirmModal('录制已停止，要保存' + label + '吗？', '麦克风已停止采集这段录音。点取消将放弃这段内容。', run);
+    }
     let wallRec = null, wallChunks = [], wallRecActive = false, wallRecSec = 0, wallRecInt = null;
     async function toggleWallAudioRecord() {
       const btn = document.getElementById('btn-wall-record'), dot = document.getElementById('wall-rec-dot'), st = document.getElementById('wall-rec-status'), clk = document.getElementById('wall-rec-clock');
       if (!wallRecActive) {
         if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { showToast('当前环境不支持网页录音', 'warn'); return; }
+        let stream;
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); wallChunks = []; wallRec = new MediaRecorder(stream);
-          wallRec.ondataavailable = ev => { if (ev.data.size > 0) wallChunks.push(ev.data); };
-          wallRec.onstop = async () => { stream.getTracks().forEach(t => t.stop()); const blob = new Blob(wallChunks, { type: wallRec.mimeType || 'audio/webm' }); const n = document.getElementById('wall-upload-note'); await saveMediaEntry(blob, '练声', n.value.trim() || `练声小样 (${formatMMSS(wallRecSec)})`, 'audio'); n.value = ''; showToast('🎙️ 练声小样已保存！', 'success'); renderMediaWall(); };
+          stream = await requestCapture('wall',{audio:true},btn);
+          if (!stream) return;
+          const chunks = wallChunks = [], rec = wallRec = new MediaRecorder(stream);
+          rec.ondataavailable = ev => { if (ev.data.size > 0) chunks.push(ev.data); };
+          rec.onstop = () => {
+            releaseCapture(stream);
+            const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+            const n = document.getElementById('wall-upload-note'), note = n.value.trim() || `练声小样 (${formatMMSS(wallRecSec)})`;
+            keepRecordedClip(rec.askToSave,'练声小样',async () => {
+              if (!(await saveMediaEntry(blob, '练声', note, 'audio'))) return;
+              n.value = '';
+              showToast('🎙️ 练声小样已保存！', 'success'); renderMediaWall();
+            });
+          };
           wallRec.start(); wallRecActive = true; wallRecSec = 0; clk.textContent = '00:00'; dot.className = 'w-2.5 h-2.5 rounded-full bg-terra rec-pulse'; st.textContent = '录制中...'; btn.innerHTML = '<span>⏹️</span><span>停止并保存</span>'; btn.className = 'w-full py-2.5 rounded-xl bg-terra text-white font-bold text-xs flex items-center justify-center gap-1.5';
           wallRecInt = setInterval(() => { wallRecSec++; clk.textContent = formatMMSS(wallRecSec); }, 1000);
-        } catch (err) { showToast('未获得麦克风权限', 'warn'); }
+        } catch (err) { releaseCapture(stream); showToast('未获得麦克风权限', 'warn'); }
       } else {
         wallRecActive = false; clearInterval(wallRecInt); if (wallRec && wallRec.state !== 'inactive') wallRec.stop();
         dot.className = 'w-2.5 h-2.5 rounded-full bg-muted/40'; st.textContent = '准备录音'; btn.innerHTML = '<span>⏺️</span><span>开始录制练声片段</span>'; btn.className = 'w-full py-2.5 rounded-xl bg-plum text-white font-bold text-xs flex items-center justify-center gap-1.5';
@@ -5245,7 +5508,7 @@
      **************************************************************************/
     async function refreshCustomRingtonesCache() { customRingtonesCache = await idbGetAll(STORE_RINGTONES); }
     function openRemindersModal() { renderRemindersModal(); document.getElementById('reminders-modal').classList.remove('hidden'); refreshNativePermUI(); }
-    function closeRemindersModal() { stopAllRingtonePreview(); document.getElementById('reminders-modal').classList.add('hidden'); }
+    function closeRemindersModal() { leaveRecorder("ring",ringRec,ringRecActive,toggleRingtoneRecorder); stopAllRingtonePreview(); document.getElementById('reminders-modal').classList.add('hidden'); }
     function updateRingtoneVolume(val) { state.ringtoneVolume = Number(val); document.getElementById('ringtone-volume-pct').textContent = `${state.ringtoneVolume}%`; if (activeAudioElement) activeAudioElement.volume = getVolGain(); saveState(); }
     async function handleRingtoneFileUpload(e) {
       const f = e.target.files?.[0]; if (!f) return; const inp = document.getElementById('upload-ringtone-name');
@@ -5258,18 +5521,24 @@
       const btn = document.getElementById('btn-ring-record'), clk = document.getElementById('ring-rec-clock');
       if (!ringRecActive) {
         if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { showToast('当前浏览器不支持录音', 'warn'); return; }
+        let stream;
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); ringChunks = []; ringRec = new MediaRecorder(stream);
-          ringRec.ondataavailable = ev => { if (ev.data.size > 0) ringChunks.push(ev.data); };
-          ringRec.onstop = async () => {
-            stream.getTracks().forEach(t => t.stop()); if (ringRecSec < 2) { showToast('至少录制 2 秒哦', 'warn'); return; }
+          stream = await requestCapture('ring',{audio:true},btn);
+          if (!stream) return;
+          const chunks = ringChunks = [], rec = ringRec = new MediaRecorder(stream);
+          rec.ondataavailable = ev => { if (ev.data.size > 0) chunks.push(ev.data); };
+          rec.onstop = () => {
+            releaseCapture(stream);
+            if (ringRecSec < 2) { showToast('至少录制 2 秒哦', 'warn'); return; }
             const inp = document.getElementById('record-ringtone-name'), name = inp.value.trim() || `我的语音 (${ringRecSec}s)`;
-            await idbPut(STORE_RINGTONES, { id: `ring_rec_${Date.now()}`, name, source: 'record', blob: new Blob(ringChunks, { type: ringRec.mimeType || 'audio/webm' }), createdAt: Date.now() });
-            await refreshCustomRingtonesCache(); inp.value = ''; renderRemindersModal(); showToast(`🎙️ 已保存语音铃声「${name}」`, 'success');
+            keepRecordedClip(rec.askToSave,'语音铃声',async () => {
+              await idbPut(STORE_RINGTONES, {id:`ring_rec_${Date.now()}`,name,source:'record',blob:new Blob(chunks,{type:rec.mimeType || 'audio/webm'}),createdAt:Date.now()});
+              await refreshCustomRingtonesCache(); inp.value = ''; renderRemindersModal(); showToast(`🎙️ 已保存语音铃声「${name}」`,'success');
+            });
           };
           ringRec.start(); ringRecActive = true; ringRecSec = 0; clk.textContent = '00:00 / 00:30'; btn.textContent = '⏹️ 停止'; btn.className = 'px-3 py-1.5 rounded-xl bg-terra text-white font-bold text-xs shrink-0 rec-pulse';
           ringRecInt = setInterval(() => { ringRecSec++; clk.textContent = `${formatMMSS(ringRecSec)} / 00:30`; if (ringRecSec >= 30) toggleRingtoneRecorder(); }, 1000);
-        } catch (err) { showToast('未获得麦克风权限', 'warn'); }
+        } catch (err) { releaseCapture(stream); showToast('未获得麦克风权限', 'warn'); }
       } else { ringRecActive = false; clearInterval(ringRecInt); if (ringRec && ringRec.state !== 'inactive') ringRec.stop(); btn.textContent = '⏺️ 录制'; btn.className = 'px-3 py-1.5 rounded-xl bg-plum text-white font-bold text-xs shrink-0'; }
     }
     function buildRingtoneOptionsHTML(selId) {
@@ -5320,7 +5589,33 @@
     function toggleReminderEnabled(id) { const r = state.reminders.find(x => x.id === id); if (r) { r.enabled = !r.enabled; saveState(); renderRemindersModal(); syncNativeAndroidAlarms(false); } }
     function deleteReminder(id) { state.reminders = state.reminders.filter(x => x.id !== id); saveState(); renderRemindersModal(); syncNativeAndroidAlarms(false); }
 
-    let lastAlarmMinKey = '';
+    const reminderQueue = [];
+    function noteReminderTime(r) {
+      if (r.onceAt) return Number(r.onceAt);
+      const match = /^rem_note_(\d+)$/.exec(r.id);
+      if (!match) return 0;
+      const created = Number(match[1]), date = getCalendarDateStr(new Date(created));
+      const time = localDueAt(date, r.time);
+      return time + 60000 <= created ? localDueAt(addDaysStr(date, 1), r.time) : time;
+    }
+    function playNextReminder() {
+      if (!document.getElementById('alarm-modal').classList.contains('hidden')) return;
+      while (reminderQueue.length) {
+        const id = reminderQueue.shift();
+        const r = state.reminders.find(v => v.id === id);
+        if (!r?.enabled || !isReminderActiveForCurrentShift(r)) continue;
+        r.lastFiredKey = getCalendarDateStr() + '_' + r.time;
+        if (noteReminderTime(r)) r.enabled = false;
+        saveState();
+        triggerAlarmModal(id);
+        break;
+      }
+    }
+    function nativeReminderEnabled(r) {
+      if (!r?.enabled || !r.time?.includes(':')) return false;
+      const at = noteReminderTime(r);
+      return !at || at > Date.now();
+    }
     function triggerAlarmModal(remId) {
       const rem = state.reminders.find(x => x.id === remId); if (!rem) return;
       document.getElementById('alarm-tone-badge').textContent = rem.tone === 'strict' ? '🔥 毒舌霸道催命警报' : '🌸 温柔哄劝提醒';
@@ -5329,11 +5624,17 @@
       document.getElementById('alarm-modal').classList.remove('hidden'); playRingtoneById(rem.ringtoneId, true);
       try { if ('Notification' in window && Notification.permission === 'granted') new Notification(rem.title, { body: rem.message }); } catch (e) {}
     }
-    function dismissAlarmModal(launchLock) { stopAllRingtonePreview(); document.getElementById('alarm-modal').classList.add('hidden'); if (launchLock) openLockMode(); }
+    function dismissAlarmModal(launchLock) { stopAllRingtonePreview(); document.getElementById('alarm-modal').classList.add('hidden'); if (launchLock) openLockMode(); playNextReminder(); }
     function requestBrowserNotif() { if (!('Notification' in window)) { showToast('页内循环响铃弹窗已就绪！', 'info'); return; } Notification.requestPermission().then(p => showToast(p === 'granted' ? '🔔 系统通知已开启！' : '未开启系统通知，将用页内响铃', 'info')).catch(() => {}); }
     function checkDueReminders() {
       const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, key = `${getCalendarDateStr()}_${hhmm}`;
-      if (key !== lastAlarmMinKey) { const due = state.reminders.find(r => r.enabled && r.time === hhmm && isReminderActiveForCurrentShift(r)); if (due) { lastAlarmMinKey = key; triggerAlarmModal(due.id); } }
+      for (const r of state.reminders) {
+        if (!r?.enabled || r.lastFiredKey === key || !isReminderActiveForCurrentShift(r) || reminderQueue.includes(r.id)) continue;
+        const once = noteReminderTime(r);
+        if (once ? (now.getTime() < once || getCalendarDateStr(new Date(once)) !== getCalendarDateStr(now)) : r.time !== hhmm) continue;
+        reminderQueue.push(r.id);
+      }
+      playNextReminder();
       if (state.notesReviewSnoozeUntil > 0 && Date.now() >= state.notesReviewSnoozeUntil) {
         state.notesReviewSnoozeUntil = 0; saveState();
         if (getReviewableQuickNotes().length > 0 && state.currentDay.sleepState === 'awake') openNotesReviewModal(false);
@@ -5371,7 +5672,7 @@
       } catch (e) { return null; }
     }
     async function exportIdbStore(store) {
-      const rows = await idbGetAll(store), out = [];
+      const rows = await idbGetAll(store, true), out = [];
       for (const row of rows) {
         const copy = { ...row };
         if (row.blob instanceof Blob) { copy._blobDataUrl = await blobToDataUrl(row.blob); copy._blobType = row.blob.type || ''; delete copy.blob; }
@@ -5379,14 +5680,138 @@
       }
       return out;
     }
-    async function restoreIdbStore(store, rows) {
-      if (!Array.isArray(rows)) return 0; let n = 0;
-      for (const row of rows) {
-        const copy = { ...row };
-        if (copy._blobDataUrl) { const b = dataUrlToBlob(copy._blobDataUrl); if (b) copy.blob = b; delete copy._blobDataUrl; delete copy._blobType; }
-        try { await idbPut(store, copy); n++; } catch (e) {}
+    const EAR_BACKUP_KEY = 'vocallife.ear.mistakes.v1';
+    const backupStores = [STORE_DOCS, STORE_MEDIA, STORE_RINGTONES, STORE_DEMOS, STORE_VIDEOS];
+    let restoringBackup = false;
+    function readBackupData(data) {
+      const day = data?.currentDay;
+      const validDate = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) &&
+        getCalendarDateStr(new Date(k + 'T12:00:00')) === k;
+      const fail = msg => { throw new Error(msg || '备份格式无效或记录不完整'); };
+      const array = (v, check = plainRecord) => Array.isArray(v) && v.every(check);
+      if (!plainRecord(data) || !plainRecord(day) || !validDate(day.dayKey) ||
+          !Object.hasOwn(SHIFT_TEMPLATES, day.shift) || !Object.hasOwn(ENERGY_CONFIG, day.energy) ||
+          !array(day.completedTaskIds, v => typeof v === 'string') ||
+          !['awake', 'sleeping'].includes(day.sleepState) ||
+          (day.waterLogs != null && !array(day.waterLogs, v => plainRecord(v) && Number.isFinite(v.ml) && Number.isFinite(v.at))) ||
+          (day.midnightUnlockLogs != null && !array(day.midnightUnlockLogs))) fail();
+      if (day.tomorrowShift && !Object.hasOwn(SHIFT_TEMPLATES, day.tomorrowShift)) fail();
+      if (day.sleepState === 'sleeping' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(day.tomorrowWakeTime)) fail();
+      const { _earMistakes, _idb, _backupVersion, ...rest } = data;
+      const next = { ...state, ...rest, _writeLine: [newWriteId()] };
+      for (const key of ['historyArchive','quickNotes','shoppingItems','countups','countdowns','reminders','customDishes',
+           'th0Mistakes','th0ExamHistory']) if (key in next && !array(next[key])) fail();
+      const clock = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+      if (next.historyArchive.some(x => !validDate(x.dayKey)) || next.reminders.some(r => !clock(r.time)) ||
+          !array(next.videoCategories, v => typeof v === 'string') ||
+          !Array.isArray(next.blockedRecipeIds) || !Array.isArray(next.favoriteRecipeIds) ||
+          !Number.isInteger(next.selectedWeekday) || next.selectedWeekday < 0 || next.selectedWeekday > 6 ||
+          !plainRecord(next.customBedtimes) || !Object.values(next.customBedtimes).every(clock) ||
+          !plainRecord(next.customTaskTimes) || !Object.values(next.customTaskTimes).every(clock)) fail();
+      if (next.weeklyMealPlan && !Array.from({length:7},(_,i)=>next.weeklyMealPlan[i]).every(plainRecord)) fail();
+      for (const key of ['studyPlan','langStudy','lyricStudio','garageband','vl']) {
+        if (key in next && !plainRecord(next[key])) fail();
       }
-      return n;
+      const strings = list => array(list,x => typeof x === 'string');
+      const optionalList = (obj,k,check) => !obj || !(k in obj) || array(obj[k],check);
+      const optionalObject = (obj,k) => !obj || !(k in obj) || plainRecord(obj[k]);
+      if (!array(next.vl.results) || !array(next.vl.sessions) ||
+          !optionalList(next,'quickCapsules') || !optionalList(next,'customStudyPlans') ||
+          !optionalList(next.lyricStudio,'fragments') || !optionalList(next.garageband,'projects') ||
+          !optionalObject(next.garageband,'stepChecks') || !optionalObject(next.studyPlan,'dayTasksDone') ||
+          !Object.values(next.studyPlan?.dayTasksDone || {}).every(Array.isArray) ||
+          !next.countups.every(row => optionalList(row,'logs')) ||
+          !next.historyArchive.every(row => optionalList(row,'midnightUnlockLogs')) ||
+          !next.quickNotes.every(n => typeof n.text === 'string') ||
+          !next.reminders.every(r => typeof r.id === 'string') ||
+          !optionalList(next,'th0Mistakes',q => plainRecord(q) && typeof q.q === 'string' && strings(q.opts) && q.opts.includes(q.a))) fail();
+      const lang = next.langStudy;
+      for (const key of ['todayDone','enabled','quotas','cursors']) if (!optionalObject(lang,key)) fail();
+      for (const key of ['mistakes','sentences','examHistory']) if (!optionalList(lang,key)) fail();
+      if (lang?.todayDone && !['en','ja','ko'].every(k=>strings(lang.todayDone[k]))) fail();
+      if (next.th0Completed != null && !strings(next.th0Completed)) fail();
+      if (!next.vl.results.every(r=>typeof r.type==='string' && Number.isFinite(r.at)) ||
+          !next.vl.sessions.every(s=>Number.isFinite(s.at) && Number.isFinite(s.minutes))) fail();
+      const numbers = { range:['lo','hi'], pitch:['avgAbs'], stability:['pitchSd'], low:['comfy','floor'], sz:['ratio'], mpt:['sec'] };
+      if (next.vl.results.some(x => (Object.hasOwn(numbers,x.type) ? numbers[x.type] : []).some(k => !Number.isFinite(x[k])))) fail();
+      if (_earMistakes != null && (!plainRecord(_earMistakes) || Object.values(_earMistakes).some(v => !Number.isFinite(v)))) fail();
+      if (_idb != null && (!plainRecord(_idb) || Object.keys(_idb).some(k => !backupStores.includes(k)))) fail('媒体分类无法识别');
+      const writes = [], stores = [];
+      for (const name of backupStores) {
+        if (!_idb || !Object.hasOwn(_idb, name)) continue;
+        if (!array(_idb[name])) fail('媒体列表不完整');
+        const ids = new Set();
+        for (const row of _idb[name]) {
+          if (!((typeof row.id === 'string' && row.id) || Number.isFinite(row.id)) || ids.has(row.id)) fail('媒体编号缺失或重复');
+          ids.add(row.id);
+          const { _blobDataUrl, _blobType, ...copy } = row;
+          if (_blobDataUrl != null) {
+            if (typeof _blobDataUrl !== 'string' || !_blobDataUrl.startsWith('data:') || !_blobDataUrl.includes(';base64,')) fail('媒体内容损坏');
+            copy.blob = dataUrlToBlob(_blobDataUrl);
+            if (!copy.blob || (Number.isFinite(copy.size) && copy.blob.size !== copy.size)) fail('媒体数据不完整');
+          } else if (!(name === STORE_VIDEOS && copy.url)) fail('缺少媒体内容');
+          writes.push([name, copy]);
+        }
+        if (ids.size) stores.push(name);
+      }
+      return { next, mistakes: _earMistakes, writes, stores };
+    }
+    async function restoreBackupData(parsed) {
+      if (restoringBackup) return false;
+      restoringBackup = true;
+      try {
+        const { next, mistakes, writes, stores } = readBackupData(parsed);
+        const raw = JSON.stringify(next), before = localStorage.getItem(STORAGE_KEY), earBefore = localStorage.getItem(EAR_BACKUP_KEY);
+        if (before !== savedRaw) throw new Error('其他页面刚刚保存了进度，请刷新后重试');
+        let touched = false, touchedEar = false;
+        const writeProgress = () => {
+          if (localStorage.getItem(STORAGE_KEY) !== before || localStorage.getItem(EAR_BACKUP_KEY) !== earBefore)
+            throw new Error('恢复过程中进度发生变化，请重试');
+          if (mistakes != null) { localStorage.setItem(EAR_BACKUP_KEY, JSON.stringify(mistakes)); touchedEar = true; }
+          localStorage.setItem(STORAGE_KEY, raw); touched = true;
+        };
+        try {
+          if (!writes.length) writeProgress();
+          else await new Promise((resolve,reject) => {
+            if (!idb) return reject(new Error('媒体库不可用'));
+            const tx = idb.transaction(stores, 'readwrite');
+            let failure, pending = writes.length;
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => reject(failure || tx.error || new Error('媒体写入失败'));
+            const abort = err => { failure = err; tx.abort(); };
+            try {
+              for (const [store, row] of writes) {
+                const req = tx.objectStore(store).put(row);
+                req.onsuccess = () => {
+                  if (--pending === 0) { try { writeProgress(); } catch (err) { abort(err); } }
+                };
+              }
+            } catch (err) { abort(err); }
+          });
+        } catch (err) {
+          const restore = (k,v) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k,v);
+          if (touched) restore(STORAGE_KEY,before);
+          if (touchedEar) restore(EAR_BACKUP_KEY,earBefore);
+          throw err;
+        }
+        state = next;
+        localBases.length = 0;
+        markStateSaved(raw);
+        VL.audio.setSensitivity(Number(state.vl.micGate) || 2.5);
+        closeBackupModal();
+        try {
+          if (writes.length) await Promise.all([refreshCustomRingtonesCache(),refreshPracticeVideosCache(),refreshDocsVaultCache()]);
+          syncCalendarDay(); ensureValidWeeklyMealPlan(); renderAllViews();
+          renderMediaWall(); renderDocsTab(); renderGarageBandTab();
+          if (state.currentDay.sleepState === 'sleeping') showSleepLockOverlay();
+          else if (!document.getElementById('sleep-lock-screen').classList.contains('hidden')) hideSleepOverlays();
+        } catch (e) { showToast('已写入备份，界面刷新失败，请重新打开页面。','warn'); return true; }
+        showToast(`进度已恢复${writes.length ? '，已写入 ' + writes.length + ' 条文档或媒体' : ''}。`,'success');
+        return true;
+      } catch (err) {
+        showToast('未恢复备份。' + (err.message || '请检查文件或存储空间。'), 'warn');
+        return false;
+      } finally { restoringBackup = false; }
     }
     async function saveBlobToLocalDevice(blob, filename, textFallback = null) {
       // 1. 手机/安卓 APK 优先尝试调用系统原生分享面板（可直接存到文件管理或发微信文件传输助手）
@@ -5395,7 +5820,7 @@
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: filename });
           showToast(`✅ 已调起系统保存/分享：${filename}`, 'success');
-          return true;
+          return 'share';
         }
       } catch (e) {
         if (e && e.name === 'AbortError') return false;
@@ -5407,7 +5832,7 @@
           try {
             await navigator.clipboard.writeText(textFallback);
             showToast('📋 安卓端已自动复制备份文本到剪贴板！直接粘贴到原子笔记/微信即可保存', 'success');
-            return true;
+            return 'clipboard';
           } catch (ce) {}
         }
         showToast('⚠️ 安卓 App 无法直接下载文件，请使用下方「📋 复制备份文本」保存', 'warn');
@@ -5417,13 +5842,12 @@
       const url = URL.createObjectURL(blob), a = document.createElement('a');
       a.href = url; a.download = filename; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1200);
-      return true;
+      return 'download';
     }
 
     async function copyLiteBackupText() {
       try {
-        let earMistakes = {};
-        try { earMistakes = JSON.parse(localStorage.getItem('vocallife.ear.mistakes.v1') || '{}') || {}; } catch (e) {}
+        const earMistakes = JSON.parse(localStorage.getItem(EAR_BACKUP_KEY) || '{}');
         const payload = Object.assign({}, state, { _earMistakes: earMistakes, _idb: null, _backupVersion: 'v5.5' });
         const jsonStr = JSON.stringify(payload);
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -5448,74 +5872,46 @@
     }
 
     function restoreBackupFromText() {
-      const ta = document.getElementById('bk-paste-textarea');
-      const raw = (ta && ta.value || '').trim();
-      if (!raw) { showToast('请先粘贴备份文本', 'warn'); return; }
-      try {
-        const data = JSON.parse(raw);
-        if (!data || !data.currentDay) throw new Error('格式不正确');
-        if (data._earMistakes) {
-          try { localStorage.setItem('vocallife.ear.mistakes.v1', JSON.stringify(data._earMistakes)); } catch (e) {}
-        }
-        delete data._earMistakes; delete data._idb; delete data._backupVersion;
-        state = Object.assign({}, state, data);
-        saveState();
-        showToast('✅ 已从文本成功恢复全部进度，正在刷新页面…', 'success');
-        setTimeout(() => location.reload(), 800);
-      } catch (e) {
-        showToast('备份文本格式有误，请确认复制完整', 'warn');
-      }
+      const input = document.getElementById('bk-paste-textarea')?.value.trim();
+      if (!input) { showToast('请先粘贴备份文本','warn'); return; }
+      try { return restoreBackupData(JSON.parse(input)); }
+      catch { showToast('备份文本格式有误，请确认复制完整','warn'); }
     }
-
     async function exportJsonBackup(lightweight = false) {
-      let earMistakes = {};
-      try { earMistakes = JSON.parse(localStorage.getItem('vocallife.ear.mistakes.v1') || '{}') || {}; } catch (e) {}
-      const idbData = {};
-      if (!lightweight) {
-        try {
-          if (document.getElementById('bk-inc-docs')?.checked !== false) idbData.documentsVault = await exportIdbStore(STORE_DOCS);
-          if (document.getElementById('bk-inc-media')?.checked !== false) idbData.mediaItems = await exportIdbStore(STORE_MEDIA);
-          if (document.getElementById('bk-inc-rings')?.checked !== false) {
-            idbData.customRingtones = await exportIdbStore(STORE_RINGTONES);
-            idbData.exerciseDemos = await exportIdbStore(STORE_DEMOS);
-          }
-          if (document.getElementById('bk-inc-videos')?.checked) idbData.practiceVideos = await exportIdbStore(STORE_VIDEOS);
-        } catch (e) {}
-      }
-      const mediaCount = Object.values(idbData).reduce((a, r) => a + (Array.isArray(r) ? r.length : 0), 0);
-      const payload = Object.assign({}, state, { _earMistakes: earMistakes, _idb: lightweight ? null : idbData, _backupVersion: 'v4.3' });
-      const jsonStr = JSON.stringify(payload, null, 2);
-      const fname = `vocal-guardian-v5.5-${lightweight ? 'lite' : 'full'}-${getCalendarDateStr()}.json`;
-      await saveBlobToLocalDevice(new Blob([jsonStr], { type: 'application/json' }), fname, lightweight ? jsonStr : null);
-      state.lastBackupAt = Date.now(); saveState(); updateBackupReminderBanner();
-      showToast(lightweight ? '⚡ 轻量文字进度备份已秒速下载！' : `💾 完整备份已下载（含 ${mediaCount} 条文档/媒体）！`, 'success');
-    }
-    function importJsonBackup(e) {
-      const f = e.target.files?.[0]; if (!f) return; const r = new FileReader();
-      r.onload = async (ev) => {
-        try {
-          const parsed = JSON.parse(ev.target.result); if (!parsed?.currentDay) throw new Error('bad');
-          if (parsed._earMistakes && typeof parsed._earMistakes === 'object') { try { localStorage.setItem('vocallife.ear.mistakes.v1', JSON.stringify(parsed._earMistakes)); } catch (ex) {} delete parsed._earMistakes; }
-          const idbData = parsed._idb || null; delete parsed._idb; delete parsed._backupVersion;
-          state = { ...loadAppState(), ...parsed }; saveState();
-          let mediaCount = 0;
-          if (idbData) {
-            mediaCount += await restoreIdbStore(STORE_DOCS, idbData.documentsVault);
-            mediaCount += await restoreIdbStore(STORE_MEDIA, idbData.mediaItems);
-            mediaCount += await restoreIdbStore(STORE_RINGTONES, idbData.customRingtones);
-            mediaCount += await restoreIdbStore(STORE_VIDEOS, idbData.practiceVideos);
-            mediaCount += await restoreIdbStore(STORE_DEMOS, idbData.exerciseDemos);
-            try { await refreshCustomRingtonesCache(); await refreshPracticeVideosCache(); await refreshDocsVaultCache(); } catch (ex) {}
-          }
-          closeBackupModal(); renderAllViews();
-          if (typeof renderMediaWall === 'function') { try { renderMediaWall(); } catch (ex) {} }
-          if (typeof renderDocsTab === 'function') { try { renderDocsTab(); } catch (ex) {} }
-          if (typeof renderGarageBandTab === 'function') { try { renderGarageBandTab(); } catch (ex) {} }
-          showToast(idbData ? `🎉 数据与 ${mediaCount} 条文档/媒体已全部恢复！` : '🎉 文字与进度数据已恢复！', 'success');
+      try {
+        const earMistakes = JSON.parse(localStorage.getItem(EAR_BACKUP_KEY) || '{}');
+        const idbData = {}, selected = [];
+        if (!lightweight) {
+          if (document.getElementById('bk-inc-docs')?.checked !== false) selected.push(STORE_DOCS);
+          if (document.getElementById('bk-inc-media')?.checked !== false) selected.push(STORE_MEDIA);
+          if (document.getElementById('bk-inc-rings')?.checked !== false) selected.push(STORE_RINGTONES, STORE_DEMOS);
+          if (document.getElementById('bk-inc-videos')?.checked) selected.push(STORE_VIDEOS);
+          for (const name of selected) idbData[name] = await exportIdbStore(name);
         }
-        catch (err) { showToast('备份文件格式不对', 'warn'); }
-      };
-      r.readAsText(f); e.target.value = '';
+        const count = Object.values(idbData).reduce((sum,rows) => sum + rows.length, 0);
+        const { _writeLine, ...exportState } = state;
+        const payload = { ...exportState, _earMistakes: earMistakes, _idb: lightweight ? null : idbData, _backupVersion: 'v5.5' };
+        const jsonStr = JSON.stringify(payload,null,2);
+        const fname = `vocal-guardian-v5.5-${lightweight ? 'lite' : 'full'}-${getCalendarDateStr()}.json`;
+        const result = await saveBlobToLocalDevice(new Blob([jsonStr], {type:'application/json'}),fname,lightweight ? jsonStr : null);
+        if (!result) { showToast('保存取消或未完成，未更新备份日期。','warn'); return false; }
+        state.lastBackupAt = Date.now();
+        if (!saveState()) return false;
+        updateBackupReminderBanner();
+        const action = result === 'clipboard' ? '已复制，请另存文本' : result === 'share' ? '已提交到系统分享' : '已发起下载，请核实文件';
+        showToast(`${action}（${lightweight ? '文字与进度' : '含 ' + count + ' 条文档或媒体'}）。`,'success');
+        return true;
+      } catch (err) {
+        showToast('备份未完成，未更新日期。' + (err.message || '请检查媒体库后重试。'),'warn');
+        return false;
+      }
+    }
+    async function importJsonBackup(e) {
+      const f = e.target.files?.[0];
+      if (!f) return false;
+      e.target.value = '';
+      try { return await restoreBackupData(JSON.parse(await f.text())); }
+      catch { showToast('备份文件格式不对，未恢复。','warn'); return false; }
     }
 
     function renderAllViews() { applyTheme(); applyMinimalMode(); updatePeriodUI(); renderScheduleTab(); renderMealsTab(); renderActiveVocalSubTab(); renderShoppingTab(); renderDatesTab(); updateFabNoteBadge(); updateClockAndBedtime(); }
@@ -5528,7 +5924,30 @@ window.VL.periodActive = () => !!state.periodMode;
 let _vlLeaveCbs = [];
 window.VL.onLeave = (fn) => { if (typeof fn === 'function') _vlLeaveCbs.push(fn); };
 window.vlRunLeaveHooks = () => { const cbs = _vlLeaveCbs; _vlLeaveCbs = []; cbs.forEach(fn => { try { fn(); } catch (e) {} }); };
-window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return true; } catch (e) { const msg = (e && e.message) || '无法打开麦克风，请在 HTTPS 或本地环境下授权'; if (statusEl) statusEl.textContent = msg; showToast(msg, 'warn'); return false; } };
+const vlMicOwners = new Set();
+window.VL.micOr = async (statusEl, owner) => {
+  if (owner.signal.aborted) return false;
+  vlMicOwners.add(owner);
+  const release = () => {
+    vlMicOwners.delete(owner);
+    if (!vlMicOwners.size) VL.audio.releaseMic();
+  };
+  owner.signal.addEventListener('abort', release, { once: true });
+  try {
+    await VL.audio.ensureMic();
+    if (owner.signal.aborted) { release(); return false; }
+    return true;
+  } catch (e) {
+    const cancelled = owner.signal.aborted;
+    owner.abort();
+    if (!cancelled) {
+      const msg = e?.message || '无法打开麦克风，请在 HTTPS 或本地环境下授权';
+      if (statusEl) statusEl.textContent = msg;
+      showToast(msg, 'warn');
+    }
+    return false;
+  }
+};
 // 音高检测（YIN 算法）与音名换算。浏览器和 Node 都能加载，方便测试。
 (function (root) {
   'use strict';
@@ -5736,27 +6155,53 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
   // 灵敏度：声音要比环境噪声大多少倍才算「在发声」。数字越小越灵敏（安静房间、小声唱），越大越不容易被噪声误触发
   let gate = 2.5, minLevel = 0.005;
   function setSensitivity(g) { gate = g; minLevel = 0.002 * g; }
-
-  async function ensureMic() {
-    if (stream) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('当前浏览器不支持麦克风。请用最新版 Chrome、Edge 或 Safari 打开。');
-    }
-    stream = await navigator.mediaDevices.getUserMedia({
+setSensitivity(Number(VL.store.state.micGate) || 2.5);
+let openingMic = null, source = null;
+function releaseMic() {
+  clearTimeout(rafId); rafId = 0;
+  try { source?.disconnect(); analyser?.disconnect(); } catch {}
+  const closing = stream;
+  source = stream = analyser = buf = null;
+  closing?.getTracks().forEach(track => track.stop());
+}
+async function ensureMic() {
+  if (stream?.getAudioTracks().some(track => track.readyState === 'live')) {
+    if (ctx?.state === 'suspended') await ctx.resume();
+    return;
+  }
+  if (openingMic) return openingMic;
+  releaseMic();
+  openingMic = (async () => {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('当前浏览器不支持麦克风。请用最新版 Chrome、Edge 或 Safari 打开。');
+    const next = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
+    if (!vlMicOwners.size) { next.getTracks().forEach(t => t.stop()); return; }
+    stream = next;
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') await ctx.resume();
-    const src = ctx.createMediaStreamSource(stream);
+    if (stream !== next) return;
+    next.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
+      if (next !== stream) return;
+      for (const owner of [...vlMicOwners]) owner.abort();
+      releaseMic();
+      showToast('麦克风已断开，请重新开启。','warn');
+    }, {once:true}));
+    source = ctx.createMediaStreamSource(stream);
     analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
-    src.connect(analyser);
+    source.connect(analyser);
     buf = new Float32Array(analyser.fftSize);
     loop();
-  }
+  })();
+  try { await openingMic; }
+  catch (err) { releaseMic(); throw err; }
+  finally { openingMic = null; }
+}
 
   // 用定时器而不是 requestAnimationFrame：页面不重绘时分析也不能停
   function loop() {
+    if (!stream || !analyser) return;
     rafId = setTimeout(loop, 16);
     analyser.getFloatTimeDomainData(buf);
     const level = P.rms(buf);
@@ -5776,16 +6221,19 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
   }
 
   // 安静 1 秒，测环境噪声
-  function calibrate(ms) {
-    return new Promise((resolve) => {
+  function calibrate(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) return reject(new DOMException('已取消','AbortError'));
       const vals = [];
-      noiseFloor = 1;
-      const off = subscribe((f) => vals.push(f.rms));
-      setTimeout(() => {
+      const off = subscribe(f => vals.push(f.rms));
+      const cancel = () => { clearTimeout(timer); off(); reject(new DOMException('已取消','AbortError')); };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', cancel);
         off();
         noiseFloor = Math.max(0.002, P.median(vals) || 0.01);
         resolve(noiseFloor);
       }, ms || 1000);
+      signal?.addEventListener('abort', cancel, { once:true });
     });
   }
 
@@ -5795,7 +6243,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     return ctx;
   }
 
-  function playTone(freq, sec) {
+  function playTone(freq, sec, signal) {
     getCtx();
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -5809,7 +6257,9 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     osc.connect(g).connect(ctx.destination);
     osc.start(t);
     osc.stop(t + sec);
-    return new Promise((r) => setTimeout(r, sec * 1000));
+    return VL.checks.sleep(sec * 1000, signal).finally(() => {
+      try { osc.stop(); osc.disconnect(); g.disconnect(); } catch {}
+    });
   }
 
   function startRecording() {
@@ -5818,15 +6268,18 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
     const chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.start();
-    return () => new Promise((resolve) => {
+    const result = new Promise(resolve => {
       rec.onstop = () => resolve(new Blob(chunks, { type: rec.mimeType }));
-      rec.stop();
     });
+    rec.start();
+    return () => {
+      if (rec.state !== 'inactive') rec.stop();
+      return result;
+    };
   }
 
   VL.audio = {
-    ensureMic, subscribe, calibrate, playTone, startRecording, getCtx,
+    ensureMic, releaseMic, subscribe, calibrate, playTone, startRecording, getCtx,
     setSensitivity,
     get noiseFloor() { return noiseFloor; },
     get gate() { return gate; },
@@ -7158,7 +7611,14 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 (function (VL) {
   'use strict';
   const P = VL.pitch, A = VL.audio, S = VL.store;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function sleep(ms, signal) {
+    return new Promise((resolve,reject) => {
+      const cancel = () => { clearTimeout(timer); reject(new DOMException('已取消','AbortError')); };
+      const timer = setTimeout(() => { signal?.removeEventListener('abort',cancel); resolve(); }, ms);
+      if (signal?.aborted) cancel();
+      else signal?.addEventListener('abort',cancel,{once:true});
+    });
+  }
   const $ = (root, sel) => root.querySelector(sel);
 
   // 实时音高表：音名、偏差指针、最近 6 秒的音高曲线
@@ -7208,33 +7668,34 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     return off;
   }
 
-  function collect(ms) {
-    return new Promise((resolve) => {
-      const frames = [];
-      const off = A.subscribe((f) => frames.push(f));
-      setTimeout(() => { off(); resolve(frames); }, ms);
-    });
+  async function collect(ms, signal) {
+    const frames = [], off = A.subscribe(f => frames.push(f));
+    try { await sleep(ms, signal); return frames; }
+    finally { off(); }
   }
 
-  function waitVoiced(timeoutMs) {
-    return new Promise((resolve) => {
-      const off = A.subscribe((f) => { if (f.voiced) { off(); clearTimeout(to); resolve(true); } });
-      const to = setTimeout(() => { off(); resolve(false); }, timeoutMs);
+  function listenUntil(ms, signal, onFrame, onTimeout) {
+    return new Promise((resolve, reject) => {
+      const cleanup = () => { clearTimeout(timer); off(); signal?.removeEventListener('abort',cancel); };
+      const finish = value => { cleanup(); resolve(value); };
+      const cancel = () => { cleanup(); reject(new DOMException('已取消','AbortError')); };
+      const off = A.subscribe(f => onFrame(f,finish));
+      const timer = setTimeout(() => finish(onTimeout()),ms);
+      if (signal?.aborted) cancel();
+      else signal?.addEventListener('abort',cancel,{once:true});
     });
   }
-
-  // 从开始发声计时，到连续 silenceMs 没有声音为止
-  function timeVoiced(onTick, maxMs) {
-    return new Promise((resolve) => {
-      let start = 0, lastVoiced = 0;
-      const off = A.subscribe((f) => {
-        if (f.voiced) { if (!start) start = f.t; lastVoiced = f.t; }
-        if (start) onTick((f.t - start) / 1000);
-        if (start && (f.t - lastVoiced > 400 || f.t - start > maxMs)) {
-          off(); resolve((lastVoiced - start) / 1000);
-        }
-      });
-    });
+  function waitVoiced(timeoutMs, signal) {
+    return listenUntil(timeoutMs, signal, (f,done) => { if (f.voiced) done(f); }, () => null);
+  }
+  function timeVoiced(onTick, maxMs, first, signal) {
+    let start = first?.t ?? null, lastVoiced = start;
+    const seconds = () => Math.min(maxMs,Math.max(0,(lastVoiced ?? 0) - (start ?? 0))) / 1000;
+    return listenUntil(maxMs,signal,(f,done) => {
+      if (start !== null && (f.t - lastVoiced > 400 || f.t - start >= maxMs)) { done(seconds()); return; }
+      if (f.voiced) { if (start === null) start = f.t; lastVoiced = f.t; }
+      if (start !== null) onTick(seconds());
+    },seconds);
   }
 
   VL.checks = { meter, collect, waitVoiced, timeVoiced, sleep };
@@ -7273,8 +7734,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         if (f.t - since > 300) held.set(r, true);
         ui.status(`已记录 ${held.size} 个稳定的音。当前 ${n(r)}`);
       });
-      await ui.waitStop(20000);
-      off();
+      try { await ui.waitStop(20000); } finally { off(); }
       const notes = [...held.keys()].sort((a, b) => a - b);
       if (notes.length < 3) throw new Error('稳定的音太少，没测出来。靠近麦克风、在安静环境再试一次。');
       const lo = notes[0], hi = notes[notes.length - 1];
@@ -7301,14 +7761,14 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       for (let i = 0; i < 5; i++) {
         const target = Math.round(lo + Math.random() * Math.max(1, hi - lo));
         ui.status(`第 ${i + 1}/5 个：听参考音……`);
-        await A.playTone(P.midiToFreq(target), 1.2);
+        await A.playTone(P.midiToFreq(target), 1.2,ui.signal);
         ui.status(`第 ${i + 1}/5 个：现在唱！`);
-        await C.sleep(400);
-        const frames = (await C.collect(2000)).filter((f) => f.pitch);
-        if (frames.length < 10) { ui.status('没听到声音，跳过这一个'); await C.sleep(800); continue; }
+        await C.sleep(400,ui.signal);
+        const frames = (await C.collect(2000,ui.signal)).filter((f) => f.pitch);
+        if (frames.length < 10) { ui.status('没听到声音，跳过这一个'); await C.sleep(800,ui.signal); continue; }
         const cents = frames.map((f) => P.foldOctave(P.centsBetween(f.pitch.freq, P.midiToFreq(target))));
         errs.push(P.median(cents));
-        await C.sleep(500);
+        await C.sleep(500,ui.signal);
       }
       if (errs.length < 3) throw new Error('有效的音少于 3 个，请再试一次。');
       const avgAbs = errs.reduce((a, b) => a + Math.abs(b), 0) / errs.length;
@@ -7326,9 +7786,9 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     id: 'stability', name: '长音稳定性', minutes: 1,
     intro: '用舒适的音唱「a」，音量中等，保持 8 秒，不加颤音。',
     async run(ui) {
-      ui.status('准备……'); await C.sleep(1000);
+      ui.status('准备……'); await C.sleep(1000,ui.signal);
       ui.status('唱！保持 8 秒');
-      const frames = await C.collect(8000);
+      const frames = await C.collect(8000,ui.signal);
       const voiced = frames.filter((f) => f.pitch);
       if (voiced.length < 60) throw new Error('有效声音不足，请靠近麦克风再试。');
       const core = voiced.slice(Math.floor(voiced.length * 0.15));
@@ -7345,10 +7805,11 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
   async function timedTrial(ui, label) {
     ui.status(`请保持安静 1 秒，正在测环境噪声……`);
-    await A.calibrate(1000);
+    await A.calibrate(1000,ui.signal);
     ui.status(`深吸一口气，然后${label}，越久越好。开始发声后自动计时。`);
-    if (!(await C.waitVoiced(10000))) throw new Error('10 秒内没听到声音。');
-    const sec = await C.timeVoiced((s) => ui.status(`${label}…… ${s.toFixed(1)} 秒`), 60000);
+    const first = await C.waitVoiced(10000,ui.signal);
+    if (!first) throw new Error('10 秒内没听到声音。');
+    const sec = await C.timeVoiced((s) => ui.status(`${label}…… ${s.toFixed(1)} 秒`),60000,first,ui.signal);
     return sec;
   }
 
@@ -7372,7 +7833,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     intro: '分两步：先尽量长地发「s——」（清音，像漏气），再尽量长地发「z——」（浊音，像蜜蜂嗡嗡）。比值反映声带闭合情况，正常约为 1。',
     async run(ui) {
       const s = await timedTrial(ui, '发「s——」');
-      ui.status('很好，休息 3 秒，准备发「z」'); await C.sleep(3000);
+      ui.status('很好，休息 3 秒，准备发「z」'); await C.sleep(3000,ui.signal);
       const z = await timedTrial(ui, '发「z——」');
       if (s < 2 || z < 2) throw new Error('有一项少于 2 秒，可能没检测到。请在安静环境、靠近麦克风再试。');
       const ratio = s / z;
@@ -7401,15 +7862,16 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           if (r !== cur) { cur = r; since = f.t; return; }
           if (f.t - since > holdMs) held.add(r);
         });
-        await ui.waitStop(ms);
-        off();
+        try { await ui.waitStop(ms); } finally { off(); }
         return held.size ? Math.min(...held) : null;
       };
       const comfy = await lowest('第一步：用说话的音色往下唱，到开始变闷就停，稳住 1 秒。唱完点「结束」。', 1000, 15000);
       if (comfy === null) throw new Error('没有检测到稳住 1 秒的音。靠近麦克风、在安静环境再试一次。');
-      ui.status('很好，休息 2 秒，准备第二步'); await C.sleep(2000);
+      ui.status('很好，休息 2 秒，准备第二步'); await C.sleep(2000,ui.signal);
       let floor = await lowest('第二步：继续往下探到能发出的最低音，碰到就回来。唱完点「结束」。', 300, 12000);
-      if (floor === null || floor > comfy) floor = comfy;
+      if (floor === null || floor > comfy) {
+        throw new Error(`第一步舒适音为 ${n(comfy)}，第二步未取得有效下限。本次不计入历史，可在舒适范围内重测。`);
+      }
       S.addResult('low', { comfy, floor });
       const gap = comfy - floor;
       return `<p class="big">舒适 ${n(comfy)} · 最低 ${n(floor)}</p>
@@ -7425,7 +7887,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 (function (VL) {
   'use strict';
   const S = VL.store, P = VL.pitch;
-  const OK_CENTS = 25, SKIP = 0.18;
+  const OK_CENTS = 25;
+  const attack = seg => Math.min(0.18,(seg.t1 - seg.t0) * 0.25);
 
   // start === 'top'：从音域上沿附近开始（哨音等最高声区练习）
   function defaultStart(start) {
@@ -7463,6 +7926,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     const live = $('#acc-live'), cv = live.querySelector('canvas'), g = cv.getContext('2d'), repEl = $('#acc-rep');
     let to = 0, playing = false, master = null, ctx = null, offMic = null;
     let segs = [], trace = [], reps = [], cur = null;
+let owner = null, pending = false, disposed = false, scoring = false;
 
     const updateHint = () => {
       if (scoreBox.checked && !phones.checked) $('#acc-hint').textContent = '没戴耳机时，音阶只显示在下面的图上、不出声（不然麦克风会把伴奏当成你的声音）。每遍先响起始音，然后看着灰色条唱。戴上耳机能听到完整伴奏。唱低八度也算对。';
@@ -7483,14 +7947,22 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     const toCtx = (perfMs) => ctx.currentTime - (performance.now() - perfMs) / 1000;
 
     function onFrame(f) {
-      if (!f.pitch) { trace.push({ t: toCtx(f.t), m: null }); return; }
+      if (!f.pitch) {
+        const t = toCtx(f.t);
+        trace.push({ t, m:null });
+        while (trace.length && t - trace[0].t > 8) trace.shift();
+        return;
+      }
       const t = toCtx(f.t), m = P.freqToMidi(f.pitch.freq);
       const seg = segs.find((s) => t >= s.t0 && t < s.t1);
       let shown = m, ok = null;
       if (seg) {
         const tgt = targetAt(seg, t), c = P.foldOctave((m - tgt) * 100);
         shown = tgt + c / 100;
-        if (seg.scored && t >= seg.t0 + SKIP) { ok = Math.abs(c) <= OK_CENTS; seg.hits.push({ c, ok }); }
+        if (seg.scored && t >= seg.t0 + attack(seg)) {
+          ok = Math.abs(c) <= OK_CENTS;
+          seg.hits.push({ t,c,ok });
+        }
       }
       trace.push({ t, m: shown, ok });
       while (trace.length && t - trace[0].t > 8) trace.shift();
@@ -7499,21 +7971,39 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     const onFrameAndDraw = (f) => { onFrame(f); draw(); };
 
     function summarize(rep) {
-      const scored = rep.segs.filter((s) => s.scored);
-      const frames = scored.flatMap((s) => s.hits);
-      const voicedTime = scored.reduce((a, s) => a + Math.max(0, s.t1 - s.t0 - SKIP), 0);
-      const cover = Math.min(1, frames.length / Math.max(1, voicedTime * 60));
-      const acc = frames.length ? frames.filter((h) => h.ok).length / frames.length : 0;
-      const med = frames.length ? P.median(frames.map((h) => h.c)) : 0;
-      return { acc, cover, bias: med, base: rep.base };
+      const scored = rep.segs.filter(s => s.scored);
+      const cents = [];
+      let covered = 0, duration = 0, notes = 0, total = 0;
+      for (const s of scored) {
+        const from = s.t0 + attack(s), span = s.t1 - from;
+        // 以相邻采样点的中点划分时间，长缺口和静音不外推为已唱。
+        let voice = 0, correct = 0;
+        s.hits.forEach((h,i,a) => {
+          const left = Math.max(from,h.t - 0.06,i ? (a[i-1].t+h.t)/2 : from);
+          const right = Math.min(s.t1,h.t + 0.06,i+1<a.length ? (h.t+a[i+1].t)/2 : s.t1);
+          const seconds = Math.max(0,right-left);
+          voice += seconds;
+          if (h.ok) correct += seconds;
+          cents.push(h.c);
+        });
+        duration += span; covered += voice;
+        if (voice >= span * 0.35) { notes++; total += correct / voice; }
+      }
+      const count = scored.length;
+      const reachedEnd = count && ctx.currentTime >= scored[count-1].t1 - 0.08;
+      return { acc:count ? total / count : 0, cover:duration ? Math.min(1,covered / duration) : 0,
+        notes,count,reachedEnd,bias:cents.length ? P.median(cents) : 0,base:rep.base };
     }
-
     function finishRep(rep) {
+      if (!scoring) return;
       const s = summarize(rep);
-      if (s.cover < 0.3) { repEl.textContent = `${P.midiToName(s.base)} 起这一遍：没怎么听到声音`; return; }
+      if (!s.reachedEnd || s.notes < s.count * 0.8 || s.cover < 0.5) {
+        repEl.textContent = `本遍有效 ${s.notes}/${s.count} 音，未完整唱完或有效声音不足，未计分。`;
+        return;
+      }
       reps.push(s);
       const lean = Math.abs(s.bias) < 10 ? '' : s.bias > 0 ? `，整体偏高 ${s.bias.toFixed(0)} 音分` : `，整体偏低 ${(-s.bias).toFixed(0)} 音分`;
-      repEl.textContent = `${P.midiToName(s.base)} 起这一遍：准确率 ${(s.acc * 100).toFixed(0)}%${lean}`;
+      repEl.textContent = `${P.midiToName(s.base)} 起，完成 ${s.notes}/${s.count} 音，准确率 ${(s.acc*100).toFixed(0)}%${lean}`;
     }
 
     function draw() {
@@ -7545,26 +8035,42 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function stop() {
-      playing = false; clearTimeout(to);
+      pending = false; playing = false; clearTimeout(to);
+      window._vlAccompActive = false;
+      const active = owner; owner = null; active?.abort();
+      scoreBox.disabled = phones.disabled = false;
       if (offMic) { offMic(); offMic = null; }
       if (cur) { finishRep(cur); cur = null; }
       if (master) { master.gain.setValueAtTime(0, master.context.currentTime); master.disconnect(); master = null; }
       btn.textContent = '▶ 播放伴奏'; now.textContent = '';
       if (reps.length) {
         const acc = reps.reduce((a, s) => a + s.acc, 0) / reps.length;
-        repEl.textContent = `本次 ${reps.length} 遍，平均准确率 ${(acc * 100).toFixed(0)}%。${acc >= 0.8 ? '很准。' : acc >= 0.5 ? '还不错，难的那几遍放慢再练。' : '可以换「慢」速度，先把每个音唱准。'}`;
-        S.addResult('sing', { ex: exId || '', acc, reps: reps.length });
+        const coverage = reps.reduce((a,s)=>a+s.cover,0) / reps.length;
+        repEl.textContent = `本次 ${reps.length} 遍，有效时长覆盖 ${Math.round(coverage*100)}%，平均准确率 ${(acc * 100).toFixed(0)}%。${acc >= 0.8 ? '很准。' : acc >= 0.5 ? '还不错，难的那几遍放慢再练。' : '可以换慢速，先把每个音唱准。'}`;
+        S.addResult('sing', { ex: exId || '', acc, coverage, reps: reps.length });
         reps = [];
       }
     }
 
     async function play() {
+      if (pending || playing || disposed) return;
+      pending = true;
+      scoreBox.disabled = phones.disabled = true;
       ctx = VL.audio.getCtx();
-      if (scoreBox.checked) {
-        if (!(await VL.micOr(repEl))) return;
-        live.hidden = false; trace = []; reps = [];
+      scoring = scoreBox.checked;
+      segs = []; trace = []; reps = [];
+      live.hidden = !scoring;
+      if (scoring) {
+        const request = owner = new AbortController();
+        btn.textContent = '取消等待';
+        repEl.textContent = '正在申请麦克风…';
+        request.signal.addEventListener('abort', () => { if (owner === request) stop(); },{once:true});
+        if (!(await VL.micOr(repEl,request)) || request.signal.aborted || owner !== request || disposed) return;
+        repEl.textContent = '';
         offMic = VL.audio.subscribe(onFrameAndDraw);
       }
+      pending = false;
+      window._vlAccompActive = true;
       master = ctx.createGain(); master.connect(ctx.destination);
       const sp = +$('#acc-speed').value, lo = +$('#acc-start').value;
       const hi = top ? lo + 4 : Math.max(lo + 3, r ? r.hi - 2 - span : lo + 8);
@@ -7597,10 +8103,10 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       rep();
     }
     btn.onclick = () => {
-      if (playing) { stop(); window._vlAccompActive = false; }
-      else { window._vlAccompActive = true; play(); }
-    };
-    return () => { window._vlAccompActive = false; stop(); };
+      if (playing || pending) stop();
+      else play().catch(err => { stop(); if (!disposed) showToast(err.message || '伴奏启动失败','warn'); });
+      };
+      return () => { disposed = true; stop(); };
   }
 
   VL.accomp = { mount, targetAt, isPlaying: () => !!window._vlAccompActive };
@@ -7934,6 +8440,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
   }
 
   function setTimer(root, plan, onDone, exMeta = null, opts = {}) {
+    let disposed = false, startTimer = 0;
     let [sets, work, rawRest] = plan;
     if (periodOn()) work = Math.round(work * 0.7);
     let rest = sets > 1 ? resolveExerciseRestSec(rawRest, exMeta) : 0;
@@ -8111,6 +8618,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       if (exMeta && exMeta.id && S.getDemoItems) {
         try {
           const items = await S.getDemoItems(exMeta.id);
+          if (disposed || !iv || phase !== 'work') return;
           const synced = items.find(it => it && it.syncWithTimer && it.kind !== 'video' && it.blob);
           if (synced) {
             stopSyncAudio();
@@ -8134,6 +8642,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     };
 
     const startNow = () => {
+      if (disposed || (exMeta && exerciseBlockReason(exMeta))) return;
+      clearTimeout(startTimer);
       if (iv) {
         paused = !paused;
         go.textContent = paused ? '继续' : '暂停';
@@ -8155,7 +8665,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       fireCoachCue('go_321', '准备，三、二、一，开始。', false);
       show();
       iv = setInterval(() => {
-        if (paused) return;
+        if (disposed || paused) return;
+        if (exMeta && exerciseBlockReason(exMeta)) { closeVlExerciseModal(); return; }
         left--;
         if (phase === 'prep') {
           if (left > 0) { beep(660, 'tick'); show(); return; }
@@ -8221,11 +8732,13 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     go.onclick = startNow;
     if (opts && opts.autoStart) {
-      setTimeout(() => { if (!iv) startNow(); }, 350);
+      startTimer = setTimeout(() => { if (!disposed && !iv) startNow(); }, 350);
     }
 
     return () => {
-      clearInterval(iv);
+      disposed = true;
+      clearTimeout(startTimer);
+      clearInterval(iv); iv = 0;
       stopVocalCoach();
       stopSyncAudio();
     };
@@ -8234,8 +8747,21 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
   // ---- 多条声乐示范媒体库：支持每个动作上传多条示范视频 + 多条音频指令/伴奏 + 现场录音 ----
   let demoList = null;
   const builtinDemos = () => Promise.resolve([]);
-  async function demoSlot(root, id, exTitle = '') {
-    let activeUrls = [];
+  function demoSlot(root, id, exTitle = '') {
+    let activeUrls = [], disposed = false, demoOwner = null, stopFn = null, iv = 0, rendering = 0;
+    function finishDemo(ask) {
+      const owner = demoOwner, finish = stopFn;
+      demoOwner = stopFn = null;
+      clearInterval(iv);
+      const result = finish?.();
+      owner?.abort();
+      if (!result) return;
+      result.then(blob => keepRecordedClip(ask,'现场示范',async () => {
+        const time = new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+        await S.addDemoItem(id, {kind:'record',title:`现场示范 (${time})`,blob,mime:blob.type || 'audio/webm'});
+        if (!disposed) render();
+      })).catch(() => showToast('录音未保存，请重试。','warn'));
+    }
     const clearUrls = () => {
       activeUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
       activeUrls = [];
@@ -8243,8 +8769,11 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     const fmtSize = (b) => !b ? '' : b > 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
 
     const render = async () => {
-      clearUrls();
+      if (disposed || demoOwner) return;
+      const version = ++rendering;
       const items = S.getDemoItems ? await S.getDemoItems(id) : [];
+      if (disposed || version !== rendering || demoOwner) return;
+      clearUrls();
       const listHtml = items.length ? items.map(it => {
         const url = it.blob ? URL.createObjectURL(it.blob) : '';
         if (url) activeUrls.push(url);
@@ -8361,25 +8890,31 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         };
       });
       if (rec) {
-        let stopFn = null, t0 = 0, iv = 0;
         rec.onclick = async () => {
+          if (disposed) return;
           const st = root.querySelector('#dm-s');
-          if (!stopFn) {
-            if (!(await VL.micOr(st))) return;
-            stopFn = VL.audio.startRecording(); t0 = Date.now(); rec.textContent = '■ 停止并保存';
-            iv = setInterval(() => (st.textContent = `录音中 ${Math.round((Date.now() - t0) / 1000)} 秒`), 500);
-            return;
+          if (demoOwner) {
+            rec.textContent = '● 现场录一条示范'; st.textContent = '';
+            finishDemo(false); return;
           }
-          clearInterval(iv);
-          const blob = await stopFn(); stopFn = null;
-          const nowStr = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-          await S.addDemoItem(id, { kind: 'record', title: `现场示范 (${nowStr})`, blob, mime: blob.type || 'audio/webm' });
-          render();
+          const owner = demoOwner = new AbortController();
+          owner.signal.addEventListener('abort', () => {
+            if (demoOwner === owner) {
+              rec.textContent = '● 现场录一条示范';
+              finishDemo(true);
+            }
+          }, {once:true});
+          if (!(await VL.micOr(st,owner)) || disposed || owner.signal.aborted) return;
+          try {
+            stopFn = VL.audio.startRecording();
+            const t0 = Date.now(); rec.textContent = '■ 停止并保存';
+            iv = setInterval(() => (st.textContent = `录音中 ${Math.round((Date.now()-t0)/1000)} 秒`),500);
+          } catch (err) { finishDemo(false); showToast('无法启动录音，请检查录音权限。','warn'); }
         };
       }
-    };
-    await render();
-    return () => { clearUrls(); };
+      };
+      render().catch(() => { if (!disposed) showToast('无法读取本地示范。','warn'); });
+      return () => { disposed = true; finishDemo(true); clearUrls(); };
   }
 
   VL.trainer = { demoSlot, accomp: (root, pattern, start, id) => VL.accomp.mount(root, pattern, start, id), setTimer, lv, periodOn };
@@ -8566,12 +9101,22 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
   // 听音模唱子视图：麦克风实时判定音准
   function renderSingMode(box, m) {
     const rg = S.latest('range');
-    const lo = rg ? Math.max(40, rg.lo + 2) : 48;
-    const hi = rg ? Math.min(76, rg.hi - 2) : 67;
+    const bottom = rg ? Math.max(40, Math.ceil(rg.lo)) : 48;
+    const top = rg ? Math.min(76, Math.floor(rg.hi)) : 67;
+    const margin = rg && top - bottom >= 6 ? 2 : 0;
+    const lo = bottom + margin, hi = top - margin;
     const ROUND = 8;
-    let offSub = null;
-    const stopSub = () => { if (offSub) { offSub(); offSub = null; } };
-    VL.onLeave(stopSub);
+    let offSub = null, owner = null, gone = false, question = 0, advanceTimer = 0;
+    const stopSub = () => {
+      clearTimeout(advanceTimer);
+      if (offSub) { offSub(); offSub = null; }
+    };
+    const endRound = () => {
+      question++;
+      stopSub();
+      const old = owner; owner = null; old?.abort();
+    };
+    VL.onLeave(() => { gone = true; endRound(); });
 
     const buildTargets = () => {
       const allNotes = [];
@@ -8581,29 +9126,49 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     let targets = [], idx = 0, passed = 0;
 
+    async function startRound() {
+      if (gone || owner) return;
+      targets = buildTargets();
+      if (!targets.length) { showIntro(); return; }
+      const request = owner = new AbortController();
+      if (!(await VL.micOr(box.querySelector('#sg-err'),request)) || request.signal.aborted || gone) {
+        if (owner === request) endRound();
+        return;
+      }
+      request.signal.addEventListener('abort', () => {
+        if (!gone && owner === request) { endRound(); showIntro(); }
+      }, {once:true});
+      idx = 0; passed = 0;
+      askNote();
+    }
     function showIntro() {
       stopSub();
+      const count = Math.min(ROUND,hi-lo+1);
+      if (!Number.isFinite(count) || count < 1) {
+        box.innerHTML = '<p>当前音域里没有可用的目标音。请重新进行音域自检，再开始模唱。</p>';
+        return;
+      }
       box.innerHTML = `<p>${esc(m.intro)}</p>
-        <p class="muted">当前出题音域：${P.midiToName(lo)} – ${P.midiToName(hi)}${rg ? '（已按你的音域自检结果自动适配）' : '（做一次音域自检可自动适配你的舒适区）'}。</p>
-        <div class="row"><button class="primary" id="sg-go">🎤 开启麦克风并开始模唱（${ROUND} 题）</button></div>
+        <p class="muted">当前出题音域：${P.midiToName(lo)} – ${P.midiToName(hi)}${rg ? '（按音域自检结果适配）' : '（做音域自检可适配舒适区）'}。</p>
+        <div class="row"><button class="primary" id="sg-go">🎤 开启麦克风并开始模唱（${count} 题）</button></div>
         <div id="sg-err"></div>`;
-      box.querySelector('#sg-go').onclick = async () => {
-        if (!(await VL.micOr(box.querySelector('#sg-err')))) return;
-        targets = buildTargets();
-        idx = 0; passed = 0;
-        askNote();
-      };
+      box.querySelector('#sg-go').onclick = startRound;
     }
 
     async function askNote() {
+      if (gone || !owner || owner.signal.aborted) return;
       stopSub();
+      const token = ++question;
+      const current = () => !gone && token === question && owner && !owner.signal.aborted;
+      if (!targets.length) { endRound(); showIntro(); return; }
       if (idx >= targets.length) {
+        endRound();
         const score = Math.round((passed / targets.length) * 100);
         S.addResult('ear', { mode: 'sing', score });
         box.innerHTML = `<p class="big">${passed} / ${targets.length}（${score}%）</p>
           <p class="muted">每次重新开始都会重新洗牌抽取新的目标音。</p>
           <div class="row"><button class="primary" id="sg-re">🔀 洗牌再来一轮</button></div>`;
-        box.querySelector('#sg-re').onclick = () => { targets = buildTargets(); idx = 0; passed = 0; askNote(); };
+        box.querySelector('#sg-re').onclick = startRound;
         return;
       }
 
@@ -8618,37 +9183,49 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         <p class="big" id="sg-now">—</p>
         <p id="sg-fb" class="muted" role="status" aria-live="polite">正在播放参考音…</p>`;
 
-      box.querySelector('#sg-play').onclick = () => play([target], { dur: 1.0 });
-      box.querySelector('#sg-skip').onclick = () => { idx++; askNote(); };
+      let doneThis = false;
+      const skip = box.querySelector('#sg-skip');
+      const next = () => { if (!current()) return; idx++; askNote(); };
+      box.querySelector('#sg-play').onclick = () => { if (current() && !doneThis) play([target], {dur:1.0}); };
+      skip.onclick = () => { if (doneThis || !current()) return; doneThis = true; next(); };
       await play([target], { dur: 1.0 });
-
+      if (!current() || doneThis) return;
       const nowEl = box.querySelector('#sg-now');
       const fbEl = box.querySelector('#sg-fb');
       if (!nowEl || !fbEl) return;
       fbEl.textContent = '请开口唱出刚才听到的音…';
 
-      let holdStart = 0;
-      let doneThis = false;
+      let holdStart = null, lastOk = null;
       offSub = VL.audio.subscribe((f) => {
-        if (doneThis || !f.voiced || !f.pitch) return;
+        if (!current() || doneThis) return;
+        const stamp = Number.isFinite(f.t) ? f.t : performance.now();
+        if (!f.voiced || !f.pitch) {
+          if (lastOk !== null && stamp - lastOk > 80) {
+            holdStart = lastOk = null;
+            fbEl.textContent = '声音中断了，请重新连续稳住半秒。';
+          }
+          return;
+        }
         const sangMidi = P.freqToMidi(f.pitch.freq);
         // 支持同八度或允许八度折叠误差提示
         const diffCents = Math.round((sangMidi - target) * 100);
         const absCents = Math.abs(diffCents);
         nowEl.textContent = `${P.midiToName(Math.round(sangMidi))}（${diffCents >= 0 ? '+' : ''}${diffCents} 音分）`;
         if (absCents <= 35) {
-          if (!holdStart) holdStart = performance.now();
-          const held = performance.now() - holdStart;
-          fbEl.textContent = `音准很好！稳住… ${Math.min(100, Math.round((held / 450) * 100))}%`;
-          if (held >= 450) {
+          if (holdStart === null || stamp - lastOk > 150 || stamp < lastOk) holdStart = stamp;
+          lastOk = stamp;
+          const held = stamp - holdStart;
+          fbEl.textContent = `音准很好！稳住… ${Math.min(100,Math.round(held/5))}%`;
+          if (held >= 500) {
             doneThis = true;
+            skip.disabled = true;
             stopSub();
             passed++;
             fbEl.textContent = `✓ 唱准了！目标音正是 ${name}。`;
-            setTimeout(() => { idx++; askNote(); }, 700);
+            advanceTimer = setTimeout(next, 700);
           }
         } else {
-          holdStart = 0;
+          holdStart = lastOk = null;
           fbEl.textContent = diffCents > 0 ? `偏高了 ${absCents} 音分，稍微放松往下一点` : `偏低了 ${absCents} 音分，气息托住往上一点`;
         }
       });
@@ -8816,11 +9393,11 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     function done(targetRound) {
       const score = (right / targetRound) * 100;
-      const best = st.best || 100;
+      const best = st.best || null;
       S.addResult('ear', { mode: key, score, cents: key === 'pitch' ? best : undefined });
       if (typeof window.onVlEarRoundFinished === 'function') window.onVlEarRoundFinished(right, targetRound, score);
       const extra = key === 'pitch'
-        ? `<p>这一轮答对的最小差距是 <b>${best} 音分</b>。${best <= 15 ? '非常敏锐。' : best <= 30 ? '在正常范围内。' : '可以多练，目标是 25 音分以内。'}</p>`
+        ? best === null ? '<p>本轮没有答对，尚未测出可分辨的最小差距。</p>' : `<p>这一轮答对的最小差距是 <b>${best} 音分</b>。${best <= 15 ? '非常敏锐。' : best <= 30 ? '在正常范围内。' : '可以多练，目标是 25 音分以内。'}</p>`
         : `<p class="muted">当前牌堆还剩 ${deck.remaining()}/${deck.total()} 道未出过的题；错题本当前待复习 ${Object.keys(loadMistakes()).length} 题。</p>`;
       box.innerHTML = `<p class="big">${right} / ${targetRound}（${Math.round(score)}%）</p>${extra}
         <div class="row">
@@ -8948,7 +9525,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     let vlActiveExCleanup = []; if (window._vocalChainState && window._vocalChainState.transitionTimer) { clearTimeout(window._vocalChainState.transitionTimer); window._vocalChainState.transitionTimer = null; window._vocalChainState.active = false; const cb = document.getElementById('vl-chain-banner'); if (cb) cb.classList.add('hidden'); }
     let vlActiveExObj = null;
     let vlActiveTestObj = null;
-    let vlTestStopResolve = null;
+    let vlTestRun = null;
 
     function updatePeriodUI() {
       const on = !!state.periodMode;
@@ -8965,6 +9542,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     function togglePeriodMode() {
       state.periodMode = !state.periodMode;
       saveState();
+      if (vlActiveExObj && exerciseBlockReason(vlActiveExObj)) closeVlExerciseModal();
+      if (!document.getElementById('vl-custom-chain-box')?.classList.contains('hidden')) renderVocalChainPicker();
       updatePeriodUI();
       if (currentTab === 'vocal') renderActiveVocalSubTab();
       showToast(state.periodMode ? '🌸 已开启经期温柔护航：自动过滤暂停项并减量 30%' : '✨ 已关闭经期模式，恢复常规强度', 'info');
@@ -8972,8 +9551,9 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     function switchVocalSubTab(sub) {
       const _prevSnap = currentTab === 'vocal' ? _captureNavSnapshot() : null;
-      if (vlLiveMeterOff && sub !== 'check') stopVlLiveMeter();
+      if (sub !== 'check') { stopVlLiveMeter(); vlNoiseOwner?.abort(); closeVlTestRunner(); }
       if (activeVocalSubTab === 'ear' && sub !== 'ear') vlRunLeaveHooks();
+      if (activeVocalSubTab === 'songwriting' && sub !== 'songwriting') pauseTheoryExam();
       if (activeVocalSubTab === 'songwriting' && sub !== 'songwriting') { stopTheoryAudio(); stopAnatomyPlay(); stopLegoPlay(); }
       activeVocalSubTab = sub;
       document.querySelectorAll('.vsub-panel').forEach(p => p.classList.toggle('hidden', p.id !== `vsub-${sub}`));
@@ -9097,7 +9677,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
               <p class="text-xs text-muted line-clamp-2 leading-relaxed">${escapeHtml(ex.goal || ex.what || '')}</p>
             </div>
             <button onclick="openVlExerciseModal('${escapeHtml(ex.id)}')" class="w-full py-2.5 rounded-2xl bg-[#2E2924] hover:bg-terra text-[#FAF6F0] font-bold text-xs active:scale-95 transition-all">
-              ${hasAccomp ? '🎹 进入伴奏跟唱 & 计时' : '🎙️ 查看步骤 & 开始计时'}
+              ${exerciseBlockReason(ex) ? '🔒 查看步骤和进入条件' : hasAccomp ? '🎹 进入伴奏跟唱 & 计时' : '🎙️ 查看步骤 & 开始计时'}
             </button>
           </div>
         `;
@@ -9108,12 +9688,86 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       vlActiveExCleanup.forEach(fn => { try { fn(); } catch (e) {} });
       vlActiveExCleanup = [];
     }
-    function openVlExerciseModal(exOrId) {
+    let vlExerciseSession = null;
+    function exerciseBlockReason(ex) {
+      if (!ex) return '找不到动作。';
+      if (state.periodMode && ex.period === 'skip') return '经期模式已暂停此项，可查看步骤。';
+      if (!ex.gate) return '';
+      const s = VL.store.state, gate = ex.gate;
+      const stage = VL.rules.stageOf(s[gate.key],gate.total);
+      if (ex.lv?.length && !ex.lv.includes(s.level || 1)) return '本项属于 Lv3。请在进阶技巧库核对练习级别和前提。';
+      const first = VL.techEx.find(x => x.gate?.key === gate.key && x.gate.n === 1);
+      const after = first?.gate.after;
+      if (after && VL.rules.stageOf(s[after.key],3) < after.n) return `请先通过${after.name}前两阶段，并满足第 ${after.n} 阶段的练习前提。`;
+      if (gate.n > stage) return `当前处于第 ${stage} 阶段。请先完成该阶段并按提示确认。`;
+      return '';
+    }
+    function stageProgress(ex) {
+      const g = ex.gate, s = VL.store.state;
+      if (!g?.need || VL.rules.stageOf(s[g.key],g.total) !== g.n) return null;
+      const since = s[g.key + 'Since'] || 0;
+      const sessions = s.sessions.filter(r => r.ex === ex.id && Number.isFinite(r.at) && r.at >= since);
+      const days = VL.rules.daysPracticed(sessions, ex.id, since);
+      const last = Math.max(0,...sessions.map(r=>r.at));
+      const ready = days >= g.need && getCalendarDateStr(new Date(last)) < getCalendarDateStr();
+      return { days, ready, last };
+    }
+    function renderStageProgress() {
+      const ex = vlActiveExObj, host = document.getElementById('vl-stage-progress');
+      if (!host || !ex) return;
+      host.replaceChildren();
+      const blocked = exerciseBlockReason(ex);
+      if (blocked) { host.textContent = '🔒 ' + blocked; return; }
+      const progress = stageProgress(ex);
+      if (!progress) return;
+      host.textContent = `本阶段已练 ${progress.days}/${ex.gate.need} 次，同一天算一次。完成后次日请按本阶段的关卡说明自查。`;
+      if (!progress.ready) return;
+      const advance = document.createElement('button');
+      advance.className = 'block mt-2 px-3 py-2 rounded-xl bg-plum text-white font-bold';
+      advance.textContent = '核对进阶条件';
+      advance.onclick = () => openConfirmModal('确认符合本阶段进阶条件？', ex.safety, () => {
+        if (vlActiveExObj !== ex || exerciseBlockReason(ex) || !stageProgress(ex)?.ready) return;
+        const s = VL.store.state;
+        s[ex.gate.key] = ex.gate.n + 1;
+        s[ex.gate.key + 'Since'] = Date.now();
+        if (!saveState()) return;
+        renderStageProgress(); renderVlTrainSubTab();
+        showToast('已解锁下一阶段。','success');
+      });
+      host.appendChild(advance);
+    }
+    function cancelVocalChain() {
+      const st = window._vocalChainState;
+      if (!st) return;
+      clearTimeout(st.transitionTimer); st.transitionTimer = null;
+      st.active = false;
+      document.getElementById('vl-chain-banner')?.classList.add('hidden');
+    }
+    function completeExerciseOnce(session) {
+      if (!session || session !== vlExerciseSession || session.done || exerciseBlockReason(session.ex)) return false;
+      session.done = true;
+      const button = document.getElementById('btn-vl-ex-done');
+      button.disabled = true;
+      button.textContent = '已记录本次练习';
+      VL.store.addSession({ kind:'practice', ex:session.ex.id, seconds:session.seconds, minutes:Math.max(1,Math.round(session.seconds/60)) });
+      renderStageProgress();
+      playQuickFeedbackChime('success');
+      autoCompleteTodayVocalTask(session.ex.name);
+      return true;
+    }
+    function openVlExerciseModal(exOrId, fromChain = false) {
       const all = [...(VL.vocalEx || []), ...(VL.techEx || [])];
       const ex = (exOrId && typeof exOrId === 'object') ? exOrId : all.find(x => x.id === exOrId);
       if (!ex) { if (typeof showToast === 'function') showToast('未找到该练习项目', 'warn'); return; }
+      if (!fromChain) cancelVocalChain();
       _cleanupVlExResourcesOnly();
       vlActiveExObj = ex;
+      const blocked = exerciseBlockReason(ex);
+      const session = vlExerciseSession = { ex, done:false, seconds:0 };
+      const doneButton = document.getElementById('btn-vl-ex-done');
+      doneButton.disabled = !!blocked;
+      document.getElementById('btn-vl-ex-lock').disabled = !!blocked;
+      doneButton.parentElement.classList.toggle('hidden',!!blocked);
 
       const pLabel = ex.period === 'ok' ? '🌸 经期可照常' : ex.period === 'less' ? '🌸 经期减量（时长缩短，不降调）' : '🚫 经期建议暂停';
       document.getElementById('vl-ex-badges').innerHTML = `
@@ -9134,12 +9788,14 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           ${ex.feel ? `<div><strong>✨ 正确体感：</strong><span class="text-sage font-semibold">${escapeHtml(ex.feel)}</span></div>` : ''}
           ${errsHtml ? `<div><strong>🚫 常见错误：</strong><ul class="mt-1 space-y-0.5 text-muted">${errsHtml}</ul></div>` : ''}
           ${ex.sing ? `<div><strong>🎵 和唱歌的关系：</strong><span class="text-plum">${escapeHtml(ex.sing)}</span></div>` : ''}
+        <div id="vl-stage-progress" class="text-xs font-semibold text-plum"></div>
         </div>
       `;
 
       const accMount = document.getElementById('vl-ex-accomp-mount');
       accMount.innerHTML = '';
-      if (ex.pattern) {
+      renderStageProgress();
+      if (ex.pattern && !blocked) {
         const stopAcc = VL.accomp.mount(accMount, ex.pattern, ex.start, ex.id);
         if (typeof stopAcc === 'function') vlActiveExCleanup.push(stopAcc);
       }
@@ -9148,13 +9804,13 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       tmMount.innerHTML = '';
       const lv = VL.store.state.level || 1;
       const plan = ex.t && (ex.t[lv] || ex.t[1]);
-      if (plan) {
-        const inChain = !!(window._vocalChainState && window._vocalChainState.active);
+      session.seconds = plan ? plan[0] * (state.periodMode ? Math.round(plan[1]*0.7) : plan[1]) : 0;
+      doneButton.textContent = `✅ 记一次完成（${session.seconds}秒）`;
+      if (plan && !blocked) {
+        const inChain = fromChain && window._vocalChainState.active;
         const hasMoreInChain = inChain && (window._vocalChainState.idx + 1 < window._vocalChainState.ids.length);
         const stopTm = VL.trainer.setTimer(tmMount, plan, () => {
-          VL.store.addSession({ kind: 'practice', ex: ex.id, minutes: Math.max(1, Math.round((plan[0] * plan[1]) / 60)) });
-          playQuickFeedbackChime('success');
-          autoCompleteTodayVocalTask(ex.name);
+          if (!completeExerciseOnce(session)) return;
           if (window._vocalChainState && window._vocalChainState.active) {
             advanceVocalChainAfterEx();
           } else {
@@ -9166,17 +9822,17 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
       const dmMount = document.getElementById('vl-ex-demo-mount');
       dmMount.innerHTML = '';
-      VL.trainer.demoSlot(dmMount, ex.id, ex.name).then(stopDm => {
-        if (typeof stopDm === 'function') vlActiveExCleanup.push(stopDm);
-      }).catch(() => {});
+      const stopDm = VL.trainer.demoSlot(dmMount, ex.id, ex.name);
+      if (typeof stopDm === 'function') vlActiveExCleanup.push(stopDm);
 
       document.getElementById('vl-exercise-modal').classList.remove('hidden');
       acquireWakeLock('vl-exercise');
     }
 
     function closeVlExerciseModal() {
-      vlActiveExCleanup.forEach(fn => { try { fn(); } catch (e) {} });
-      vlActiveExCleanup = [];
+      cancelVocalChain();
+      _cleanupVlExResourcesOnly();
+      vlActiveExObj = null; vlExerciseSession = null;
       document.getElementById('vl-exercise-modal')?.classList.add('hidden');
       releaseWakeLock('vl-exercise');
     }
@@ -9208,7 +9864,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       return _getAllVocalExList().find(x => x.id === id) || null;
     }
     function _getOrderedChainIds(idSetOrArr) {
-      const list = Array.from(idSetOrArr).map(id => _findVlExById(id)).filter(Boolean);
+      const list = Array.from(idSetOrArr).map(id => _findVlExById(id)).filter(x => !exerciseBlockReason(x));
       const rank = (ex) => {
         if (CHAIN_WARMUP_IDS.has(ex.id)) return 10;
         if (CHAIN_OPEN_IDS.has(ex.id)) return 20;
@@ -9243,6 +9899,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     function toggleChainExChoice(exId) {
       const sel = window._vocalChainSelected;
+      const block = exerciseBlockReason(_findVlExById(exId));
+      if (block && !sel.has(exId)) { showToast(block,'warn'); return; }
       if (sel.has(exId)) {
         // 护嗓底线：热身至少保留 1 项，开嗓至少保留 1 项
         if (CHAIN_WARMUP_IDS.has(exId)) {
@@ -9271,8 +9929,9 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     function renderVocalChainPicker() {
       const root = document.getElementById('vl-chain-picker-root');
       if (!root) return;
-      const all = _getAllVocalExList();
+      const all = _getAllVocalExList().filter(ex => !exerciseBlockReason(ex));
       const sel = window._vocalChainSelected;
+      for (const id of sel) if (!all.some(ex=>ex.id===id)) sel.delete(id);
       // 确保必选底线始终满足
       if (!Array.from(sel).some(id => CHAIN_WARMUP_IDS.has(id))) sel.add('neck');
       if (!Array.from(sel).some(id => CHAIN_OPEN_IDS.has(id))) sel.add('lip-trill');
@@ -9359,7 +10018,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         advice.push('✅ 当前组合结构均衡（热身 + 开嗓完整），可直接按科学顺序启动闭眼连练。');
       }
 
-      window._vocalChainRecommendedAdd = Array.from(toAdd).filter(id => !sel.has(id) && !!_findVlExById(id));
+      window._vocalChainRecommendedAdd = Array.from(toAdd).filter(id => !sel.has(id) && !exerciseBlockReason(_findVlExById(id)));
 
       const sumEl = document.getElementById('vl-chain-summary-line');
       const advEl = document.getElementById('vl-chain-advice-list');
@@ -9401,7 +10060,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function startVocalChainWithIds(ids) {
-      const valid = ids.filter(id => !!_findVlExById(id));
+      const valid = ids.filter(id => !exerciseBlockReason(_findVlExById(id)));
+      if (valid.length !== ids.length) showToast('已跳过暂停或尚未解锁的动作。');
       if (!valid.length) { showToast('未找到可串烧的练习项'); return; }
       if (window._vocalChainState.transitionTimer) clearTimeout(window._vocalChainState.transitionTimer);
       window._vocalChainState = { active: true, ids: valid, idx: 0, transitionTimer: null };
@@ -9413,13 +10073,13 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       if (!st.active || st.idx >= st.ids.length) return;
       const exId = st.ids[st.idx];
       const ex = _findVlExById(exId);
-      if (!ex) { stopVocalChain(); return; }
+      if (exerciseBlockReason(ex)) { skipToNextChainEx(); return; }
       const banner = document.getElementById('vl-chain-banner');
       const statusEl = document.getElementById('vl-chain-status');
       const nextEx = (st.idx + 1 < st.ids.length) ? _findVlExById(st.ids[st.idx + 1]) : null;
       if (banner) banner.classList.remove('hidden');
       if (statusEl) statusEl.textContent = `🔥 串烧连练 ${st.idx + 1}/${st.ids.length}：${ex.name}` + (nextEx ? ` → 下一项：${nextEx.name}` : '（最后一项）');
-      openVlExerciseModal(exId);
+      openVlExerciseModal(exId,true);
     }
 
     function advanceVocalChainAfterEx() {
@@ -9437,7 +10097,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       if (typeof playCoachClip === 'function') playCoachClip('next_ex_prep');
       showToast(`✅ 本项完成！10 秒后自动进入「${nextEx ? nextEx.name : '下一项'}」`);
       st.transitionTimer = setTimeout(() => {
-        if (!window._vocalChainState.active) return;
+        if (window._vocalChainState !== st || !st.active) return;
+        st.transitionTimer = null;
         st.idx++;
         _openCurrentChainItem();
       }, 10000);
@@ -9464,7 +10125,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
 
     function launchVlExerciseInLock() {
-      if (!vlActiveExObj) return;
+      if (exerciseBlockReason(vlActiveExObj)) return;
       const ex = vlActiveExObj;
       const lv = VL.store.state.level || 1;
       const plan = ex.t && (ex.t[lv] || ex.t[1]);
@@ -9474,11 +10135,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function logVlExerciseDone() {
-      if (!vlActiveExObj) return;
-      VL.store.addSession({ kind: 'practice', ex: vlActiveExObj.id, minutes: 3 });
-      playQuickFeedbackChime('success');
-      showToast(`✅ 已记录完成「${vlActiveExObj.name}」！`, 'success');
-      autoCompleteTodayVocalTask(vlActiveExObj.name);
+      if (!completeExerciseOnce(vlExerciseSession)) return;
+      showToast(`✅ 已记录完成「${vlActiveExObj.name}」！`,'success');
       closeVlExerciseModal();
     }
 
@@ -9490,19 +10148,28 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       document.getElementById('vl-mic-gate-val').textContent = `${g.toFixed(1)}x`;
     }
 
+    let vlMeterOwner = null, vlNoiseOwner = null;
     async function runVlNoiseCalibrate() {
       const st = document.getElementById('vl-noise-status');
-      if (!(await VL.micOr(st))) return;
-      st.textContent = '请安静 1 秒...';
-      const nf = await VL.audio.calibrate(1000);
-      st.textContent = `底噪已校准 (${(nf * 1000).toFixed(1)})`;
-      showToast('🎚️ 环境噪声已校准完成', 'success');
+      vlNoiseOwner?.abort();
+      const owner = vlNoiseOwner = new AbortController();
+      try {
+        if (!(await VL.micOr(st,owner))) return;
+        st.textContent = '请安静 1 秒...';
+        const nf = await VL.audio.calibrate(1000,owner.signal);
+        if (owner.signal.aborted) return;
+        st.textContent = `底噪已校准 (${(nf * 1000).toFixed(1)})`;
+        showToast('🎚️ 环境噪声已校准完成', 'success');
+      } catch (err) { if (!owner.signal.aborted) st.textContent = '校准失败，请重试'; }
+      finally { owner.abort(); if (owner === vlNoiseOwner) vlNoiseOwner = null; }
     }
 
     async function toggleVlLiveMeter() {
-      if (vlLiveMeterOff) { stopVlLiveMeter(); return; }
+      if (vlMeterOwner) { stopVlLiveMeter(); return; }
       const mount = document.getElementById('vl-live-meter-mount');
-      if (!(await VL.micOr())) return;
+      const owner = vlMeterOwner = new AbortController();
+      owner.signal.addEventListener('abort', () => { if (vlMeterOwner === owner) stopVlLiveMeter(); }, { once:true });
+      if (!(await VL.micOr(null,owner)) || owner.signal.aborted) return;
       vlLiveMeterOff = VL.checks.meter(mount);
       acquireWakeLock('vl-meter');
       const btn = document.getElementById('btn-vl-meter-toggle');
@@ -9511,6 +10178,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function stopVlLiveMeter() {
+      const owner = vlMeterOwner; vlMeterOwner = null; owner?.abort();
       if (vlLiveMeterOff) { try { vlLiveMeterOff(); } catch (e) {} vlLiveMeterOff = null; }
       releaseWakeLock('vl-meter');
       const btn = document.getElementById('btn-vl-meter-toggle');
@@ -9571,6 +10239,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     function openVlTestRunner(testId) {
       const t = (VL.tests || []).find(x => x.id === testId);
       if (!t) return;
+      cancelVlTest();
       vlActiveTestObj = t;
       document.getElementById('vl-test-runner-title').textContent = `🩺 嗓音自检：${t.name}`;
       document.getElementById('vl-test-runner-intro').textContent = t.intro;
@@ -9583,46 +10252,69 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function closeVlTestRunner() {
-      stopCurrentVlTest();
+      cancelVlTest();
       document.getElementById('vl-test-runner').classList.add('hidden');
     }
 
-    function stopCurrentVlTest() {
-      if (vlTestStopResolve) { const r = vlTestStopResolve; vlTestStopResolve = null; r(); }
+    function cancelVlTest() {
+      const run = vlTestRun;
+      if (!run) return;
+      vlTestRun = null;
+      run.owner.abort();
+      releaseWakeLock('vl-test');
     }
-
+    function stopCurrentVlTest() {
+      if (!vlTestRun) return;
+      if (vlTestRun.finish) { vlTestRun.finish(); return; }
+      cancelVlTest();
+      document.getElementById('vl-test-runner-status').textContent = '已停止，本次未计分。';
+      document.getElementById('btn-vl-test-start').classList.remove('hidden');
+      document.getElementById('btn-vl-test-stop').classList.add('hidden');
+    }
     async function startCurrentVlTest() {
-      if (!vlActiveTestObj) return;
+      if (!vlActiveTestObj || vlTestRun) return;
       const stEl = document.getElementById('vl-test-runner-status');
       const resEl = document.getElementById('vl-test-runner-result');
       const startBtn = document.getElementById('btn-vl-test-start');
       const stopBtn = document.getElementById('btn-vl-test-stop');
-      if (!(await VL.micOr(stEl))) return;
-      startBtn.classList.add('hidden');
-      stopBtn.classList.remove('hidden');
-      resEl.classList.add('hidden');
+      const test = vlActiveTestObj, owner = new AbortController(), signal = owner.signal;
+      const run = vlTestRun = { owner, finish:null };
+      const active = () => run === vlTestRun && !signal.aborted;
+      startBtn.classList.add('hidden'); stopBtn.classList.remove('hidden');
+      stopBtn.textContent = '停止测试'; resEl.classList.add('hidden');
       const ui = {
-        status: (txt) => { stEl.textContent = txt; },
-        waitStop: (ms) => new Promise((resolve) => {
-          const to = setTimeout(() => { vlTestStopResolve = null; resolve(); }, ms);
-          vlTestStopResolve = () => { clearTimeout(to); resolve(); };
+        signal,
+        status: txt => { if (active()) stEl.textContent = txt; },
+        waitStop: ms => new Promise((resolve,reject) => {
+          const end = () => {
+            clearTimeout(timer); signal.removeEventListener('abort',end);
+            run.finish = null;
+            if (!active()) reject(new DOMException('已取消','AbortError'));
+            else { stopBtn.textContent = '停止测试'; resolve(); }
+          };
+          const timer = setTimeout(end,ms);
+          if (!active()) { end(); return; }
+          stopBtn.textContent = '结束并计算';
+          run.finish = end;
+          signal.addEventListener('abort',end,{once:true});
         })
       };
       try {
+        if (!(await VL.micOr(stEl,owner)) || !active()) return;
         acquireWakeLock('vl-test');
-        const outHtml = await vlActiveTestObj.run(ui);
+        const outHtml = await test.run(ui);
+        if (!active()) return;
         resEl.innerHTML = outHtml;
         resEl.classList.remove('hidden');
-        stEl.textContent = '✅ 测试完成，已保存进进步曲线！';
+        stEl.textContent = stateSaveFailed ? '测试已完成，进度尚未保存。' : '✅ 测试完成，已保存进进步曲线！';
         playQuickFeedbackChime('success');
         renderVlCheckSubTab();
       } catch (err) {
-        stEl.textContent = `⚠️ ${(err && err.message) || '测试未完成'}`;
+        if (active()) stEl.textContent = '⚠️ ' + (err?.message || '测试未完成');
       } finally {
-        vlTestStopResolve = null;
-        releaseWakeLock('vl-test');
-        startBtn.classList.remove('hidden');
-        stopBtn.classList.add('hidden');
+        if (vlTestRun === run) {
+          cancelVlTest(); startBtn.classList.remove('hidden'); stopBtn.classList.add('hidden');
+        }
       }
     }
 
@@ -9659,8 +10351,36 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           })
         },
         {
+          title: '长音稳定性（音高波动，音分）',
+          data: VL.store.history('stability'),
+          build: (el,rs) => VL.charts.line(el, {
+            series: [{ name:'音高波动',color:'#8E7AB5',points:rs.map(r=>({t:r.at,v:r.pitchSd,period:r.period})) }],
+            ticks:(lo,hi) => VL.charts.niceTicks(Math.max(0,Math.floor(lo)-1),Math.ceil(hi)+1,4).filter(Number.isInteger),
+            fmt:v => Number(v.toFixed(1)) + '¢'
+          })
+        },
+        {
+          title: 's/z 比值',
+          data: VL.store.history('sz'),
+          build: (el,rs) => VL.charts.line(el, {
+            series: [{ name:'比值',color:'#6E8B74',points:rs.map(r=>({t:r.at,v:r.ratio,period:r.period})) }],
+            fmt:v => v.toFixed(2)
+          })
+        },
+        {
+          title: '低音下限（舒适音与最低音）',
+          data: VL.store.history('low'),
+          build: (el,rs) => VL.charts.line(el, {
+            series: [
+              { name:'舒适音',color:'#D97757',points:rs.map(r=>({t:r.at,v:r.comfy,period:r.period})) },
+              { name:'最低音',color:'#6E8B74',points:rs.map(r=>({t:r.at,v:r.floor,period:r.period})) }
+            ], ticks:(lo,hi) => VL.charts.niceTicks(Math.floor(lo)-1,Math.ceil(hi)+1,4).filter(Number.isInteger),
+            fmt:v => VL.pitch.midiToName(Math.round(v))
+          })
+        },
+        {
           title: '🎧 视唱练耳正确率（%）',
-          data: VL.store.history('ear'),
+          data: VL.store.history('ear').filter(r => Number.isFinite(r.score)),
           build: (el, rs) => VL.charts.line(el, {
             series: [{ name: '正确率', color: '#D97757', points: rs.map(r => ({ t: r.at, v: Math.round(r.score), period: r.period })) }],
             fmt: (v) => `${Math.round(v)}%`
@@ -9854,7 +10574,12 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       const p = document.getElementById('cam-preview-el'); if (p) p.srcObject = null;
     }
     function closeCameraRecordModal() {
-      if (camRecorder && camRecorder.state !== 'inactive') { try { camRecorder.stop(); } catch (e) {} }
+      cancelCapture('camera');
+      if (camRecorder) {
+        camRecorder.discard = true;
+        if (camRecorder.state !== 'inactive') { try { camRecorder.stop(); } catch {} }
+        camRecorder = null;
+      }
       stopCamStreamCleanup();
       document.getElementById('camera-rec-modal').classList.add('hidden');
     }
@@ -9863,23 +10588,27 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       if (!camRecActive) {
         if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { showToast('当前环境不支持摄像头直录', 'warn'); return; }
         try {
-          camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-          document.getElementById('cam-preview-el').srcObject = camStream;
-          camChunks = [];
-          camRecorder = new MediaRecorder(camStream);
-          camRecorder.ondataavailable = ev => { if (ev.data.size > 0) camChunks.push(ev.data); };
-          camRecorder.onstop = async () => {
+          const input = await requestCapture('camera',{video:true,audio:true},btn);
+          if (!input) return;
+          camStream = input;
+          document.getElementById('cam-preview-el').srcObject = input;
+          const chunks = camChunks = [], rec = camRecorder = new MediaRecorder(input);
+          rec.ondataavailable = ev => { if (!rec.discard && ev.data.size > 0) chunks.push(ev.data); };
+          rec.onstop = async () => {
+            releaseCapture(input);
+            if (rec.discard || rec !== camRecorder) return;
             const dur = camRecSec;
-            const blob = new Blob(camChunks, { type: camRecorder.mimeType || 'video/webm' });
+            const blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
             stopCamStreamCleanup();
-            if (blob.size < 1000) return;
+            if (blob.size < 1000) { showToast('片段过短，未保存。','warn'); return; }
             const cat = document.getElementById('vid-upload-cat').value || state.videoCategories[0];
             const energy = document.getElementById('vid-upload-energy').value || 'med';
             const title = document.getElementById('cam-rec-title').value.trim() || `自录练习 (${formatMMSS(dur)})`;
             const meta = await extractVideoMeta(blob);
+            if (rec.discard || rec !== camRecorder) return;
             await idbPut(STORE_VIDEOS, { id: `vid_cam_${Date.now()}`, title, category: cat, energy, duration: meta.duration || dur, thumb: meta.thumbDataUrl, playCount: 0, blob, createdAt: Date.now() });
             await refreshPracticeVideosCache();
-            document.getElementById('camera-rec-modal').classList.add('hidden');
+            if (rec === camRecorder) document.getElementById('camera-rec-modal').classList.add('hidden');
             renderVideosTab();
             showToast('📹 摄像头录制已存入视频库！', 'success');
           };
@@ -9887,7 +10616,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           st.textContent = '录制中... 录完点击停止保存';
           btn.textContent = '⏹️ 停止并存入视频库';
           camRecInt = setInterval(() => { camRecSec++; clk.textContent = formatMMSS(camRecSec); }, 1000);
-        } catch (err) { showToast('未获得摄像头/麦克风权限', 'warn'); }
+        } catch (err) { stopCamStreamCleanup(); showToast('未获得摄像头/麦克风权限', 'warn'); }
       } else {
         if (camRecorder && camRecorder.state !== 'inactive') camRecorder.stop();
       }
@@ -9974,7 +10703,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     function openRescue3MinModal() {
       clearInterval(rescueState.handle);
-      rescueState = { stepIdx: 0, left: RESCUE_3MIN_STEPS[0].dur, running: false, handle: null };
+      rescueState = { worked: 0, finished: false, stepIdx: 0, left: RESCUE_3MIN_STEPS[0].dur, running: false, handle: null };
       renderRescue3MinUI();
       document.getElementById('rescue-3min-modal').classList.remove('hidden');
       acquireWakeLock('rescue-3min');
@@ -9995,8 +10724,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       document.getElementById('rescue-clock').textContent = formatMMSS(rescueState.left);
 
       const totalSec = RESCUE_3MIN_STEPS.reduce((a, s) => a + s.dur, 0);
-      const passedBefore = RESCUE_3MIN_STEPS.slice(0, rescueState.stepIdx).reduce((a, s) => a + s.dur, 0);
-      const elapsed = passedBefore + (st.dur - rescueState.left);
+      const elapsed = rescueState.worked || 0;
       document.getElementById('rescue-progress-bar').style.width = `${Math.min(100, Math.round((elapsed / totalSec) * 100))}%`;
 
       RESCUE_3MIN_STEPS.forEach((_, i) => {
@@ -10019,6 +10747,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       playQuickFeedbackChime('ding');
       renderRescue3MinUI();
       rescueState.handle = setInterval(() => {
+        rescueState.worked++;
         rescueState.left--;
         if (rescueState.left <= 0) {
           if (rescueState.stepIdx + 1 < RESCUE_3MIN_STEPS.length) {
@@ -10047,8 +10776,15 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function finishRescue3MinNow() {
+      if (rescueState.finished) return;
+      rescueState.finished = true;
       clearInterval(rescueState.handle);
       rescueState.running = false;
+      if (rescueState.worked < RESCUE_3MIN_STEPS.reduce((n,x)=>n+x.dur,0)) {
+        closeRescue3MinModal();
+        showToast('已结束，未完成的 3 分钟练习不计入打卡。');
+        return;
+      }
       VL.store.addSession({ kind: 'warmup', ex: 'rescue-3min', minutes: 3 });
       playQuickFeedbackChime('success');
       closeRescue3MinModal();
@@ -10064,7 +10800,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     function setLabTab(tab) {
       const _prevSnap = (currentTab === 'vocal' && activeVocalSubTab === 'songwriting') ? _captureNavSnapshot() : null;
-      if (tab !== 'theory0') { stopTheoryAudio(); stopTh0ExamTimer(); }
+      if (tab !== 'theory0') { stopTheoryAudio(); pauseTheoryExam(); }
+      else if (examState.paused) renderTheory0Stage();
       if (tab !== 'anatomy') stopAnatomyPlay();
       if (tab !== 'lego') stopLegoPlay();
       activeLabTab = tab;
@@ -10359,6 +11096,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function renderTheory0Stage() {
+      pauseTheoryExam();
       const stageTabs = document.getElementById('th0-stage-tabs');
       const bar = document.getElementById('th0-chapter-bar');
       const stage = document.getElementById('th0-chapter-stage');
@@ -11200,7 +11938,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
     function checkinCustomStudyPlan(id) {
       const p = getCustomPlans().find(x => x.id === id); if (!p) return;
-      const todayKey = state.currentDay.dayKey;
+      const todayKey = getCalendarDateStr();
       if (p.lastDoneKey === todayKey) {
         p.doneDays = Math.max(0, (p.doneDays || 1) - 1);
         p.lastDoneKey = '';
@@ -11339,7 +12077,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       if (!cPlans.length) {
         cGrid.innerHTML = `<div class="col-span-full bg-apricot/40 border border-dashed border-line rounded-2xl p-6 text-center text-xs text-muted">还没有自定义学习计划，上方输入名称（比如：每天练吉他 10 分钟）就能新建！</div>`;
       } else {
-        const todayKey = state.currentDay.dayKey;
+        const todayKey = getCalendarDateStr();
         cGrid.innerHTML = cPlans.map(p => {
           const pct = Math.min(100, Math.round(((p.doneDays || 0) / Math.max(1, p.targetDays)) * 100));
           const doneToday = p.lastDoneKey === todayKey;
@@ -11385,6 +12123,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         { q: '《婚礼进行曲》开头两个音（Sol → 高Do）是什么音程？', opts: ['纯四度（5半音）', '大二度（2半音）', '小三度（3半音）', '大七度（11半音）'], a: '纯四度（5半音）', exp: '纯四度（5 个半音）自带庄严、号角般的开阔感。' }
       ],
       c3: [
+        { q: '把一段旋律整体移高一个全音，每个音都要移动多少？', opts: ['向上两个半音', '向上一个半音', '只升最高音', '保持原来的音高'], a: '向上两个半音', exp: '一个全音等于两个半音。整体移调时每个音移动相同的距离。' },
         { q: '自然大调（Major Scale）的音阶全半音公式是？', opts: ['全-全-半-全-全-全-半', '全-半-全-全-半-全-全', '全-全-全-半-全-全-半', '半-全-全-半-全-全-全'], a: '全-全-半-全-全-全-半', exp: '记住「两全一半，三全一半」，这就是 C D E F G A B 的排列规律。' },
         { q: '自然小调（Natural Minor）的音阶全半音公式是？', opts: ['全-半-全-全-半-全-全', '全-全-半-全-全-全-半', '全-半-半-全-全-全-全', '全-全-半-全-半-全-全'], a: '全-半-全-全-半-全-全', exp: 'A B C D E F G 正好符合「全-半-全-全-半-全-全」。' },
         { q: '中国风和流行歌最常用的五声音阶（Pentatonic）去掉了哪两个容易刺耳的音？', opts: ['Fa (4) 和 Si (7)', 'Do (1) 和 Sol (5)', 'Re (2) 和 La (6)', 'Mi (3) 和 Sol (5)'], a: 'Fa (4) 和 Si (7)', exp: '去掉 4 和 7 后消除了小二度半音碰撞，留下 1-2-3-5-6 怎么组合都顺耳。' },
@@ -11402,6 +12141,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         { q: '「切分音 (Syncopation)」之所以听起来特别有律动感，是因为？', opts: ['把重音刻意转移到了原本的弱拍或反拍上', '速度越弹越快', '全部只弹强拍', '完全去掉鼓组'], a: '把重音刻意转移到了原本的弱拍或反拍上', exp: '打破听众对强拍的呆板预期，制造身体忍不住摇摆的 Groove。' }
       ],
       c6: [
+        { q: '老师说这句要渐强，速度保持不变。你该找哪个记号？', opts: ['cresc.', 'rit.', 'dim.', 'D.C.'], a: 'cresc.', exp: 'cresc. 表示声音逐渐加强。节拍器的速度可以保持不变。' },
         { q: '力度记号从最弱到最强排序正确的是？', opts: ['pp < p < mp < mf < f < ff', 'ff < f < mf < mp < p < pp', 'p < pp < mp < f < mf < ff', 'mp < p < pp < mf < f < ff'], a: 'pp < p < mp < mf < f < ff', exp: 'p(piano) 是弱，f(forte) 是强，m(mezzo) 是中等。' },
         { q: '乐谱末尾常见记号「rit. (ritardando)」是什么意思？', opts: ['逐渐放慢速度', '突然加快速度', '声音越来越响', '回到开头重唱'], a: '逐渐放慢速度', exp: '尾奏收尾最常用 rit. 渐慢来营造余韵。' },
         { q: '记号「D.C. (Da Capo)」在乐谱中代表？', opts: ['从乐曲最开头反复', '立刻结束演奏', '升高一个八度', '改为轻声哼鸣'], a: '从乐曲最开头反复', exp: 'D.C. 从头反复，D.S. 则从 𝄋 记号处反复。' },
@@ -11414,6 +12154,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         { q: '咖啡馆/日系/R&B 常见的梦幻高级和弦「Cmaj7」比普通 C 大三多叠了哪个音？', opts: ['大七度音 Si (7)', '小七度音 bSi (b7)', '四音 Fa (4)', '二音 Re (2)'], a: '大七度音 Si (7)', exp: '1-3-5-7 构成大七和弦，梦幻又温柔。' }
       ],
       c8: [
+        { q: '一个 C 大三和弦的最低音是 G，其他和弦音不变。这属于哪种排列？', opts: ['第二转位', '原位', '第一转位', '省略五音'], a: '第二转位', exp: 'G 是这个和弦的五音。五音在最低处就是第二转位。' },
+        { q: '看到 Cadd9 和 C9，哪一个符号本身要求在三和弦上加九音、无需七音？', opts: ['Cadd9', 'C9', 'C7', 'Cmaj7'], a: 'Cadd9', exp: 'add 表示直接加音。C9 的完整构成还包含小七度音。' },
         { q: '流行谱中看到斜杠和弦「G/B」，应该怎么理解？', opts: ['和弦主体是 G 大三，但最低音（左手/贝斯）弹 B', 'G 和弦和 B 和弦任选一个', '先弹 G 再弹 B', '把 G 和弦升高半音'], a: '和弦主体是 G 大三，但最低音（左手/贝斯）弹 B', exp: '斜杠左=主体和弦，斜杠右=指定低音，常用于制造 C→B→A→G→F 的顺滑下行低音线。' },
         { q: '「Cadd9」中的「9」指的是哪一个音？', opts: ['高八度的 Re (2音)', '高八度的 Mi (3音)', '降 Si (b7音)', '升 Fa (#4音)'], a: '高八度的 Re (2音)', exp: '7+2=9，所以 9 音就是高八度的 2 音（Re），add9 意为只加 9 音不加 7 音。' },
         { q: '把 C 大三和弦 (C-E-G) 的根音 C 搬到最高变成 (E-G-C)，这叫什么？', opts: ['第一转位 (C/E)', '第二转位 (C/G)', '减三和弦', '挂留和弦'], a: '第一转位 (C/E)', exp: '三音在最低音 = 第一转位；五音在最低音 = 第二转位。' }
@@ -11439,17 +12181,21 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         { q: '简谱中一个数字「5」下面加了一条横线「5̲」，表示这个音的时长是？', opts: ['八分音符（半拍）', '二分音符（2拍）', '四分音符（1拍）', '十六分音符（1/4拍）'], a: '八分音符（半拍）', exp: '简谱底下每加一条减时线，时长减半；右边每加一条增时线，多加 1 拍。' }
       ],
       c13: [
+        { q: '两行钢琴谱中上下正对的音符，起点在同一拍且没有琶音等特别记号。怎样弹？', opts: ['同时起音', '先上行再下行', '先下行再上行', '只弹高的一行'], a: '同时起音', exp: '大谱表的两行共享时间轴。同一个起点要对齐，时值可以不同。' },
+        { q: '延音踏板踩住后，手指离开琴键，刚弹的音会怎样？', opts: ['继续振动并逐渐减弱', '立刻升高八度', '立即静音', '自动再弹一次'], a: '继续振动并逐渐减弱', exp: '延音踏板使制音器离开琴弦，手离开后琴弦仍能振动。' },
         { q: '钢琴大谱表（Grand Staff）通常怎样分配左右手？', opts: ['上方高音谱表弹右手，下方低音谱表弹左手', '上方左手，下方右手', '两行都只用右手', '上面弹和弦下面唱歌词'], a: '上方高音谱表弹右手，下方低音谱表弹左手', exp: '大谱表用花括号连起高低音谱表，正中间共用中央 C。' },
         { q: '钢琴谱下方出现「Ped. ──── *」记号，遇到星号「*」时应该怎么做？', opts: ['抬起右脚延音踏板，防止换和弦时声音混成一团', '用力踩到底', '用左手敲击琴盖', '停止弹奏 4 拍'], a: '抬起右脚延音踏板，防止换和弦时声音混成一团', exp: 'Ped. 踩下延音，* 抬起清干净旧和弦余音。' },
         { q: '钢琴指法编号中，数字「1」和「5」分别代表哪两根手指？', opts: ['大拇指 和 小指', '食指 和 小指', '大拇指 和 无名指', '中指 和 小指'], a: '大拇指 和 小指', exp: '双手对称：大拇指=1、食指=2、中指=3、无名指=4、小指=5。' }
       ],
       c14: [
+        { q: '常见吉他六线谱中，第二弦那条线上写着 3，数字表示什么？', opts: ['按第二弦第三品', '弹第三弦空弦', '连续弹三次', '必须用无名指'], a: '按第二弦第三品', exp: '先看线确定哪根弦，再看数字确定第几品。' },
         { q: '吉他六线谱（TAB）最上面那条线代表哪一根琴弦？', opts: ['最细的 1 弦（高音 E 弦）', '最粗的 6 弦（低音 E 弦）', '中间的 3 弦', '不代表琴弦'], a: '最细的 1 弦（高音 E 弦）', exp: '把吉他抱在怀里低头看，最细的 1 弦在最下面，但六线谱为了符合“越往上音越高”，把 1 弦画在最上面！' },
         { q: '吉他标准定音从最粗的 6 弦到最细的 1 弦依次是？', opts: ['E - A - D - G - B - E', 'G - D - A - E - B - F', 'C - D - E - F - G - A', 'C - G - D - A - E - B'], a: 'E - A - D - G - B - E', exp: '记住标准定音 E-A-D-G-B-E，相邻两弦大多差纯四度（只有 3→2 弦差大三度）。' },
         { q: '吉他谱开头写着「Capo 2（变调夹夹第 2 品）」，你按 C 和弦指法实际弹出来的是什么调？', opts: ['D 调（整体升高 2 个半音）', 'Bb 调（降低 2 个半音）', '还是 C 调', 'G 调'], a: 'D 调（整体升高 2 个半音）', exp: '吉他每一品相差 1 个半音，夹第 2 品 = 升高 2 个半音（C → D）。' },
         { q: '吉他六线谱某条线上写着数字「0」，代表什么？', opts: ['空弦（左手不按品，右手直接拨响）', '这根弦不能弹', '左手按第 10 品', '休止 1 拍'], a: '空弦（左手不按品，右手直接拨响）', exp: '数字几就按第几品，0 就是不按品直接拨空弦。' }
       ],
       c15: [
+        { q: '小提琴指法标记中的 0 通常表示什么？', opts: ['空弦', '用左手拇指按弦', '整小节休止', '换成拨弦'], a: '空弦', exp: '0 表示左手不按弦，直接使用这根空弦的音高。' },
         { q: '小提琴 4 根空弦从最粗的 4 弦到最细的 1 弦按纯五度定音，依次是？', opts: ['G3 - D4 - A4 - E5', 'E - A - D - G', 'C - G - D - A', 'D - G - B - E'], a: 'G3 - D4 - A4 - E5', exp: '小提琴每相邻两弦都隔纯五度（7半音），其中 A4(440Hz) 是乐团调音基准。' },
         { q: '小提琴谱上的符号「∏」和「∨」分别代表什么？', opts: ['下弓（从弓根拉向弓尖）/ 上弓（往回推）', '升半音 / 降半音', '强拍 / 弱拍', '左手按弦 / 右手拨弦'], a: '下弓（从弓根拉向弓尖）/ 上弓（往回推）', exp: '下弓 ∏ 重力自然偏强，常用于强拍；上弓 ∨ 偏轻巧。' },
         { q: '小提琴谱中出现「pizz. (Pizzicato)」和「arco」，分别是什么意思？', opts: ['用手拨弦 / 恢复用弓拉奏', '用弓背敲击 / 快速揉弦', '极弱演奏 / 极强演奏', '高把位 / 低把位'], a: '用手拨弦 / 恢复用弓拉奏', exp: 'pizz. 拨弦像弹吉他一样清脆，看到 arco 就重新拿起弓拉。' },
@@ -11461,10 +12207,16 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         { q: '在标准架子鼓五线谱中，第 1 间（最底下的间）的实心圆通常代表？', opts: ['底鼓 (Bass Drum / Kick)', '军鼓 (Snare)', '踩镲 (Hi-Hat)', '吊镲 (Crash)'], a: '底鼓 (Bass Drum / Kick)', exp: '越往下声音越低沉：第 1 间=底鼓，第 3 间=军鼓。' }
       ],
       c17: [
+        { q: '人声和一件乐器从头到尾同音同节奏，没有另一条声部。听到的是哪种织体？', opts: ['单声织体', '复调织体', '主旋律加和声伴奏', '多条独立旋律'], a: '单声织体', exp: '两种音色也可以一起演奏同一条旋律。判断织体先数独立的声部。' },
+        { q: '主唱突出，钢琴在下面配和弦，没有独立的第二条旋律。这是哪种织体？', opts: ['主调织体', '单声织体', '两条旋律独立进行的复调', '无固定音高的打击乐独奏'], a: '主调织体', exp: '听众能清楚分出主旋律与伴奏，这是主调织体的典型特征。' },
+        { q: '主唱与另一声部各自有完整旋律，同时出现又能分别哼出来。最接近哪种写法？', opts: ['复调', '齐唱', '只弹柱式和弦', '单声部独奏'], a: '复调', exp: '复调的关键是多条有独立走向的旋律同时进行。' },
         { q: '同一组和弦，副歌用「柱式和弦」、主歌用「分解琶音」，改变的是音乐的哪个要素？', opts: ['织体 (Texture)', '调号 (Key)', '拍号 (Meter)', '人声音域'], a: '织体 (Texture)', exp: '织体决定伴奏的疏密和流动感，柱式厚重推进，分解温柔细腻。' },
         { q: '底层伴奏正在弹 C 大三和弦 (Do-Mi-Sol) 时，旋律强拍落在哪些音上听起来最和谐稳妥？', opts: ['和弦内音：Do、Mi、Sol', '碰撞半音：#Do、#Fa', '随便乱踩', '只能唱高音 Si'], a: '和弦内音：Do、Mi、Sol', exp: '强拍落和弦内音稳住和谐，弱拍用经过音滑过去制造流动感。' }
       ],
       c18: [
+        { q: '想从总谱看出某一拍有哪些乐器一起进入，怎样读最快？', opts: ['沿同一拍的位置上下看各行', '只读第一行到结尾', '只看调号', '只看最后一个小节'], a: '沿同一拍的位置上下看各行', exp: '总谱纵向比较同一时刻的不同声部，横向追踪单个声部。' },
+        { q: '贝斯单听清楚，底鼓加入后低音却挤在一起。先查哪一项？', opts: ['两者低频和起音是否重叠', '主唱用了哪种文字', '吉他谱的指法编号', '总谱一共几页'], a: '两者低频和起音是否重叠', exp: '先单听再合听，比较两者的低频范围和起音位置，有助于判断哪里互相遮盖。' },
+        { q: '总谱里弦乐那一行是整小节休止，其余乐器仍在演奏。弦乐手应该怎么做？', opts: ['保持休止，同时按拍计数', '带全乐队停止', '立刻重复上一小节', '把速度减半'], a: '保持休止，同时按拍计数', exp: '休止属于这条声部。继续数拍，才能在后面的入口与其他声部对齐。' },
         { q: '在一首流行歌的频段分工里，谁主要负责「40–200Hz 低频地基」？', opts: ['底鼓 + 贝斯 + 钢琴左手', '踩镲 + 吊镲', '小提琴高音 + 铃铛', '人声气声'], a: '底鼓 + 贝斯 + 钢琴左手', exp: '低频空间最珍贵，底鼓和贝斯锁死根音，绝不扎堆乱弹。' },
         { q: '当人声主唱正在唱主旋律时，同在中高频段的「小提琴」怎样编曲才不会跟人声打架？', opts: ['人声唱时小提琴安静长音托底，人声换气留白时小提琴出来呼应', '全程比人声更大声盖过去', '和人声抢着飙复杂快音', '只弹最低音'], a: '人声唱时小提琴安静长音托底，人声换气留白时小提琴出来呼应', exp: '「你唱我让，你停我进」就是专业编曲里的声部呼应与留白！' }
       ]
@@ -11625,16 +12377,21 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       if (!Array.isArray(state.th0Mistakes)) state.th0Mistakes = [];
       return state.th0Mistakes;
     }
+    function th0QuestionKey(item) {
+      // 题干可以复用，题目身份还包括课程、正确答案与实际听辨素材。
+      return JSON.stringify([item.cid || '', item.q, item.a, item.audio || null]);
+    }
     function recordTh0Mistake(qObj) {
       const list = getTh0Mistakes();
-      if (!list.some(x => x.q === qObj.q)) {
+      if (!list.some(x => th0QuestionKey(x) === th0QuestionKey(qObj))) {
         list.unshift({ q: qObj.q, opts: qObj.opts, a: qObj.a, exp: qObj.exp, cid: qObj.cid, audio: qObj.audio || null });
         if (list.length > 80) list.pop();
         saveState();
       }
     }
-    function removeTh0Mistake(qText) {
-      state.th0Mistakes = getTh0Mistakes().filter(x => x.q !== qText);
+    function removeTh0Mistake(question) {
+      const key = th0QuestionKey(question);
+      state.th0Mistakes = getTh0Mistakes().filter(x => th0QuestionKey(x) !== key);
       saveState();
     }
 
@@ -11688,6 +12445,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         </div>
         <div id="th0-lq-fb" class="hidden rounded-xl p-3 text-xs leading-relaxed"></div>
       `;
+    if (st.answered) renderLessonFeedback(st);
     }
     function playCurrentLessonQuizAudio() {
       const cur = th0LessonQuizState.qs[th0LessonQuizState.idx];
@@ -11700,9 +12458,13 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       const cur = st.qs[st.idx];
       const chosen = cur.opts[optIdx];
       const ok = chosen === cur.a;
-      if (ok) { st.right++; playQuickFeedbackChime('ding'); removeTh0Mistake(cur.q); }
+      if (ok) { st.right++; playQuickFeedbackChime('ding'); removeTh0Mistake(cur); }
       else { recordTh0Mistake(cur); }
-
+st.choice = optIdx;
+renderLessonFeedback(st);
+}
+function renderLessonFeedback(st) {
+  const optIdx = st.choice, cur = st.qs[st.idx], ok = cur.opts[optIdx] === cur.a;
       document.querySelectorAll('.th0-lq-opt').forEach((btn, i) => {
         btn.disabled = true;
         if (cur.opts[i] === cur.a) btn.className = 'th0-lq-opt text-left px-3.5 py-2.5 rounded-xl bg-sageSoft border-2 border-sage font-bold text-sage';
@@ -11714,6 +12476,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
     function nextTh0LessonQuiz() {
       const st = th0LessonQuizState;
+      if (!st.answered || st.done) return;
       if (st.idx + 1 >= st.qs.length) {
         st.done = true;
         if ((st.right / st.qs.length) >= 0.8 && !getTh0DoneSet().has(st.lessonId)) {
@@ -11746,6 +12509,32 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       clearInterval(examState.handle); examState.handle = null;
     }
 
+    function pauseTheoryExam() {
+      if (!examState.active || examState.submitted) return;
+      stopTh0ExamTimer();
+      examState.active = false; examState.paused = true;
+      const bar = document.getElementById('th0-resume-panel');
+      bar.classList.remove('hidden');
+      bar.innerHTML = `<span>考试已暂停，剩余 ${formatMMSS(examState.leftSec)}</span>
+        <button class="px-3 py-2 rounded-xl bg-plum text-white" onclick="resumeTheoryExam()">继续本场考试</button>`;
+    }
+    function resumeTheoryExam() {
+      if (!examState.paused || examState.submitted) return;
+      document.getElementById('th0-resume-panel').classList.add('hidden');
+      examState.active = true; examState.paused = false;
+      beginExamClock(); renderTheoryExamView();
+    }
+    function beginExamClock() {
+      stopTh0ExamTimer();
+      const run = examState;
+      run.handle = setInterval(() => {
+        if (run !== examState || run.submitted || !run.active) return;
+        const clk = document.getElementById('th0-exam-clock');
+        if (!clk) { pauseTheoryExam(); return; }
+        clk.textContent = formatMMSS(--run.leftSec);
+        if (run.leftSec <= 0) submitTheoryExam(true);
+      },1000);
+    }
     function openTheoryExamCenter() {
       stopTheoryAudio(); stopTh0ExamTimer();
       examState.active = false;
@@ -11799,6 +12588,14 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     function startTheoryExam(examId) {
       const cfg = TH0_EXAMS.find(x => x.id === examId); if (!cfg) return;
+      if (examState.paused) {
+        openConfirmModal('开始新的考试？','当前暂停的考试将结束，不计入成绩。',() => {
+          examState.paused = false;
+          document.getElementById('th0-resume-panel').classList.add('hidden');
+          startTheoryExam(examId);
+        });
+        return;
+      }
       let pool = [];
       if (cfg.mistakesOnly) {
         pool = shuffleArr(getTh0Mistakes().map(x => ({ ...x, opts: shuffleArr(x.opts) })));
@@ -11811,12 +12608,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       const qs = pool.slice(0, Math.min(cfg.count, pool.length));
       stopTh0ExamTimer();
       examState = { active: true, cfg, qs, answers: {}, curIdx: 0, leftSec: cfg.mins * 60, handle: null, submitted: false };
-      examState.handle = setInterval(() => {
-        examState.leftSec--;
-        const clk = document.getElementById('th0-exam-clock');
-        if (clk) clk.textContent = formatMMSS(examState.leftSec);
-        if (examState.leftSec <= 0) submitTheoryExam(true);
-      }, 1000);
+      beginExamClock();
       renderTheoryExamView();
     }
 
@@ -11886,7 +12678,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function submitTheoryExam(autoTimeout = false) {
-      if (examState.submitted) return;
+      if (!examState.active || examState.submitted) return;
       stopTh0ExamTimer();
       examState.submitted = true;
       const { cfg, qs, answers } = examState;
@@ -11894,7 +12686,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       const wrongList = [];
       qs.forEach((q, i) => {
         const u = answers[i];
-        if (u === q.a) { right++; removeTh0Mistake(q.q); }
+        if (u === q.a) { right++; removeTh0Mistake(q); }
         else { wrongList.push({ idx: i + 1, q, userAns: u || '未作答' }); recordTh0Mistake(q); }
       });
       const score = Math.round((right / qs.length) * 100);
@@ -12992,16 +13784,19 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       const btn = document.getElementById('btn-qn-voice-rec'), dot = document.getElementById('qn-rec-dot'), st = document.getElementById('qn-rec-status');
       if (!qnRecActive) {
         if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { showToast('当前浏览器不支持网页录音', 'warn'); return; }
+        let stream;
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          qnChunks = []; qnRec = new MediaRecorder(stream);
-          qnRec.ondataavailable = ev => { if (ev.data.size > 0) qnChunks.push(ev.data); };
-          qnRec.onstop = async () => {
-            stream.getTracks().forEach(t => t.stop());
+          stream = await requestCapture('note',{audio:true},btn);
+          if (!stream) return;
+          const chunks = qnChunks = [], rec = qnRec = new MediaRecorder(stream);
+          rec.ondataavailable = ev => { if (ev.data.size > 0) chunks.push(ev.data); };
+          rec.onstop = () => {
+            releaseCapture(stream);
             const dur = Math.max(1, qnRecSec);
-            const mime = qnRec.mimeType || (MediaRecorder.isTypeSupported?.('audio/mp4') ? 'audio/mp4' : 'audio/webm');
+            keepRecordedClip(rec.askToSave,'哼唱灵感',async () => {
+            const mime = rec.mimeType || (MediaRecorder.isTypeSupported?.('audio/mp4') ? 'audio/mp4' : 'audio/webm');
             const ext = mime.includes('mp4') || mime.includes('aac') ? '.m4a' : mime.includes('ogg') ? '.ogg' : '.webm';
-            const blob = new Blob(qnChunks, { type: mime });
+            const blob = new Blob(chunks, { type: mime });
             const docId = `doc_hum_${Date.now()}`;
             const timeStr = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
             const fname = `哼唱灵感_${getCalendarDateStr()}_${timeStr.replace(':','')}${ext}`;
@@ -13013,12 +13808,13 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
             await refreshDocsVaultCache();
             state.quickNotes.unshift({
               id: `qn_v_${Date.now()}`, text: `哼唱旋律灵感 (${dur}秒 · ${timeStr})`,
-              createdAt: Date.now(), dayKey: state.currentDay.dayKey, status: 'pending',
+              createdAt: Date.now(), dayKey: getCalendarDateStr(), status: 'pending',
               remindTomorrow: false, remindAt: null, isVoice: true, docId
             });
             saveState(); renderQuickNoteList(); updateFabNoteBadge();
             playQuickFeedbackChime('success');
             showToast('🎙️ 哼唱灵感已秒存，明天开机一起断舍离！', 'success');
+            });
           };
           qnRec.start(); qnRecActive = true; qnRecSec = 0;
           dot.className = 'w-2 h-2 rounded-full bg-terra rec-pulse';
@@ -13030,7 +13826,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
             st.textContent = `录制中 ${formatMMSS(qnRecSec)} / 00:30`;
             if (qnRecSec >= 30) toggleQuickNoteVoiceRecord();
           }, 1000);
-        } catch (err) { showToast('未获得麦克风权限', 'warn'); }
+        } catch (err) { releaseCapture(stream); showToast('未获得麦克风权限', 'warn'); }
       } else {
         qnRecActive = false; clearInterval(qnRecInt);
         if (qnRec && qnRec.state !== 'inactive') qnRec.stop();
@@ -13126,8 +13922,10 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     function renderWeeklyReportCard() {
       const box = document.getElementById('weekly-report-card');
       if (!box) return;
-      const recent7 = (state.historyArchive || []).slice(0, 7);
-      const zeroBreakDays = recent7.filter(h => !(h.midnightUnlockLogs && h.midnightUnlockLogs.length)).length;
+      const today = getCalendarDateStr(), since = addDaysStr(today, -6);
+      const recent7 = [...new Map((state.historyArchive || []).filter(h => h.dayKey >= since && h.dayKey <= today)
+        .map(h => [h.dayKey, h])).values()];
+      const zeroBreakDays = recent7.filter(h => h.sleepStartedAt && h.sleepStartedAt !== '未打卡' && !(h.midnightUnlockLogs && h.midnightUnlockLogs.length)).length;
       const waterTotal = recent7.reduce((s, h) => s + (h.waterCups || 0), 0) + (state.currentDay.waterCups || 0);
       const vocalDays = getStudyPlanState().completedDays.length;
       const gbDays = getGbState().completedDays.length;
@@ -13225,7 +14023,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
 
     function hasWrittenLyricToday() {
-      const today = state.currentDay.dayKey;
+      const today = getCalendarDateStr();
       return getLyricState().fragments.some(f => f.dayKey === today);
     }
 
@@ -13454,7 +14252,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         id: `lyr_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
         text: clean,
         tag: tag || '🌙 深夜画面',
-        dayKey: state.currentDay.dayKey,
+        dayKey: getCalendarDateStr(),
         createdAt: Date.now()
       });
       saveState();
@@ -13560,7 +14358,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
 
     function renderLyricStudio() {
       const ls = getLyricState();
-      const todayKey = state.currentDay.dayKey;
+      const todayKey = getCalendarDateStr();
       const todayCnt = ls.fragments.filter(f => f.dayKey === todayKey).length;
       const uniqueDays = new Set(ls.fragments.map(f => f.dayKey)).size;
 
@@ -13872,7 +14670,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           enabled: { en: true, ja: true, ko: true },
           quotas: { en: 5, ja: 5, ko: 5 },
           cursors: { en: 0, ja: 0, ko: 0 },
-          todayKey: state.currentDay.dayKey,
+          todayKey: getCalendarDateStr(),
           todayDone: { en: [], ja: [], ko: [] },
           mistakes: [],
           sentences: [],
@@ -13880,8 +14678,8 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         };
       }
       const ls = state.langStudy;
-      if (ls.todayKey !== state.currentDay.dayKey) {
-        ls.todayKey = state.currentDay.dayKey;
+      if (ls.todayKey !== getCalendarDateStr()) {
+        ls.todayKey = getCalendarDateStr();
         ls.todayDone = { en: [], ja: [], ko: [] };
       }
       if (!ls.enabled) ls.enabled = { en: true, ja: true, ko: true };
@@ -14155,16 +14953,17 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
       renderLangExamQuestion();
     }
 
+    function langExamSummary(st) {
+      const score = Math.round((st.right / st.qs.length) * 100);
+      const grade = score >= 95 ? '👑 S级' : score >= 80 ? '🌟 A级' : score >= 60 ? '✅ B级' : '💪 继续加油';
+      const title = st.lang === 'mistakes' ? '🔥 三语错题补考' : `${LANG_META[st.lang].flag} ${LANG_META[st.lang].name}随堂考`;
+      return { title, score, grade };
+    }
     function renderLangExamQuestion() {
       const stage = document.getElementById('lang-exam-stage');
       const st = langExamState;
       if (st.done) {
-        const score = Math.round((st.right / st.qs.length) * 100);
-        const grade = score >= 95 ? '👑 S级' : score >= 80 ? '🌟 A级' : score >= 60 ? '✅ B级' : '💪 继续加油';
-        const title = st.lang === 'mistakes' ? '🔥 三语错题补考' : `${LANG_META[st.lang].flag} ${LANG_META[st.lang].name}随堂考`;
-        getLangState().examHistory.unshift({ title, score, grade, date: getCalendarDateStr() });
-        getLangState().examHistory = getLangState().examHistory.slice(0, 20);
-        saveState();
+        const { title, score, grade } = langExamSummary(st);
         stage.innerHTML = `
           <div class="text-center space-y-3 py-4">
             <div class="text-4xl font-bold ${score >= 70 ? 'text-sage' : 'text-terra'}">${score} 分 · ${grade}</div>
@@ -14195,6 +14994,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         </div>
         <div id="lex-fb" class="hidden rounded-xl p-3 text-xs"></div>
       `;
+      if (st.answered) { renderLangExamFeedback(st); return; }
       if (cur.mode === 'listen') setTimeout(() => speakLangText(e.speakText, e.lang, 0.95), 180);
     }
 
@@ -14209,6 +15009,11 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         if (!ls.mistakes.some(m => m.lang === e.lang && m.word === e.word)) ls.mistakes.unshift({ lang: e.lang, word: e.word, reading: e.reading, meaning: e.meaning, exchange: e.exchange, level: e.level, speakText: e.speakText });
       }
       saveState();
+      st.choice = optIdx;
+      renderLangExamFeedback(st);
+      }
+      function renderLangExamFeedback(st) {
+        const optIdx = st.choice, cur = st.qs[st.idx], e = cur.entry, ok = cur.opts[optIdx] === cur.ans;
       document.querySelectorAll('.lex-opt').forEach((b, i) => {
         b.disabled = true;
         if (cur.opts[i] === cur.ans) b.className = 'lex-opt text-left px-4 py-3 rounded-xl bg-sageSoft border-2 border-sage font-bold text-sage';
@@ -14220,8 +15025,14 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     }
     function nextLangExamQ() {
       const st = langExamState;
-      if (st.idx + 1 >= st.qs.length) st.done = true;
-      else { st.idx++; st.answered = false; }
+      if (!st.answered || st.done || !st.active) return;
+      if (st.idx + 1 >= st.qs.length) {
+        st.done = true;
+        const ls = getLangState();
+        ls.examHistory.unshift({ ...langExamSummary(st), date:getCalendarDateStr() });
+        ls.examHistory = ls.examHistory.slice(0,20);
+        saveState();
+      } else { st.idx++; st.answered = false; }
       renderLangExamQuestion();
     }
 
@@ -14546,9 +15357,13 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
     window.addEventListener('DOMContentLoaded', async () => {
       applyTheme(); await initIndexedDB(); await refreshCustomRingtonesCache(); await refreshPracticeVideosCache(); await refreshDocsVaultCache();
       _isRestoringNav = true;
+      syncCalendarDay();
       ensureValidWeeklyMealPlan(); renderPianoKeyboard(); switchVocalSubTab('warmup'); renderAllViews(); switchTab('schedule'); switchDatesSubTab('countdown');
       _navStack.length = 0; _isRestoringNav = false; _updateNavBackBtn();
       if (state.currentDay.sleepState === 'sleeping') showSleepLockOverlay();
+      window.addEventListener('pageshow', resumeCalendarChecks);
+      window.addEventListener('focus', resumeCalendarChecks);
+      document.addEventListener('visibilitychange', resumeCalendarChecks);
       setInterval(() => { updateClockAndBedtime(); checkDueReminders(); }, 1000);
     });
   
@@ -14707,7 +15522,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
           for (let i = 0; i < 30; i++) {
             await plugins.FocusGuard.cancelAlarmClock({ id: 1000 + i }).catch(() => {});
           }
-          const activeRems = (state.reminders || []).filter(r => r && r.enabled && r.time && r.time.includes(':'));
+          const activeRems = (state.reminders || []).filter(nativeReminderEnabled);
           let okCount = 0;
           for (let idx = 0; idx < activeRems.length && idx < 30; idx++) {
             const r = activeRems[idx];
@@ -14716,10 +15531,10 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
             const minute = Math.max(0, Math.min(59, parseInt(parts[1], 10) || 0));
             const res = await plugins.FocusGuard.scheduleAlarmClock({
               id: 1000 + idx,
-              triggerAtMs: _nextTriggerMsForHHMM(hour, minute),
+              triggerAtMs: noteReminderTime(r) || _nextTriggerMsForHHMM(hour, minute),
               title: `${r.tone === 'strict' ? '🔥' : '🌸'} ${r.title || '低电量声乐提醒'}`,
               body: r.message || `到点啦（${r.time}），打开低电量声乐养成所打卡吧！`,
-              repeatDaily: true,
+              repeatDaily: !noteReminderTime(r),
               hour,
               minute
             });
@@ -14749,7 +15564,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
         const pending = await LN.getPending().catch(() => ({ notifications: [] }));
         const oldDaily = (pending.notifications || []).filter(n => n.id >= 1000 && n.id < 2000).map(n => ({ id: n.id }));
         if (oldDaily.length) await LN.cancel({ notifications: oldDaily }).catch(() => {});
-        const activeRems = (state.reminders || []).filter(r => r && r.enabled && r.time && r.time.includes(':'));
+        const activeRems = (state.reminders || []).filter(nativeReminderEnabled);
         const toSchedule = activeRems.map((r, idx) => {
           const parts = r.time.split(':');
           const hour = Math.max(0, Math.min(23, parseInt(parts[0], 10) || 0));
@@ -14759,7 +15574,7 @@ window.VL.micOr = async (statusEl) => { try { await VL.audio.ensureMic(); return
             title: `${r.tone === 'strict' ? '🔥' : '🌸'} ${r.title || '低电量声乐提醒'}`,
             body: r.message || `到点啦（${r.time}），打开低电量声乐养成所打卡吧！`,
             channelId: 'vocal_guardian_alarms',
-            schedule: { on: { hour, minute }, allowWhileIdle: true, repeats: true }
+            schedule: noteReminderTime(r) ? { at: new Date(noteReminderTime(r)), allowWhileIdle: true } : { on: { hour, minute }, allowWhileIdle: true, repeats: true }
           };
         });
         if (toSchedule.length) await safeScheduleAndroidNotif(LN, toSchedule);
