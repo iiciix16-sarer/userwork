@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <meta name="uw-version" content="5.6.1" />
-  <title>低电量声乐养成所 v5.6.1</title>
+  <meta name="uw-version" content="5.6.2" />
+  <title>低电量声乐养成所 v5.6.2</title>
   <script>
 /* Tailwind CSS v3.4.17 · https://cdn.tailwindcss.com/3.4.17
 MIT License
@@ -544,7 +544,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.1 · 检查更新</button>
+              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.2 · 检查更新</button>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -6090,7 +6090,10 @@ async function ensureMic() {
   function loop() {
     if (!stream || !analyser) return;
     rafId = setTimeout(loop, 16);
+    // 在读样本时锁定伴奏使用的音频时钟，不把音高分析与回调耗时算进采样时间。
+    const audioEnd = ctx.currentTime;
     analyser.getFloatTimeDomainData(buf);
+    const audioTime = audioEnd - buf.length / (2 * ctx.sampleRate);
     const level = P.rms(buf);
     let pitch = null;
     const voiced = level > noiseFloor * gate && level > minLevel;
@@ -6098,7 +6101,7 @@ async function ensureMic() {
       const r = P.yin(buf, ctx.sampleRate);
       if (r && r.clarity > 0.85) pitch = r;
     }
-    const frame = { t: performance.now(), rms: level, pitch, voiced };
+    const frame = { t: performance.now(), audioTime, audioEnd, rms: level, pitch, voiced };
     listeners.forEach((fn) => { try { fn(frame); } catch (e) { console.error(e); } });
   }
 
@@ -7830,24 +7833,30 @@ let owner = null, pending = false, disposed = false, scoring = false;
       o.connect(gn).connect(master); o.start(t); o.stop(t + d + 0.02);
     }
 
-    // 把麦克风的帧时间（performance.now）换算到音频时钟
-    const toCtx = (perfMs) => ctx.currentTime - (performance.now() - perfMs) / 1000;
-
     function onFrame(f) {
+      // 分析窗中心与伴奏同源。没有分析窗的即时音高直接使用音频时间。
+      const t = Number.isFinite(f.audioTime) ? f.audioTime : ctx.currentTime;
       if (!f.pitch) {
-        const t = toCtx(f.t);
         trace.push({ t, m:null });
         while (trace.length && t - trace[0].t > 8) trace.shift();
         return;
       }
-      const t = toCtx(f.t), m = P.freqToMidi(f.pitch.freq);
-      const seg = segs.find((s) => t >= s.t0 && t < s.t1);
+      const m = P.freqToMidi(f.pitch.freq);
+      const index = segs.findIndex(s => t >= s.t0 && t < s.t1);
+      const seg = segs[index];
       let shown = m, ok = null;
       if (seg) {
         const tgt = targetAt(seg, t), c = P.foldOctave((m - tgt) * 100);
         shown = tgt + c / 100;
         if (seg.scored && t >= seg.t0 + attack(seg)) {
-          ok = Math.abs(c) <= OK_CENTS;
+          const next = segs[index + 1];
+          // 仅在相连的异音交界，排除跨界且已识别成下一目标的混合帧。
+          // 最多取音长末尾 5% 且不超过 25ms。休止、末音、滑音及其他跑调照常判。
+          const crossing = next?.scored && next.t0 === seg.t1 && next.m !== seg.m &&
+            !seg.glide && !next.glide && f.audioEnd > seg.t1 &&
+            seg.t1 - t <= Math.min(.025, (seg.t1 - seg.t0) * .05) &&
+            Math.abs(P.foldOctave((m - next.m) * 100)) <= OK_CENTS;
+          ok = crossing ? null : Math.abs(c) <= OK_CENTS;
           seg.hits.push({ t,c,ok });
         }
       }
@@ -7866,6 +7875,8 @@ let owner = null, pending = false, disposed = false, scoring = false;
         // 以相邻采样点的中点划分时间，长缺口和静音不外推为已唱。
         let voice = 0, correct = 0;
         s.hits.forEach((h,i,a) => {
+          // 保留分界位置，不让前帧延伸填补；跨界帧不加命中，也不增加有效覆盖。
+          if (h.ok === null) return;
           const left = Math.max(from,h.t - 0.06,i ? (a[i-1].t+h.t)/2 : from);
           const right = Math.min(s.t1,h.t + 0.06,i+1<a.length ? (h.t+a[i+1].t)/2 : s.t1);
           const seconds = Math.max(0,right-left);
