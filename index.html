@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <meta name="uw-version" content="5.6.0" />
-  <title>低电量声乐养成所 v5.6.0</title>
+  <meta name="uw-version" content="5.6.1" />
+  <title>低电量声乐养成所 v5.6.1</title>
   <script>
 /* Tailwind CSS v3.4.17 · https://cdn.tailwindcss.com/3.4.17
 MIT License
@@ -519,7 +519,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     .chart-wrap .tip-h { color: var(--text-muted); font-size: 0.7rem; margin-bottom: 0.2rem; }
     .chart-wrap .tip-r { display: flex; align-items: center; gap: 0.25rem; }
     .chart-wrap .key { display: inline-block; width: 10px; height: 3px; border-radius: 2px; }
-    /* v4.1 极简模式：只留今天一件事 + 喝水 + 睡觉倒计时，其余折叠 */
+    /* 极简模式下折叠首页提示和电量选择。 */
     body.minimal-mode #home-mini-strip,
     body.minimal-mode #energy-card-grid { display: none !important; }
   </style>
@@ -544,7 +544,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.0 · 检查更新</button>
+              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.1 · 检查更新</button>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -576,7 +576,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <button id="btn-period-toggle" onclick="togglePeriodMode()" class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-xs font-semibold text-ink hover:border-plum transition-all active:scale-95" title="开启经期温柔护航模式">
             🌸 <span class="hidden sm:inline">经期</span>
           </button>
-          <button id="btn-minimal-toggle" onclick="toggleMinimalMode()" class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-xs font-semibold text-ink hover:border-sage transition-all active:scale-95" title="极简模式：只留今天一件事、喝水和睡觉倒计时">
+          <button id="btn-minimal-toggle" onclick="toggleMinimalMode()" class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-xs font-semibold text-ink hover:border-sage transition-all active:scale-95" title="极简模式：折叠首页提示和电量选择">
             🪫 <span class="hidden sm:inline">极简</span>
           </button>
           <button onclick="openOsGuideModal()" class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-xs font-semibold text-ink hover:border-sage transition-all active:scale-95" title="iPhone/安卓系统级锁机攻略">
@@ -673,22 +673,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           </div>
 
           <div class="bg-apricot/70 border border-line rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <div class="relative w-14 h-14 shrink-0">
-                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 64 64">
-                  <circle cx="32" cy="32" r="26" fill="none" stroke="var(--border-line)" stroke-width="6"></circle>
-                  <circle id="progress-ring-bar" cx="32" cy="32" r="26" fill="none" stroke="var(--accent-sage)" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" class="transition-all duration-500"></circle>
-                </svg>
-                <div class="absolute inset-0 flex items-center justify-center">
-                  <span id="progress-pct-text" class="text-xs font-bold text-ink">0%</span>
-                </div>
-              </div>
-              <div>
-                <div class="text-[11px] text-muted">今日行动完成度</div>
-                <div id="progress-count-text" class="text-base font-bold text-ink">0 / 0 项</div>
-                <div class="text-[11px] text-plum font-semibold">🌙 计划就寝：<span id="card-sleep-time">23:30</span></div>
-              </div>
-            </div>
+            <div class="text-xs text-plum font-semibold">🌙 计划就寝：<span id="card-sleep-time">23:30</span></div>
             <button onclick="openForcedSleepModal(true)" class="px-3.5 py-2 rounded-xl bg-plum hover:opacity-95 text-white text-xs font-bold active:scale-95 transition-all">
               🌙 准备睡觉（戴表锁屏）
             </button>
@@ -774,24 +759,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
             <div id="water-logs-list" class="hidden mt-2 space-y-1.5 max-h-36 overflow-y-auto text-[11px]"></div>
           </div>
         </div>
-      </div>
-
-      <div class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="font-bold text-base sm:text-lg text-ink">📋 今日防懒行动时间轴</h3>
-            <p class="text-xs text-muted">点击时间胶囊可微调时间，按顺序执行绝不费脑；犯懒就点「🔒 强制执行」</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="openBlindBoxVideo()" class="px-3 py-1.5 rounded-xl bg-plumSoft border border-plum/30 text-plum text-xs font-bold active:scale-95">
-              🎲 盲盒抽条跟练视频
-            </button>
-            <button onclick="confirmResetTodayTimeline()" class="text-xs text-muted hover:text-terra px-2.5 py-1.5 rounded-xl bg-card border border-line">
-              重置勾选
-            </button>
-          </div>
-        </div>
-        <div id="schedule-timeline-list" class="space-y-3"></div>
       </div>
     </section>
 
@@ -2832,18 +2799,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     </div>
   </div>
 
-  <div id="task-time-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-card text-ink border border-line rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-      <h3 class="font-bold text-base text-ink">⏰ 修改该步骤时间</h3>
-      <p id="task-time-modal-title" class="text-xs text-muted"></p>
-      <input id="task-time-modal-input" type="time" class="w-full px-4 py-3 rounded-2xl bg-apricot border border-line text-lg font-bold text-center text-ink" />
-      <div class="flex gap-2.5">
-        <button onclick="closeTaskTimeModal()" class="flex-1 py-2.5 rounded-xl bg-apricot text-xs font-semibold text-ink">取消</button>
-        <button onclick="saveEditedTaskTime()" class="flex-1 py-2.5 rounded-xl bg-terra text-white text-xs font-bold">保存修改</button>
-      </div>
-    </div>
-  </div>
-
   <div id="custom-dish-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-card text-ink border border-line rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
@@ -3271,17 +3226,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       return w === 0 ? 6 : w - 1;
     }
     const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-
-    const DAILY_TASKS = [
-          { id: 'es-1', time: '08:30', cat: '作息', icon: '☀️', title: '准时起床', desc: '睁眼拉开窗帘见光，绝不赖床刷手机耗清晨元气。', dur: { low: 120, med: 120, high: 120 } },
-          { id: 'es-2', time: '08:35', cat: '体能', icon: '🧘', title: '床边2分钟猫牛式', desc: '慢做猫牛式打开胸椎。', lowTitle: '床上深呼吸2分钟', lowDesc: '30%保底极简：舒展双肩即可。', dur: { low: 120, med: 180, high: 240 } },
-          { id: 'es-3', time: '08:55', cat: '饮食', icon: '🍳', title: '吃温热早餐（绝不空腹出门）', desc: '去「🍲 食谱」吃今日不重样早餐，0葱0香菜0辣椒。', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'es-5', time: '14:35', cat: '回血', icon: '💤', title: '午间补能 + 20分钟闭目回血小睡', desc: '吃口温热午餐/加餐，闭眼小睡20分钟绝不超时。', dur: { low: 1200, med: 1200, high: 1200 } },
-          { id: 'es-6', time: '15:15', cat: '体能', icon: '🧘‍♀️', title: '黄金窗口：10分钟体能 / 刷条吃灰视频', desc: '从体能库选 2 个动作，或去视频库盲盒抽一条跟练！', lowTitle: '保底体能：躺平90-90肋骨呼吸 3分钟', lowDesc: '30%护气血模式：今天绝不硬撑，躺着练3分钟呼吸就是胜利。', dur: { low: 180, med: 600, high: 780 } },
-          { id: 'es-8', time: '16:40', cat: '饮食', icon: '🍲', title: '吃温热晚餐', desc: '按今日不重样晚餐吃七八分饱。', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'es-10', time: '22:45', cat: '作息', icon: '🛁', title: '回家热水洗漱/泡脚（严禁刷短视频）', desc: '热水卸掉疲惫，戴好睡眠手表准备熄灯。', dur: { low: 900, med: 900, high: 900 } },
-          { id: 'es-11', time: '23:30', cat: '作息', icon: '🌙', title: '戴好睡眠手表强制熄灯', desc: '到点自动弹出强制睡觉窗口，戴表确认入睡！', dur: { low: 120, med: 120, high: 120 }, isSleep: true }
-        ];
 
     const ENERGY_CONFIG = {
       low: { id: 'low', label: '30% 低电量', short: '🪫 30%', sub: '保底护气血', cls: 'border-terra bg-terra/15 text-terra' },
@@ -3843,7 +3787,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     function toggleMinimalMode() {
       state.minimalMode = !state.minimalMode; saveState(); applyMinimalMode();
-      showToast(state.minimalMode ? '🪫 已切换极简模式：只留今天一件事' : '已退出极简模式', 'success');
+      showToast(state.minimalMode ? '🪫 已切换极简模式' : '已退出极简模式', 'success');
     }
     function applyTheme() {
       state.nightMode = false;
@@ -3900,7 +3844,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         ['backup-modal', () => closeBackupModal()],
         ['os-guide-modal', () => closeOsGuideModal()],
         ['bedtime-modal', () => closeBedtimeModal()],
-        ['task-time-modal', () => closeTaskTimeModal()],
         ['custom-dish-modal', () => closeCustomDishModal()],
         ['vl-exercise-modal', () => closeVlExerciseModal()],
         ['camera-rec-modal', () => closeCameraRecordModal()],
@@ -4012,7 +3955,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
      * 5. 模块一：睡眠驱动换日、强制戴表入睡、纯黑锁屏与深夜破戒审批
      **************************************************************************/
     function getCurrentBedtime() { return state.bedtime || '23:30'; }
-    function getTaskTime(task) { return state.customTaskTimes[task.id] || (task.isSleep ? getCurrentBedtime() : task.id === 'es-1' ? state.wakeTime : task.time); }
 
     function localDueAt(day, hhmm) {
       return new Date(day + 'T' + hhmm + ':00').getTime();
@@ -4245,12 +4187,12 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
 
     function archiveCurrentDay() {
-      const total = DAILY_TASKS.length;
-      const done = DAILY_TASKS.filter(t => state.currentDay.completedTaskIds.includes(t.id)).length;
+      // 仅对升级前已打卡的当天保留原有统计。之后的归档不再计算任务进度。
+      const done = new Set((state.currentDay.completedTaskIds || []).filter(id => /^es-(1|2|3|5|6|8|10|11)$/.test(id))).size;
       if (state.historyArchive.some(h => h.dayKey === state.currentDay.dayKey)) return;
       state.historyArchive.unshift({
         dayKey: state.currentDay.dayKey,
-        completionPct: total ? Math.round((done / total) * 100) : 0, doneCount: done, totalCount: total,
+        ...(done ? { completionPct: Math.round(done * 100 / 8), doneCount: done, totalCount: 8 } : {}),
         waterCups: state.currentDay.waterCups || 0, sleepStartedAt: state.currentDay.sleepStartedAt || '未打卡',
         midnightUnlockLogs: state.currentDay.midnightUnlockLogs || []
       });
@@ -4529,7 +4471,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     function finishNotesReview() { document.getElementById('notes-review-modal').classList.add('hidden'); showToast('✨ 随手记审阅完成！', 'success'); }
 
     /**************************************************************************
-     * 7. 首页仪表盘、方案B 低电量小水壶动画 & 日程时间轴
+     * 7. 首页仪表盘、方案B 低电量小水壶动画
      **************************************************************************/
     const WATER_SKINS = ['plant'];
     function getActiveWaterSkin() { return 'plant'; }
@@ -4705,87 +4647,30 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
 
     function selectEnergy(lvl) { state.currentDay.energy = lvl; saveState(); renderScheduleTab(); renderActiveVocalSubTab(); showToast(`电量：${ENERGY_CONFIG[lvl].label}`, 'info'); }
-    function toggleScheduleTask(id) {
-      const list = state.currentDay.completedTaskIds, i = list.indexOf(id);
-      if (i === -1) list.push(id); else list.splice(i, 1);
-      const saved = saveState();
-      renderScheduleTab();
-      if (saved && i === -1) { playQuickFeedbackChime('success'); showToast('打卡成功 ✨', 'success'); }
-    }
-    function confirmResetTodayTimeline() { openConfirmModal('重置今日勾选？', '仅清空今天的行动打勾，不会影响小水壶、采购清单、视频库和打卡墙。', () => { state.currentDay.completedTaskIds = []; saveState(); renderScheduleTab(); }); }
     function openBedtimeModal() { document.getElementById('bedtime-picker-input').value = getCurrentBedtime(); document.getElementById('bedtime-modal').classList.remove('hidden'); }
     function closeBedtimeModal() { document.getElementById('bedtime-modal').classList.add('hidden'); }
     function saveCustomBedtime() { const v = document.getElementById('bedtime-picker-input').value; if (!v) return; state.bedtime = v; state.currentDay.forcedSleepTriggered = false; saveState(); closeBedtimeModal(); renderScheduleTab(); updateClockAndBedtime(); showToast(`🌙 已改为 ${v}`, 'success'); }
 
-    let editingTaskId = null;
-    function openTaskTimeModal(id, title, cur) { editingTaskId = id; document.getElementById('task-time-modal-title').textContent = title; document.getElementById('task-time-modal-input').value = cur; document.getElementById('task-time-modal').classList.remove('hidden'); }
-    function closeTaskTimeModal() { editingTaskId = null; document.getElementById('task-time-modal').classList.add('hidden'); }
-    function saveEditedTaskTime() { const v = document.getElementById('task-time-modal-input').value; if (!editingTaskId || !v) return; state.customTaskTimes[editingTaskId] = v; saveState(); closeTaskTimeModal(); renderScheduleTab(); }
-
     function renderScheduleTab() {
-      const done = state.currentDay.completedTaskIds || [];
       paintLocalDate();
       document.getElementById('top-energy-pills').innerHTML = Object.values(ENERGY_CONFIG).map(e => `<button onclick="selectEnergy('${e.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${state.currentDay.energy === e.id ? 'bg-card text-terra shadow-sm' : 'text-muted'}">${e.short}</button>`).join('');
       document.getElementById('hero-streak-pill').textContent = `🔥 护航第 ${state.historyArchive.length + 1} 天`;
       document.getElementById('hero-low-energy-notice').classList.toggle('hidden', state.currentDay.energy !== 'low');
       document.getElementById('card-sleep-time').textContent = getCurrentBedtime();
 
-      const total = DAILY_TASKS.length, doneCnt = DAILY_TASKS.filter(t => done.includes(t.id)).length, pct = total ? Math.round((doneCnt / total) * 100) : 0;
-      document.getElementById('progress-ring-bar').style.strokeDashoffset = 163.36 * (1 - pct / 100);
-      document.getElementById('progress-pct-text').textContent = `${pct}%`;
-      document.getElementById('progress-count-text').textContent = `${doneCnt} / ${total} 项`;
-
       document.getElementById('energy-card-grid').innerHTML = Object.values(ENERGY_CONFIG).map(e => `<button onclick="selectEnergy('${e.id}')" class="py-2 px-2 rounded-2xl border text-center transition-all ${state.currentDay.energy === e.id ? `${e.cls} font-bold shadow-sm` : 'border-line bg-apricot/40 text-muted'}"><div class="text-xs font-bold">${e.label}</div><div class="text-[10px] opacity-80">${e.sub}</div></button>`).join('');
 
       renderHomeMiniStrip(); renderWaterKettle(false);
-
-      document.getElementById('schedule-timeline-list').innerHTML = DAILY_TASKS.map((task, idx) => {
-        const isDone = done.includes(task.id), isNext = !isDone && DAILY_TASKS.slice(0, idx).every(p => done.includes(p.id));
-        const isLow = state.currentDay.energy === 'low' && task.lowTitle;
-        const dTitle = isLow ? task.lowTitle : task.title, dDesc = isLow ? task.lowDesc : task.desc, tTime = getTaskTime(task);
-        return `
-          <div class="bg-card border ${isDone ? 'border-sage/45 bg-sageSoft/30' : isNext ? 'border-terra shadow-soft' : 'border-line'} rounded-3xl p-4">
-            <div class="flex items-start gap-3">
-              <button onclick="toggleScheduleTask('${task.id}')" class="mt-0.5 w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 ${isDone ? 'bg-sage border-sage text-white' : 'border-line bg-apricot'}">${isDone ? '✓' : ''}</button>
-              <div class="flex-1 min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                  <button onclick="openTaskTimeModal('${task.id}', '${escapeHtml(dTitle).replace(/'/g, '')}', '${tTime}')" class="px-2.5 py-0.5 rounded-full bg-apricot border border-line text-xs font-bold text-ink">⏰ ${tTime}</button>
-                  <span class="px-2 py-0.5 rounded-full bg-plumSoft text-plum text-[10px] font-bold">${task.cat}</span>
-                  ${isLow ? '<span class="px-2 py-0.5 rounded-full bg-amberSoft text-terra text-[10px] font-bold">🪫 已减负</span>' : ''}
-                  ${isNext ? '<span class="px-2 py-0.5 rounded-full bg-terra text-white text-[10px] font-bold">👈 下一项</span>' : ''}
-                </div>
-                <h4 class="font-bold text-sm sm:text-base ${isDone ? 'line-through text-muted' : 'text-ink'}">${task.icon} ${escapeHtml(dTitle)}</h4>
-                <p class="text-xs text-muted mt-1 leading-relaxed">${escapeHtml(dDesc)}</p>
-                <div class="flex flex-wrap items-center gap-2 mt-3">
-                  ${task.isSleep
-                    ? `<button onclick="openForcedSleepModal(true)" class="px-3 py-1.5 rounded-xl bg-plum text-white text-xs font-bold">🌙 戴表确认睡觉</button>`
-                    : `<button onclick="openLockMode('${task.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold ${isDone ? 'bg-apricot text-muted' : 'bg-[#2E2924] hover:bg-terra text-[#FAF6F0]'}">🔒 强制执行</button>`}
-                  ${task.cat === '练声' ? `
-                    <button onclick="switchTab('vocal'); switchVocalSubTab('train')" class="px-2.5 py-1.5 rounded-xl bg-plumSoft text-plum text-xs font-bold">🎤 专业练声</button>
-                    <button onclick="switchTab('vocal'); switchVocalSubTab('ear')" class="px-2.5 py-1.5 rounded-xl bg-sageSoft text-sage text-xs font-bold">🎧 刷练耳</button>
-                    <button onclick="openRescue3MinModal()" class="px-2.5 py-1.5 rounded-xl bg-amberSoft text-terra text-xs font-bold">🪫 3分钟救场</button>
-                  ` : ''}
-                  <label class="px-3 py-1.5 rounded-xl bg-apricot border border-line text-xs font-semibold text-ink cursor-pointer">📸 拍照打卡<input type="file" accept="image/*,video/*" class="hidden" onchange="quickTaskPhotoCheckin(event, '${task.id}', '${task.cat}', '${escapeHtml(dTitle).replace(/'/g, '')}')" /></label>
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
     }
 
     // ---- 专注锁定逻辑 ----
-    let lockState = { active: false, taskId: null, videoId: null, videoUrl: null, title: '', desc: '', cat: '练声', total: 180, left: 180, running: false, proof: false, videoDone: false, handle: null };
-    function openLockMode(taskId = null) {
-      const done = state.currentDay.completedTaskIds || [];
-      const task = taskId ? DAILY_TASKS.find(t => t.id === taskId) : (DAILY_TASKS.find(t => !done.includes(t.id)) || DAILY_TASKS[0]);
-      if (!task) return; if (task.isSleep) { openForcedSleepModal(true); return; }
-      const isLow = state.currentDay.energy === 'low' && task.lowTitle;
-      launchCustomLock({ taskId: task.id, title: `${task.icon} ${isLow ? task.lowTitle : task.title}`, desc: isLow ? task.lowDesc : task.desc, dur: task.dur[state.currentDay.energy] || 180, cat: task.cat });
+    let lockState = { active: false, videoId: null, videoUrl: null, title: '', desc: '', cat: '练声', total: 180, left: 180, running: false, proof: false, videoDone: false, handle: null };
+    function openLockMode() {
+      launchCustomLock({ title: '🔒 锁屏干活', desc: '专心做手头的事，倒计时结束后即可解锁。' });
     }
-    function launchCustomLock({ taskId = null, videoObj = null, title, desc, dur = 180, cat = '练声' }) {
+    function launchCustomLock({ videoObj = null, title, desc, dur = 180, cat = '练声' }) {
       clearInterval(lockState.handle); if (lockState.videoUrl) URL.revokeObjectURL(lockState.videoUrl);
-      lockState = { active: true, taskId, videoId: videoObj ? videoObj.id : null, videoUrl: null, title, desc, cat, total: dur, left: dur, running: false, proof: false, videoDone: false, handle: null };
+      lockState = { active: true, videoId: videoObj ? videoObj.id : null, videoUrl: null, title, desc, cat, total: dur, left: dur, running: false, proof: false, videoDone: false, handle: null };
       document.getElementById('lock-title').textContent = title;
       document.getElementById('lock-desc').textContent = desc;
       document.getElementById('lock-energy-pill').textContent = ENERGY_CONFIG[state.currentDay.energy].label;
@@ -4821,7 +4706,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       lockState.proof = true; updateLockUI(); e.target.value = ''; showToast('📸 验真已入墙，可解锁！', 'success');
     }
     async function completeLockTask() {
-      if (lockState.taskId && !state.currentDay.completedTaskIds.includes(lockState.taskId)) { state.currentDay.completedTaskIds.push(lockState.taskId); saveState(); }
       if (lockState.videoId) await incrementVideoPlayCount(lockState.videoId);
       exitLockCleanup(); playQuickFeedbackChime('success'); renderScheduleTab(); if (currentTab === 'videos') renderVideosTab();
       showToast('🏆 又一次打败了躺平冲动！', 'success');
@@ -5426,7 +5310,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       catch (e) { showToast('本地存储失败', 'warn'); return false; }
     }
     async function handleWallFileUpload(e) { const f = e.target.files?.[0]; if (!f) return; const tag = document.getElementById('wall-upload-tag').value, noteEl = document.getElementById('wall-upload-note'); await saveMediaEntry(f, tag, noteEl.value.trim() || `${tag}打卡 ✨`); noteEl.value = ''; e.target.value = ''; renderMediaWall(); }
-    async function quickTaskPhotoCheckin(e, taskId, cat, title) { const f = e.target.files?.[0]; if (!f) return; await saveMediaEntry(f, mapCatToWallTag(cat), `完成：${title}`); if (!state.currentDay.completedTaskIds.includes(taskId)) { state.currentDay.completedTaskIds.push(taskId); saveState(); renderScheduleTab(); } e.target.value = ''; showToast('📸 已入墙并自动勾选！', 'success'); }
 
     // 离开录制页先停止采集，再决定是否留下已录的片段。
     const captureRequests = new Map();
@@ -5640,8 +5523,8 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       if (!state.historyArchive.length) box.innerHTML = `<div class="text-center text-xs text-muted py-8">还没有历史归档，今晚点睡觉、明早点「我起床了」就会自动封存第一份战绩啦！</div>`;
       else box.innerHTML = state.historyArchive.map(h => `
         <div class="p-4 rounded-2xl bg-apricot/60 border border-line space-y-2">
-          <div class="flex items-center justify-between"><span class="font-bold text-sm text-ink">${h.dayKey}</span><span class="px-2 py-0.5 rounded-full bg-sageSoft text-sage text-xs font-bold">完成 ${h.completionPct}%</span></div>
-          <div class="flex flex-wrap gap-3 text-xs text-muted"><span>💧 喝水：${h.waterCups}/8 杯</span><span>🌙 入睡：${h.sleepStartedAt}</span><span>✅ 行动：${h.doneCount}/${h.totalCount} 项</span></div>
+          <div class="flex items-center justify-between"><span class="font-bold text-sm text-ink">${h.dayKey}</span>${h.totalCount ? `<span class="px-2 py-0.5 rounded-full bg-sageSoft text-sage text-xs font-bold">完成 ${h.completionPct}%</span>` : ''}</div>
+          <div class="flex flex-wrap gap-3 text-xs text-muted"><span>💧 喝水：${h.waterCups}/8 杯</span><span>🌙 入睡：${h.sleepStartedAt}</span>${h.totalCount ? `<span>✅ 行动：${h.doneCount}/${h.totalCount} 项</span>` : ''}</div>
           ${h.midnightUnlockLogs?.length ? `<div class="bg-terra/10 border border-terra/30 rounded-xl p-2.5 text-[11px] space-y-1"><div class="font-bold text-terra">🚨 深夜破戒账本（${h.midnightUnlockLogs.length}次）：</div>${h.midnightUnlockLogs.map(u => `<div>· ${u.time} [${escapeHtml(u.reason)}] ${escapeHtml(u.detail)} (${u.durMin}分钟)</div>`).join('')}</div>` : `<div class="text-[11px] text-sage font-semibold">✨ 一夜安睡零深夜解锁！</div>`}
         </div>
       `).join('');
@@ -9758,7 +9641,6 @@ let owner = null, pending = false, disposed = false, scoring = false;
       VL.store.addSession({ kind:'practice', ex:session.ex.id, seconds:session.seconds, minutes:Math.max(1,Math.round(session.seconds/60)) });
       renderStageProgress();
       playQuickFeedbackChime('success');
-      autoCompleteTodayVocalTask(session.ex.name);
       return true;
     }
     function openVlExerciseModal(exOrId, fromChain = false) {
@@ -10422,7 +10304,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
       vlRunLeaveHooks();
       clearInterval(lockState.handle);
       if (lockState.videoUrl) { URL.revokeObjectURL(lockState.videoUrl); lockState.videoUrl = null; }
-      lockState = { active: true, taskId: null, videoId: null, videoUrl: null, earMode: true, earDone: false, title: '🎧 锁屏视唱练耳挑战', desc: '完成一轮视唱练耳测试后自动解锁，中途想逃跑得熬过 20 秒认输拦截！', cat: '练声', total: 180, left: 180, running: false, proof: false, videoDone: false, handle: null };
+      lockState = { active: true, videoId: null, videoUrl: null, earMode: true, earDone: false, title: '🎧 锁屏视唱练耳挑战', desc: '完成一轮视唱练耳测试后自动解锁，中途想逃跑得熬过 20 秒认输拦截！', cat: '练声', total: 180, left: 180, running: false, proof: false, videoDone: false, handle: null };
       document.getElementById('lock-title').textContent = lockState.title;
       document.getElementById('lock-desc').textContent = lockState.desc;
       document.getElementById('lock-energy-pill').textContent = ENERGY_CONFIG[state.currentDay.energy].label;
@@ -10439,7 +10321,6 @@ let owner = null, pending = false, disposed = false, scoring = false;
     }
 
     window.onVlEarRoundFinished = (right, total, score) => {
-      autoCompleteTodayVocalTask('视唱练耳');
       if (lockState.active && lockState.earMode) {
         lockState.earDone = true;
         lockState.proof = true;
@@ -10664,7 +10545,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
 
 
     /**************************************************************************
-     * 16. v4.1 体验增强：自动勾首页任务、3分钟低电量一键救场、防息屏 Wake Lock
+     * 16. v4.1 体验增强：3分钟低电量一键救场、防息屏 Wake Lock
      **************************************************************************/
     const _wakeReasons = new Set();
     let _wakeSentinel = null;
@@ -10686,17 +10567,6 @@ let owner = null, pending = false, disposed = false, scoring = false;
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && _wakeReasons.size > 0) _syncWakeLock();
     });
-
-    function autoCompleteTodayVocalTask(sourceName) {
-      const done = state.currentDay.completedTaskIds || [];
-      const target = DAILY_TASKS.find(t => !done.includes(t.id) && (t.cat === '练声' || (t.title && t.title.includes('哼鸣'))));
-      if (!target) return;
-      done.push(target.id);
-      state.currentDay.completedTaskIds = done;
-      saveState();
-      renderScheduleTab();
-      showToast(`✨ 已顺手勾掉首页今日任务：「${target.title.slice(0, 14)}」`, 'success');
-    }
 
     // ---- 3分钟低电量一键救场连播 ----
     const RESCUE_3MIN_STEPS = [
@@ -10793,7 +10663,6 @@ let owner = null, pending = false, disposed = false, scoring = false;
       VL.store.addSession({ kind: 'warmup', ex: 'rescue-3min', minutes: 3 });
       playQuickFeedbackChime('success');
       closeRescue3MinModal();
-      autoCompleteTodayVocalTask('3分钟低电量救场');
       showToast('🎉 3分钟低电量救场完成！今天成功打破进度 0！', 'success');
     }
 
@@ -11891,7 +11760,6 @@ let owner = null, pending = false, disposed = false, scoring = false;
         sp.completedDays.push(day);
         saveState();
         playQuickFeedbackChime('success');
-        autoCompleteTodayVocalTask(`28天计划 Day ${day}`);
         showToast(`🎉 Day ${day} 通关打卡成功！已解锁下一天！`, 'success');
         viewingStudyDay = getNextStudyDayNum();
       } else {
@@ -16062,22 +15930,11 @@ function action(ex,block,inChain){
       return last;
     }catch{return null}
   }
-  function credit(){
-    const day=state.currentDay;
-    const tasks=DAILY_TASKS.filter(t=>t.cat==='练声'||t.title?.includes('哼鸣'));
-    if(!tasks.length||tasks.some(t=>day.completedTaskIds.includes(t.id)))return;
-    if(day.dayKey!==getCalendarDateStr()&&day.sleepState==='sleeping')return;
-    autoCompleteTodayVocalTask('音乐练习');
-  }
   function noteEvent(kind,raw){
     if(!room)return;
     const e=JSON.parse(JSON.stringify(raw));
-    if(kind==='lesson'){refresh();return}
-    if(kind==='answer'){
-      if(Number.isFinite(e.value)||e.value==='yes')credit();
-      refresh();return;
-    }
-    if(kind==='guide'){credit();return}
+    if(kind==='lesson'||kind==='answer'){refresh();return}
+    if(kind==='guide')return;
     if(!Number.isFinite(e.at))return;
     const v=VL.store.state;
     if(kind==='results'&&['sing','pitch'].includes(e.type)){
@@ -16085,7 +15942,7 @@ function action(ex,block,inChain){
       if(e.type==='pitch'&&!Number.isFinite(e.avgAbs))return;
       if(v.results.some(r=>r.at===e.at&&r.type===e.type&&r.ex===e.ex&&r.source==='workshop'))return;
       v.results.push({...e,source:'workshop'});
-      if(saveState()&&e.type==='sing')credit();
+      saveState();
       room.changed=true;
     }
     if(kind==='sessions'&&Object.hasOwn(content.links,e.ex)&&!block(e.ex)){
@@ -16093,7 +15950,7 @@ function action(ex,block,inChain){
       if(!Number.isFinite(seconds)||!e.seconds)return;
       if(v.sessions.some(s=>s.at===e.at&&s.ex===e.ex&&s.source==='workshop'))return;
       v.sessions.push({...e,seconds,minutes:Math.max(1,Math.round(seconds/60)),source:'workshop'});
-      if(saveState())credit();
+      saveState();
       room.changed=true;
       if(vlExerciseSession?.ex?.id===e.ex){
         vlExerciseSession.done=true;
