@@ -15712,6 +15712,7 @@ function renderLessonFeedback(st) {
   <dialog id="studio-local" aria-labelledby="studio-local-title" class="uw-tools">
     <div class="uw-inner">
       <header><strong id="studio-local-title">个人素材</strong><button id="studio-dismiss" type="button" aria-label="关闭导入" autofocus>关闭</button></header>
+    <button type="button" id="studio-space-import">声乐空间 · 导入精选包 / 文件夹</button>
       <p>选取原来的 <b>drum_v3.html</b>，只读取课程音频与扩展作词资料。文件留在这台设备上，无需上传。</p>
       <div class="uw-local-status">
         <div><b>94 段课程原声</b><span id="studio-voice-status">未导入</span></div>
@@ -15945,7 +15946,7 @@ function refresh(){
   const done=count===28, cap=done?'已完成 28 天':'第 '+(i+1)+' / 28 天';
   el('today').innerHTML=`<button type="button" class="uw-short" data-studio="${day}">${icon('note')}<span>
     <b>今日小课 · ${esc(d.name)}</b><small>${cap}　${done?'随时回顾':count+' 课已完成'}</small></span><em>${done?'去复习':'去练习'} ›</em></button>`;
-  const normal=[resume,['library','2,240 道声乐题'],['skills','112 个技巧主题'],['rnb','R&B 带词练习'],['problems','哪里唱不顺'],['real','真人练声'],['voice','真人听辨'],['journal','练后复盘']];
+  const normal=[resume,['space','声乐空间'],['space:local','离线导入'],['library','2,240 道声乐题'],['skills','112 个技巧主题'],['rnb','R&B 带词练习'],['problems','哪里唱不顺'],['real','真人练声'],['voice','真人听辨'],['journal','练后复盘']];
   const all=normal.concat([['daily','专项计划'],['review','待复习'],['file','练习档案'],['local','个人素材','text']]);
   const choices={
     plan:['学习路线 · '+cap,d.name,d.job,[day,done?'回顾小课':'开始小课'],[['route','28 天小课'],['daily','专项计划'],['review','待复习'],['journal','复盘笔记'],['vocal','今日推荐'],['file','练习档案']]],
@@ -15957,7 +15958,7 @@ function refresh(){
     warmup:['今日小课 · '+cap,d.name,d.job,[day,done?'回顾小课':'开始小课'],normal.concat([['vocal','全部训练'],['local','个人素材','text']])]
   };
   const [k,t,p,primary,extra]=choices[activeVocalSubTab]||choices.warmup;
-  el('vocal').innerHTML=board(k,t,p,primary,row(extra));
+  el('vocal').innerHTML=board(k,t,p,primary,row(extra.some(x=>x?.[0]==='space')?extra:[['space','声乐空间'],...extra]));
   el('band').innerHTML=board('跟着库乐队课程做一遍','演奏与创作','',null,
      '<div class="uw-grid">'+tile('drums','打击乐','1,000 关 · 跟打','sky')+tile('melody','四种乐器','4,000 关 · 读谱','peach')+
         tile('hum','哼唱扒谱','配和弦 · 练唱','mint')+tile('arrange','编曲室','多轨 · 混音导出','lilac')+'</div>'+
@@ -15974,7 +15975,7 @@ function action(ex,block,inChain){
   node.innerHTML=board('跟着练 · '+ex.name,block?'先看分步讲解':'从动作到乐句',data.lesson,
     ['steps:'+ex.id,'分步详解'],row([
       !block&&['guide:'+ex.id,'完整引导'],!block&&['action:'+ex.id,'示范与跟练'],
-      !block&&['match:'+ex.id,other],data.clips&&['sample:'+ex.id,'真人示范']
+      !block&&['match:'+ex.id,other],['space:listen:'+ex.id,'本机课程'],data.clips&&['sample:'+ex.id,'真人示范']
     ]));
 }
 
@@ -16082,6 +16083,11 @@ function action(ex,block,inChain){
       notebook:()=>owner.text,keepText:live(keepText),
       sample:live(localClip),hasAudio:()=>!!bank,
       hasWords:()=>hasPack,loadWords:live(localWords),materials:live(materials),
+    space:live(config=>{
+      if(owner.api?.recording()||owner.api?.busy()){showToast('请先结束录制或文件操作。','info');return}
+      owner.api?.pause();
+      VoiceSpace.open({...config,child:true,get:prefs,jump:live((k,a)=>win.drumVocalSpaceJump(k,a))});
+    }),bandConfig:i=>window.VoiceSpace?.band(i),
       options:live(options),event:live(noteEvent),
       title:live(title=>{if(title)el('name').textContent=title}),
       ready:live(api=>{owner.api=api;lastContext=currentContext();clearTimeout(owner.timer);el('busy').hidden=true;owner.frame.focus()}),
@@ -16110,6 +16116,11 @@ function action(ex,block,inChain){
     return true;
   }
   async function show(path){
+  if(path==='space'||path?.startsWith('space:')){
+    if(!room&&!stopHost())return;
+    const [,p='listen',skill='']=path.split(':');
+    VoiceSpace.open({page:p,skill,label:skill?_findVlExById(skill)?.name:'',blocked:!!block(skill),lock:!!skill&&!!block(skill),lockedPage:!!skill});return
+  }
     if(path==='local'){materials();return}
     if(room||!path)return;
     let [kind,arg='']=path.split(':'),text='';
@@ -16162,8 +16173,9 @@ function action(ex,block,inChain){
       if(room===owner)el('busy').textContent='暂时无法打开此练习，请返回后重试。';
     }
   }
-  function pause(){room?.api?.pause?.()}
+  function pause(){if(window.VoiceSpace?.active()){VoiceSpace.stop();VoiceSpace.leave()}room?.api?.pause?.()}
   function close(force=false){
+  if(window.VoiceSpace?.active()&&room)VoiceSpace.leave();
     if(!room)return;
     const owner=room,api=owner.api;
     if(!force&&api?.busy()){showToast('文件正在处理，请稍等。','info');return}
@@ -16183,6 +16195,7 @@ function action(ex,block,inChain){
     if(owner.origin?.isConnected)owner.origin.focus({preventScroll:true});
   }
   function back(){
+  if(window.VoiceSpace?.active()){VoiceSpace.leave();return true}
     if(el('local').open){
       if(!importBusy)el('local').close();return true;
     }
@@ -16190,12 +16203,18 @@ function action(ex,block,inChain){
     if(!room.api?.goBack())close();
     return true;
   }
+el('space-import').onclick=()=>{
+ if(importBusy)return;
+ el('local').close();
+ VoiceSpace.open({page:'local',lockedPage:!!room,child:!!room,lock:true})
+};
   el('return').onclick=()=>close();
   document.addEventListener('click',e=>{
     const button=e.target.closest('.uw-tools [data-studio]');
     if(button&&button.isConnected&&!button.disabled){e.preventDefault();show(button.dataset.studio)}
   });
   window.addEventListener('keydown',e=>{
+    if(window.VoiceSpace?.active())return;
     if(room&&e.key==='Escape'&&!el('local').open){e.preventDefault();back()}
   });
   window.addEventListener('storage',e=>{
@@ -16208,6 +16227,521 @@ function action(ex,block,inChain){
 })();
 
   </script>
+<style>
+#vs-school{width:min(756px,96vw);max-width:96vw;color:var(--ink,#183b33);background:#f6faf7;border:1px solid #cfdfd5;border-radius:22px;box-shadow:0 16px 60px #19362d29;max-height:93vh;max-height:93dvh;padding:0;margin:auto;overscroll-behavior:contain;font-size:15px;line-height:1.65;color:#183b33}
+#vs-school::backdrop{background:#142c286b;backdrop-filter:blur(3px)}
+#vs-school header{display:flex;justify-content:space-between;align-items:center;padding:12px 17px;background:#e2f5ec;position:sticky;top:0;z-index:2}
+#vs-school h2{font-size:18px;font-weight:750}
+#vs-school button,#vs-school select,#vs-school input:not([type=range]){border:1px solid #cadfd4;background:white;border-radius:12px;font-size:14px;padding:9px 12px;font-weight:600;min-height:42px;color:#1c463a;max-width:100%;white-space:normal;cursor:pointer}
+#vs-school button:focus-visible,#vs-school select:focus-visible{outline:3px solid #689f90}
+#vs-school button:disabled{opacity:.55;cursor:default}
+#vs-school button.vs-on{border-color:#90d8b9;background:#ace6ce;color:#0c4336}
+#vs-school button.vs-no{background:#fff1ec;color:#a03420}
+#vs-school .vs-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+#vs-school .vs-card{padding:15px;border-radius:16px;border:1px solid #dde8df;background:white;display:grid;gap:10px;min-width:0}
+#vs-school h3{font-size:18px;font-weight:700;line-height:1.45}
+#vs-school small,#vs-school #vs-status{display:block;color:#46665d;font-size:13px}
+#vs-school .vs-frame{display:grid;gap:11px;padding:14px;grid-template-columns:minmax(0,1fr)}
+#vs-school .vs-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,256px),1fr));gap:9px}
+#vs-school summary{font-weight:700;cursor:pointer;padding:6px}
+#vs-school .vs-pad{padding:12px;background:#eef5ff;border-radius:13px}
+#vs-school .vs-rose{padding:11px;background:#fff1eb;color:#852d21;border-radius:13px}
+#vs-school output{font-variant-numeric:tabular-nums}
+#vs-school video{width:100%;max-height:42vh;background:#142622;border-radius:14px;object-fit:contain}
+#vs-school video.vs-blind{height:1px;opacity:0;pointer-events:none}
+#vs-school audio,#vs-school input[type=range]{width:100%;accent-color:#29765a}
+#vs-school [hidden]{display:none!important}
+#vs-school #vs-status:not(:empty){padding:6px 10px;border-radius:10px;background:#ffefd6;color:#713910}
+#vs-school #vs-sub{max-width:100%;overflow-wrap:anywhere}
+#vs-school .vs-title{font-size:12px;font-weight:700;letter-spacing:.05em;color:#32624e}
+#vs-school .vs-card button{text-align:left}
+#vs-school #vs-progress{position:sticky;bottom:0;background:#f6faf7}
+#vs-school #vs-progress:empty{display:none}
+@media(max-width:490px){#vs-school .vs-frame{padding:9px}#vs-school .vs-card{padding:12px}#vs-school button{padding:8px 10px}#vs-school .vs-row{gap:6px}}
+</style>
+<dialog id="vs-school" aria-labelledby="vs-title">
+<header><h2 id="vs-title">声乐空间</h2><button type="button" data-vs="close">返回原页</button></header>
+<div class="vs-frame">
+<nav class="vs-row" id="vs-menu" aria-label="课程分类"></nav>
+<div id="vs-sub"></div>
+<div id="vs-status" role="status"></div>
+<div id="vs-view" class="vs-frame" style="padding:0"></div>
+<div id="vs-progress" role="status"></div>
+<input type="file" id="vs-folder" webkitdirectory multiple hidden>
+<input type="file" id="vs-files" multiple hidden>
+</div></dialog>
+<script>
+window.VoiceSpace=(()=>{
+'use strict';
+const {segments:items,files}={"files":{"2":"a0b20ef77550c5810ef3246293147b7a4991782c05d144cd0b12e9909a3f6268","6":"d46a1416ec51d58b9b7925978ea62b8373c0f70c52c632dca278d141c31bad90","7":"4eb516e238b48e7ead82fc146577ebb89ad65f681578da3b112301608e31abe7","8":"d5080bc08d64531e11044182612b8c831bb5639bf5e26f8ac4ca986b12a209b1","11":"64aa23de34d8f5ed95c9eda01042b9876a48cdfb3eaea5f48ff21373655a67d9","12":"006bc776a8536529ab2416df82805939eda6c10d63bac6a6c8ebfc26c26e1e0f","17":"1e0e86e784878180387ecc21daed7648e4e566019273c6bdfb7d3c9443192555","20":"992a45a016c41f529125b41f8a3eea188e052c035465d23e18dfbc03483df741","27":"7132edff11321336ac9af8e5ad3ccdde38234e44dea3ac8a11e37e029852ea40","33":"41ec109bb7dd231e0ead5df5d2b257e6f0b97989b0ab32a5cb8aecacfab83bab","35":"31c3cb5b1298b67aeebd5ddd6542102a6f6e9418b046c29197e7610e9ed36a9c","39":"647eb9f4db0fa975a008d22924407030e5eae27207db043dcb6342d00bd9036a","40":"8611bf073e915d75da3665170cf3ccccee96ab9589c9b6816da9b1f807f99696","41":"55fe93b541c53e18c22cd602f4cb245651186fce6166b3f594cad417fc640d1b","48":"576ce6d365c8d46aa6904190ba258e1af42f64cbb3b73853e8b3e23a195d0150","52":"57cca644d609d8bfe145d1d444de6875ca9b342898a4be40a8eefacce59bb1eb","58":"3a9a5951026adb6fe09badb1af40fa183eba2f362841f470f3882f0e88f5711c","60":"9f1a29c1821fce8aeb623c8ba8ef438ec0759f09a6fe6637777ed86058140d04","63":"3d9735d385c14e007e8bf5e7d1f2e82bb9551720a433b66c9edf2dd929513ecd","69":"3274cd8d16f727868b2d4dc2774e8100725cca5b7c4dc888c82902fdc7e9ad9f","74":"9b720a798fe539c283bb0bc727077909b3c873ae5d6a777681860d42ca97cd21","79":"4d98a44d0da3e0ecb59ee199c30f528f0aec1a6175c76963e6004db2a7d6f849","113":"c192e79500b6275a3c8da18df0945b8ee00bd5e51f63acbdce1db1a31932ad06","120":"86e5597a52aecb1a306360e0e3fe7238518de7e53ff1ac298f32d350c04bc0d2","127":"672ab8789e11de8b0286c42d37332020dee89055d0aa661970af9dfb81a55210","131":"bfae318803d184587d32098c50c966942f68aad5d04390c53ca5b6b365c76dc0","132":"11798ed77c8f0356f14e1bad55093d082db0d842f6b4cbce69f3cc29f6f57942","141":"33d5fb83ae43d398eb92d61775e596b30023623e3a8a985afe7c7ca99940cd1e","149":"efbc841e827fce370d71a9af6fddc03e3b0a3fac88f39fb8f578d746320b6495","155":"8a73ecd704bc0e936399b57ff34a2a0d60f99e05d2b5ce4aa6b21ad71cce4e7a","159":"3008b91e6ef30f04abe680a84890696ba7effac08fdee425a2266ba3010fc428","166":"f068a91a0af5a775190fa4aaaccc12b7cfb50a254a71f23a6370d9b8d0b33a03","170":"03789a4b59d03126bf0f4618310612cd9cd7a4df835f1cb24bcc7f2c98751c4b","186":"9fade406693f9a3368c3da8f5657e2df9320afc01fc77def3328143934dda935","191":"a8f74c4f99ce41132efb2566634802da0be636aeba1c3ca4c0e340c534d5da1d","192":"21de20f5303b17f404b8cd498bac033f8f31cb3151745d995800c221bd8c5c46","195":"4b4ba0e9266f0f25d71ba13962fd185b58b7f787e1eb04b7145acb3178c36e71","198":"890df35bdfb1b27fca3b22554a539a3e8a4c640a68e41a258b86a006a9035942","200":"be8868bf80979cd70e9e00db62b75218766697130a9b2e9df7a2cd22ea155539","201":"7769f700bf055842e9c33caffacfaf79e31bdefe491e31cc75ea7eafd65efb11","209":"820de996fa27da1ccf39f54412b42e8deb9bf0576617e5142e1b6c1429ff9eea","211":"d0be6b3ca9ff75aa4b119348d8c38ac6b6ae2f289ac55fa51215d793e24445e3","217":"078b06c6e92c22ba56524c30fc36dcc0eeaf5b6d4bc45fad7b2bdfe0d8732c6e","222":"9a49eef081671b654eeac294c9c964e6d1b998363428136570b51eb887d36f3d","228":"781c17a84098b0040192052116fa71d602085c31d01013de97a4819af5497c99","229":"05fd1479bd1cb996f9f38adece23ffb5382f256c066d381eabce789ac3251e4e","230":"0b8231974435dc5438f843f0dbde68692189d99c7c48a3c1f34c781b26c82646","231":"12d75ec8333c67aa5ed3be05a070ff931adde031dd8a2196568e318e8889428b","233":"ad7a88755085982022186be1a0dabdc0663a81d161fed07c3b83e3772b4cb618"},"segments":[{"key":"a0b20ef77550-1006","id":2,"s":10.06,"e":19.1,"kind":"练","title":"轻哼的连续感","tip":"闭口哼唱，听音高怎样连起来","size":773786,"sha":"b57822f10f9a2611192fbab098826d232f22e9c514cf496df81e3763d5f188f7"},{"key":"d46a1416ec51-4284","id":6,"s":42.84,"e":47.85,"kind":"练","title":"吸管入水吹泡","tip":"听气泡声下的滑音，分辨方向变化时气泡是否仍然连续","size":381828,"sha":"535143d32c7f8c2de3cd429469a1f956e235916c0bace3079b22f787b03f1724"},{"key":"4eb516e238b4-1078","id":7,"s":10.78,"e":14.12,"kind":"练","title":"哼鸣的集中感","tip":"听闭唇时仍清晰的起音，再去盲听里比较另一遍","size":230853,"sha":"5b18fd99407b458141da097fde1d454e5bde8197c357e9d934484ae808fd6a9d"},{"key":"d5080bc08d64-370","id":8,"s":3.7,"e":9.87,"kind":"听","title":"颗粒音转wo","tip":"听从颗粒感转为连续的 wo，别模仿压低的音色","size":317863,"sha":"2e70da347102aa25f1df3cf9845f3d2e79e29a4a85cb132e57e72e0855212390"},{"key":"64aa23de34d8-4832","id":11,"s":48.32,"e":50.46,"kind":"练","title":"下巴与元音","tip":"听元音来回变换，观察下巴是否跟着大幅上下动","size":189492,"sha":"2407e2d9e621907850032eb49b5152706b7450cb972614051e3443ad32c23b3d"},{"key":"006bc776a853-3500","id":12,"s":35,"e":39.66,"kind":"练","title":"气混短句","tip":"钢琴给音后轻轻起声，听每个音头和最后的收束","size":317766,"sha":"d2c6ad1c52f277b492796603ee7e3ac3198203c406f6badbe74ca70df60827ff"},{"key":"1e0e86e78487-6863","id":17,"s":68.63,"e":73.59,"kind":"听","title":"滑音往返","tip":"听 i 元音从低向高再回来，留意中间是否断开","size":367113,"sha":"bfcc1e19aab705aba66cd409481a08f07f114d76eb143045c228667baf74af0a"},{"key":"992a45a016c4-21134","id":20,"s":211.34,"e":221.48,"kind":"练","title":"数数控气","tip":"吸气后连续数数，听数字之间的连接，不追求一口气的个数","size":584447,"sha":"9070b6d3f105b1f414ec802a3fe1f4790e672b815a9c69b1cdf6eac1cb0639da"},{"key":"7132edff1132-8777","id":27,"s":87.77,"e":96.47,"kind":"听","title":"戏腔滑音","tip":"听亮音怎样转弯并落到延长音，作为音色片段","size":766073,"sha":"825ea22b033ecc20df182a2e3448751d6ed66903894c41657445acb7504a7f8d"},{"key":"41ec109bb7dd-3300","id":33,"s":33,"e":38.94,"kind":"听","title":"说到唱的i","tip":"从说 i 到唱 i，听延长时音色有没有突然改变","size":383980,"sha":"9040f2a70c195df2d40c57db6e1e737a4506d6070ce21a6f71b0787430679edb"},{"key":"647eb9f4db0f-2936","id":39,"s":29.36,"e":35.48,"kind":"句","title":"英文连读","tip":"听从较高的起点落下来时怎样连字，留意尾音的轻重","size":518231,"sha":"ad00ebfec83161787a3f1a0e46d77d4018bbbbdd6c91ad36d0f1e56da969ae0c"},{"key":"8611bf073e91-3123","id":40,"s":31.23,"e":35.91,"kind":"听","title":"语气与重音","tip":"听前后两次说话的重音和速度变化，分辨有起伏和赶字的语气","size":304077,"sha":"d4998a684c1fae01807d77de85abdf8daa1c6e15b3bb309c4b4403c36f148071"},{"key":"55fe93b541c5-2460","id":41,"s":24.6,"e":30.02,"kind":"听","title":"明亮的Ei","tip":"只听钢琴之后 Ei 的亮度，不把响度当成强混标准","size":534884,"sha":"40e2130a79646122d65d21ef5e685316c51e0451eef1905a88b7651437554f6b"},{"key":"576ce6d365c8-2767","id":48,"s":27.67,"e":31.7,"kind":"练","title":"哼鸣开口","tip":"先哼再开口，听元音出现时音高是否留住","size":209590,"sha":"726a4760257e47cdaa37871b72afcfb061810bd0131b7418579993ea0dc367ec"},{"key":"57cca644d609-105","id":52,"s":1.05,"e":6.04,"kind":"句","title":"同句偏气混","tip":"听开头轻声带出的气息，三种版本只作耳朵比较","size":521583,"sha":"68df3677bb41bed6bb10271b558a00ad478faa888e3d9f21e1834e2174a6dc11"},{"key":"3a9a5951026a-3621","id":58,"s":36.21,"e":39.87,"kind":"练","title":"轻声弧线","tip":"听柔和的 wu 怎样连成弧线，末尾不突然变响","size":243597,"sha":"0f29a076c04eb96e254feb72747928c54a65d49f5c9122f42a9f2f4328bc0bb1"},{"key":"9f1a29c1821f-1225","id":60,"s":12.25,"e":15.69,"kind":"句","title":"换气后的起音","tip":"听换气后的第一个字，分辨气流和元音出现的先后","size":315707,"sha":"9a669fd8bd081e4cd59f5a968bc102b7fb0e56c54019f06ece2449eae0f1ad40"},{"key":"3d9735d385c1-4866","id":63,"s":48.66,"e":51.91,"kind":"句","title":"中低音延长","tip":"听中低音区的字怎样连到延长音，注意尾音轻收","size":220765,"sha":"284ff1672fccc9ad1bc7697416e47d60b9d16f067a157fb1e5b83e9249ad82a3"},{"key":"3274cd8d16f7-1900","id":69,"s":19,"e":21.16,"kind":"练","title":"快速短音","tip":"听短短的 mum 怎样串成一轮，留意每个音的间距","size":195212,"sha":"c9da78d58f7c4a5d1e4dd6fd27cac8d97bad4abfc3851ac28cb7813ebcb5971b"},{"key":"9b720a798fe5-3767","id":74,"s":37.67,"e":44.29,"kind":"句","title":"哼鸣带进歌词","tip":"从哼音过渡到带字乐句，听开口前后声音是否连贯","size":418531,"sha":"9d01df7d57059181e0e9d497c9d4eaea693261dd7b4391e22f3036f5172eb150"},{"key":"4d98a44d0da3-3686","id":79,"s":36.86,"e":39.86,"kind":"练","title":"嗯呜啊的转换","tip":"只听第一组，分辨每次发音开头的轮廓","size":176084,"sha":"375668a5ca9c5716885141dcbcf0686ef9dcaef479b08ec9510b14230ee5a93d"},{"key":"c192e79500b6-5350","id":113,"s":53.5,"e":61.66,"kind":"反","title":"挤压感反例","tip":"老师明确指出这一次唱得挤，只听字音越来越重的变化，不模仿","size":575804,"sha":"12eb645b3de4ce3497b14c3129d301cc9f1fcc2c93f08b7572a35a366f5c01d7"},{"key":"86e5597a52ae-4061","id":120,"s":40.61,"e":45.55,"kind":"练","title":"转音分组","tip":"听短促的 wi 如何换成较圆的 mo，先辨音群再听收尾","size":400899,"sha":"7272b962f82954b5fda3a1d1f9c47525424c835c151bcc29f12b7163a8f5d200"},{"key":"672ab8789e11-4576","id":127,"s":45.76,"e":50.83,"kind":"听","title":"中声区的密度","tip":"听两组 mum 由短到长，比较第二组收尾的厚度","size":379216,"sha":"18c536e7104a0f73c2932bfda69a086f9bfd3420618e2cebac00613d7e3e118f"},{"key":"bfae318803d1-4547","id":131,"s":45.47,"e":49.72,"kind":"练","title":"轻短音阶","tip":"钢琴和 fu 同步上行再下来，听最后一个音的时值","size":225414,"sha":"d07adf42f13a2ede8c19fb62caf1b81155665929b5700c0bf22b67b40ba0eaa2"},{"key":"11798ed77c8f-6718","id":132,"s":67.18,"e":71.08,"kind":"听","title":"快速绕回","tip":"听单元音快速上行回落，注意高点后如何收轻","size":320140,"sha":"871d8de2c71c026b306de2c37b9d5a51506304497f5f65b1a0ef3a12af58305b"},{"key":"33d5fb83ae43-9802","id":141,"s":98.02,"e":103.58,"kind":"听","title":"跨区母音衔接","tip":"听两轮 wu 到啊再回 wu 的衔接，不追高点","size":330858,"sha":"0d826aac71acdab187e97ac96b4291e3dc03096bcb12d036f8d953fe0eaebd91"},{"key":"efbc841e827f-3758","id":149,"s":37.58,"e":40.94,"kind":"反","title":"上行突然加重","tip":"听由低到高时突然加重的字，老师明确指出挤，只做反例","size":334200,"sha":"87345a1cb94112aa8bfe88b30168c122f77ae79314699f616b11fbd3a08ebb1d"},{"key":"8a73ecd704bc-3181","id":155,"s":31.81,"e":35.8,"kind":"练","title":"下行哼音","tip":"听钢琴给出的下行方向，注意哼音一阶一阶落下","size":327134,"sha":"12b33275dca00be85a71512859f3ce3892fecad60cbc9bbe3a4afd3668533787"},{"key":"3008b91e6ef3-2897","id":159,"s":28.97,"e":31.48,"kind":"练","title":"自然问句","tip":"听日常问句的语调弧线，再和刻意紧张的读法比较","size":164927,"sha":"278bd0dc186d0364736447aea632850799cdd218d233813f345a3bf2d7f9e65f"},{"key":"f068a91a0af5-3269","id":166,"s":32.69,"e":37.8,"kind":"练","title":"短哼接长线","tip":"听三次短哼如何过渡到一条长线，比较两种时值","size":370139,"sha":"be99bbed916f14e8a3af5d2bb3eec6daea2f1ed60e1b495e5e949b1d54b079c8"},{"key":"03789a4b59d0-3038","id":170,"s":30.38,"e":33.78,"kind":"练","title":"低区开口","tip":"听低区单个 mum 如何由鼻音转开口，按舒适音高理解","size":338831,"sha":"254a9d8d54be7121137cb5eca3acde9a606fae4ab18b1bd2a75a1d01cb410e22"},{"key":"9fade406693f-2700","id":186,"s":27,"e":30.05,"kind":"练","title":"三个辅音","tip":"三个短促字头，听鼻音与摩擦音的区别","size":230025,"sha":"221826d5547eb978c256f3081f61eb068b2737d182a0ea4f9fdfbc890f005aaa"},{"key":"a8f74c4f99ce-3939","id":191,"s":39.39,"e":46.06,"kind":"反","title":"僵硬音头","tip":"听老师故意做出的僵硬短音，只识别这种突兀的音头","size":508905,"sha":"b7533aefca339fd13a68c3ffeb890db4b2bcbe8d479c0596647188230d9a989b"},{"key":"21de20f5303b-4046","id":192,"s":40.46,"e":43.42,"kind":"练","title":"哼声接说话","tip":"先听一句自然的嗯，再听它怎样接到说话","size":256465,"sha":"a5d32bce682ebd4ef612c391f21473ddc4d2b8958ff5f910e8784c665190f6a6"},{"key":"4b4ba0e9266f-4521","id":195,"s":45.21,"e":49.84,"kind":"练","title":"同元音折返","tip":"先听琴再听开口元音，留意上行和下行两边的长度","size":256501,"sha":"7729d68d11d3bd198ed55d0d3defaffadc31a2c1a7236c564bbef474e2817ade"},{"key":"890df35bdfb1-5624","id":198,"s":56.24,"e":62.24,"kind":"听","title":"轻巧的头声","tip":"听头声示意中的三个 bu，关注音头的轻巧","size":486869,"sha":"acc70f9c0b1d2fa6a1046fac5ab5513bc3774c97ecff1dd5404561b0b6f111b3"},{"key":"be8868bf8097-4984","id":200,"s":49.84,"e":55.95,"kind":"句","title":"轻声叙述","tip":"英文轻声乐句里听连读、停顿和尾音长度","size":461135,"sha":"1cc8db9fc7e213bfb5f9b5b743fb724031f5257b6143a0d14bbc909aefe0a1e1"},{"key":"7769f700bf05-2656","id":201,"s":26.56,"e":30.77,"kind":"练","title":"五个说话元音","tip":"听说出的五个元音，先分辨嘴形，再去听唱音","size":365578,"sha":"fbc482bbbabd31be924fabee8109ba01f584f229d1608ba5db2d78ec8e5ef4b4"},{"key":"820de996fa27-1439","id":209,"s":14.39,"e":16.97,"kind":"听","title":"轻声尾音","tip":"听轻声长音的气息感，比较开头与尾部","size":175080,"sha":"1f5637aecf71e02d807a3e2ece874272fcbdb0626008464f445de2980ccc77eb"},{"key":"d0be6b3ca9ff-3137","id":211,"s":31.37,"e":35.66,"kind":"句","title":"同词说唱对照","tip":"先说再唱同一个英文词，听重音怎样留在元音上","size":407269,"sha":"1d0991ce75519e8d5a3da12193932ce6d5e5d43be4f9dea360f35dacec8dfcee"},{"key":"078b06c6e92c-1646","id":217,"s":16.46,"e":20.11,"kind":"练","title":"密集音落点","tip":"听密集同音怎样结束在较长的音上，先拍出落点","size":281395,"sha":"2ba3ef2dc55b0b0a5782ff4a0192203a8c8b5b1218ff87b07afffc72405662bb"},{"key":"9a49eef08167-2475","id":222,"s":24.75,"e":29.9,"kind":"讲","title":"肩臂放松","tip":"听放松上臂的引导，只做无声准备","size":366101,"sha":"4575e5273c9ae3bdc5ec844ec8354eab71c5ae0b12d840b8642443ae4617f43f"},{"key":"781c17a84098-3759","id":228,"s":37.59,"e":42.43,"kind":"句","title":"同词不同时值","tip":"对比同一句先短后长，第二遍把哪个词拉开了","size":415874,"sha":"a74c5f6b8a36957d114d9d028d80810bc940a6c3ca813c48a4d3e60acabe4fa1"},{"key":"05fd1479bd1c-2164","id":229,"s":21.64,"e":26.18,"kind":"练","title":"琴声接下行","tip":"听琴给一遍，再听 mo 逐音下行，最后一音停稳","size":292406,"sha":"7d9f991bba286825cc011335a8d3dbb09a675b0bc98c37fca0876be1ab28a51a"},{"key":"0b8231974435-2722","id":230,"s":27.22,"e":32.94,"kind":"练","title":"相邻音回转","tip":"听两次相邻音的快速绕回，注意 s 后的元音如何延续","size":353462,"sha":"0d03d5ff72389dc3aff486beb16d9857c3dc77851e49e31c0b59f1d64eb0fea2"},{"key":"12d75ec8333c-17210","id":231,"s":172.1,"e":177.24,"kind":"听","title":"强混参考","tip":"只听起音到回收的变化，不要求跟上音高或响度，实际训练进入完整引导","size":169825,"sha":"cedbf64dffee5320a34b1fb0dca58b92b0a1756f89d084b47c5c008fadb3af4f"},{"key":"ad7a88755085-12177","id":233,"s":121.77,"e":125.98,"kind":"听","title":"轻声高处回落","tip":"听单个 wu 怎样延长、转弯、轻收，只辨别轻重","size":331647,"sha":"b4f1e6b64c1b0ee975deb6ee696bd773de505f5193c56b2f0254f0321656c1f8"},{"key":"4eb516e238b4-683","id":7,"s":6.83,"e":10.08,"kind":"辨","title":"哼鸣对照","tip":"第一版听起来较闷，仅作听辨","size":196773,"sha":"fb55acbf69dfdbdaf838ecd20f7455883b195fce76c267a23c75cd079deed316"},{"key":"57cca644d609-1750","id":52,"s":17.5,"e":22.82,"kind":"句","title":"同句偏平衡混","tip":"听首音和后续重音之间厚度的变化","size":520845,"sha":"247d86255666fe23ea4ace58de29e8b30252f58c4e4606c577c28da344a71d2c"},{"key":"57cca644d609-3553","id":52,"s":35.53,"e":40.88,"kind":"句","title":"同句偏胸混","tip":"只听开头说话感和重音，不追响度","size":587403,"sha":"5bb127bf65cc34ff4b1b9f0abcf3c6475139681708b7c0a12b5ceaffdb0a872b"},{"key":"3008b91e6ef3-3485","id":159,"s":34.85,"e":37.25,"kind":"反","title":"刻意紧张的问句","tip":"注意开头卡顿和音节被拖住的听感，只作反例","size":165517,"sha":"34523020723ee9ed79cdee15d7cf504080b2f6019918081d7f56bb8b5ca45425"},{"key":"31c3cb5b1298-20220","id":35,"s":202.2,"e":209.9,"kind":"听","title":"直声到颤音","tip":"听延长的 i 先稳定，后半才出现周期起伏。不要故意抖动。","size":813144,"sha":"cb2fb381549d468d294143f5d820145cb0c8eb67ee895d271555844b1cad1331"},{"key":"d46a1416ec51-8072","id":6,"s":80.72,"e":87.62,"kind":"听","title":"振动滑音","tip":"听振动从低到高再回来，只辨方向，不照搬高度。","size":407682,"sha":"e32988eccf3ca0d6f6e5adbf9d6bc8cbba83f7607cc1a8c7983c9472bcb7b934"},{"key":"12d75ec8333c-1140","id":231,"s":11.4,"e":16.88,"kind":"听","title":"强混准备 · 轻哼","tip":"听轻声 zi 的连贯起伏，做准备仍按原引导。","size":175559,"sha":"aa7af156c069ced4035bd757263030b09d6af3daa45956dbfb5037e47f1b6048"},{"key":"12d75ec8333c-3244","id":231,"s":32.44,"e":43.58,"kind":"听","title":"强混准备 · 音准","tip":"跟着琴听每个 hei 的落点，最高音后逐步回落。","size":364286,"sha":"91cc752bc77cba3dc656d13d4ab642406aa0ddc0c49e10c11e112ca542b7386d"},{"key":"12d75ec8333c-6458","id":231,"s":64.58,"e":73.96,"kind":"听","title":"强混准备 · 气息","tip":"听从闭口转到 mo 时旋律怎样接续，不以一口气唱完为目标。","size":286670,"sha":"7c9d6b5e7d88b8a935baf9a54268d5f9e14bf774c8dcf31bc8a85bc8df4b249a"},{"key":"12d75ec8333c-10400","id":231,"s":104,"e":109.1,"kind":"听","title":"强混准备 · 集中","tip":"听每个短音的字头和后面的延长音，分辨音量和清晰度。","size":164521,"sha":"c800d85081b3145dd5bac0d072500ec782db37b50b7907b5d81272d23a61165a"},{"key":"12d75ec8333c-12300","id":231,"s":123,"e":128,"kind":"听","title":"强混准备 · 元音","tip":"听同一个开口元音的起伏，观察下颌的变化。","size":147859,"sha":"91e1287ad00607886b0f877c468ffe8a18ab166aa8023e56eed0cf8b1a8332ca"},{"key":"12d75ec8333c-14682","id":231,"s":146.82,"e":156.24,"kind":"听","title":"强混准备 · 字头","tip":"比较每个 b 后的元音是否均匀，只听字头与节拍。","size":289579,"sha":"6a2f05045bb43f3fdbf10479c2a3b0b380d6a6da16cda56430531d102ff9f890"}]};
+const types={练:'练声示范',句:'乐句听辨',听:'音色听辨',反:'反例 · 不跟唱',辨:'对比听辨',讲:'动作讲解'};
+const v=id=>document.getElementById('vs-'+id),modal=v('school'),view=v('view'),status=t=>v('status').textContent=t;
+const esc=t=>String(t??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(id,t,cls='',disabled=false)=>`<button type="button" data-vs="${esc(id)}" class="${cls}" ${disabled?'disabled':''}>${esc(t)}</button>`;
+const row=(...a)=>'<div class="vs-row">'+a.join('')+'</div>',card=t=>'<section class="vs-card">'+t+'</section>',small=t=>'<small>'+esc(t)+'</small>';
+const title=t=>'<h3>'+esc(t)+'</h3>',flag=t=>'<div class="vs-title">'+esc(t)+'</div>',note=t=>'<p class="vs-pad">'+esc(t)+'</p>',warn=t=>'<p class="vs-rose">'+esc(t)+'</p>';
+const fmt=n=>Math.floor(n/60)+':'+(n%60).toFixed(2).padStart(5,'0');
+const key='vocal.space.1',DB='userwork-private-clips',storeName='media';
+let db,cacheKeys=new Set(),session={},page='listen',selected=-1,filter='',search='',busy=false,openId=0,operation=0,rate=1,mode='视频',loop=false,playing=null,raf=0,quiz=null,quizIndex=0,take=null,record=null,takeURL='',profile='常规',isReduced=false;
+let stats={};
+try{stats=JSON.parse(localStorage.getItem(key))||{}}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify(stats))}catch{status('存储空间不足，这次记录仅本页有效。')}}
+function database(){
+ if(!db)db=new Promise((ok,no)=>{const req=indexedDB.open(DB,1);
+ req.onupgradeneeded=()=>req.result.createObjectStore(storeName);
+ req.onerror=()=>{db=null;no(req.error)};req.onsuccess=()=>{req.result.onversionchange=()=>{req.result.close();db=null};ok(req.result)}});
+ return db
+}
+async function data(mode,run){
+ const base=await database();
+ return new Promise((ok,no)=>{const tx=base.transaction(storeName,mode),o=tx.objectStore(storeName);let request;
+ tx.oncomplete=()=>ok(request?.result);tx.onabort=()=>no(tx.error||Error('没有保存，原有导入仍在。'));
+ try{request=run(o)}catch(err){tx.abort();no(err)}});
+}
+async function refresh(){cacheKeys=new Set(await data('readonly',o=>o.getAllKeys()))}
+const available=c=>cacheKeys.has(c.key)||cacheKeys.has('f'+c.id),amount=()=>items.filter(available).length;
+async function hash(b){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('')}
+const total=items.reduce((r,c)=>r+c.size,8);
+async function importFiles(list){
+ if(!list.length||busy)return;
+ busy=true;status('');stopAll();const progress=t=>v('progress').textContent=t;
+ let count=0,skipped=0,bad=0;
+ try{
+ if(!window.crypto?.subtle)throw Error('当前浏览器不能校验文件，请用原网站的安全链接打开。');
+ await refresh();
+ const batch=new Map();
+ for(const f of list){
+ if(f.name.toLowerCase().endsWith('.vspace')||f.size===total){
+   if(f.size!==total||await f.slice(0,8).text()!=='VOICE01\n')throw Error('离线包版本不符或文件不完整。');
+   let start=8;
+   for(const [i,c] of items.entries()){
+    progress('正在核验离线包 '+(i+1)+' / '+items.length);
+    const part=f.slice(start,start+c.size,'video/mp4');start+=c.size;
+    if(await hash(part)!==c.sha)throw Error('第 '+(i+1)+' 段校验未通过，请重新复制完整包。');
+    if(!cacheKeys.has(c.key))batch.set(c.key,new Blob([await part.arrayBuffer()],{type:'video/mp4'}));
+    else skipped++;
+   }
+ }else{
+  const id=Number(/^(\d+)-.*\.mp4$/i.exec(f.name)?.[1]);
+  if(!Object.hasOwn(files,id)){skipped++;continue}
+  if(cacheKeys.has('f'+id)||batch.has('f'+id)||items.filter(c=>c.id===id).every(c=>cacheKeys.has(c.key))){skipped++;continue}
+  progress('正在核验第 '+id+' 课，只读取有入选片段的原视频');
+  if(f.size>80000000||await hash(f)!==files[id]){bad++;continue}
+  batch.set('f'+id,f);
+ }
+ }
+ if(batch.size){
+ progress('保存到本机，完成前请勿关闭…');
+ await data('readwrite',o=>{for(const [id,f] of batch)o.put(f,id)});
+ count=batch.size;await refresh();
+ }
+ busy=false;draw('local');status('新存 '+count+' 项，可用 '+amount()+' / '+items.length+' 段。跳过无关或已存文件 '+skipped+' 个，内容不符 '+bad+' 个。');
+ }catch(err){status(err.name==='QuotaExceededError'?'设备可用空间不足，请优先选择小型离线包。':err.message||'导入失败，请重新选择文件。')}
+ finally{busy=false;progress('')}
+}
+for(let id of ['files','folder'])v(id).onchange=e=>{const a=[...e.target.files];e.target.value='';importFiles(a)};
+let offline=location.protocol==='file:'?'本地 HTML 可直接打开':'正在核对离线缓存…';
+async function readyOffline(){
+ if(location.protocol==='file:')return;
+ try{
+ const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+ const ready=await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(no,60000))]);
+ if(ready.scope!==reg.scope)throw Error();
+ const c=await caches.open('userwork-vocal-shell-1');
+ if(!await c.match(new URL('index.html',reg.scope).href))throw Error();
+ offline='离线首页已就绪，可在此浏览器断网重开。';
+ }catch{offline='未确认离线缓存，请联网在浏览器打开原网页，或保存单文件版。'}
+ if(v('offline'))v('offline').textContent=offline;
+}
+readyOffline();
+function importView(){
+ return card(flag('这台设备 · '+amount()+' / '+items.length+' 段')+title('导入私人示范')+
+ '<p>手机先从电脑复制「声乐空间-本机精选.vspace」到本机，再点下方选择。电脑也可选整个「声乐空间」文件夹，或多选原版 MP4。</p>'+
+ row(btn('files','选离线包或视频','vs-on'),btn('folder','选文件夹'))+
+ small('包约 '+(total/1048576).toFixed(1)+' MB。文件夹导入会保存入选片段对应的完整原视频，未入选的文件直接跳过。所有内容只在本机校验，不上传。')+
+ small('选段试听是按时间窗复核。课程编号沿用原目录，其他时间与原视频屏幕上的主张未逐一核实。')+
+ row(btn('clear','移除本机示范','vs-no',!amount()),btn('keep','申请持久存储')))+
+ card(title('断网再练')+'<p id="vs-offline">'+esc(offline)+'</p>'+small('每个浏览器或 App 单独保存，首次需联网打开并导入。清除网站数据或系统回收存储会移除本机内容，请留好原包。')+row(btn('offlinefile','保存单文件版'),btn('listen','打开选段','vs-on')));
+}
+const topic=[
+ [20],[20],[131],[20],[131],[20],[20],[217],[48],[79],[186],[166],[60],[166],[211],
+ [195],[230],[229],[195],[195],[17],[17],[17],[229],[195],[17],[195],
+ [131],[217],[228],[211],[217],[120],[228],[166],
+ [2],[79],[7],[48],[33],[41],[141],[159],
+ [211],[58],[198],[233],[58],[198],[127],[231],[141],[52],[141],[58],[233],[17],[195],[74],[120],[39],
+ [170],[63],[127],[233],[233],[186],[17],[63],
+ [186],[201],[11],[48],[228],[131],[186],[230],[33],[229],[166],[127],[131],[166],[166],
+ [230],[230],[17],[58],[120],[35],[132],[230],[35],[120],
+ [209],[127],[58],[211],[58],[52],[159],[228],[211],[200],[60],[217],[211],[209],[211],[120],[159],[52]
+];
+const actions={
+ neck:222,jaw:11,vibrato:35,'straw-water':6,hum:7,count:20,'hum-vowel':48,siren:17,'wu-bridge':141,'five-scale':229,'vowel-mod':201,'slow-scale':195,staccato:131,runs:120,onset:79,syllable:186,'onset-types':60,chest:8,head:198,'mix-breathy':12,'mix-strong':231,'mix-ladder':52,twang:41,'twang-apply':41,riff3:230,'riff-copy':217,'breathy-tone':209,'opera-cn':27,'low-check':170,slides:17,'riff-up':132,'straw-glide':6,'mix-light':58,'mix-balanced':52,'low-solid':63,'breath-phrase':20,'phrase-end':209,'rnb-rhythm':211,'nasal-check':7,'rib-breath':20,'seal-tone':48
+};
+const byId=(id,n=0)=>items.findIndex((c,i)=>c.id===id&&items.slice(0,i).filter(r=>r.id===id).length===n);
+const topicId=k=>/^T\d+$/.test(k)?Number(k.slice(1)):-1;
+function related(k){
+ if(k==='lip-trill')return byId(6,1);
+ const i=topicId(k),id=i<0?actions[k]:topic[i]?.[0];
+ return id?byId(id,k==='mix-balanced'?1:0):-1
+}
+
+
+function releasePlayer(){
+ operation++;cancelAnimationFrame(raf);const a=playing;playing=null;
+ if(a){a.el.pause();a.el.removeAttribute('src');a.el.load();URL.revokeObjectURL(a.url)}
+ if(v('take'))v('take').pause();
+}
+function stopRecord(discard=false){
+ const r=record;if(!r)return;
+ r.discard=discard;r.pending=false;
+ clearTimeout(r.timer);
+ if(discard||!r.recorder)record=null;
+ if(r.recorder?.state==='recording')r.recorder.stop();
+ r.stream?.getTracks().forEach(t=>t.stop());
+}
+function stopAll(){
+ releasePlayer();stopRecord(true);
+ if(takeURL)URL.revokeObjectURL(takeURL);
+ take=null;takeURL='';loop=false;
+}
+const missing=c=>btn('local','导入第 '+c.id+' 课或离线包','vs-on');
+const prefs=()=>session.get?.()||{light:state.currentDay.energy==='low',period:!!state.periodMode};
+const reduced=()=>prefs().light||prefs().period||profile!=='常规';
+const listenOnly=()=>preview||session.lock||session.guided||reduced()||session.blocked||session.skill==='mix-strong';
+const recordable=c=>c.kind==='练'&&!listenOnly();
+function playerUI(c,blind=false){
+ if(!blind&&!available(c))return note('这台设备还没有该片段。导入一次，以后可以断网听。')+missing(c);
+ return '<video id="vs-film" playsinline disablepictureinpicture disableremoteplayback preload="metadata" class="'+(blind||mode==='音频'?'vs-blind':'')+'"></video>'+
+ (blind?row(btn('pause','停止')):row(btn('play','▶ 播放','vs-on'),btn('pause','停止'),btn('mode',mode==='视频'?'只听声音':'看画面'),
+ '<select id="vs-rate" aria-label="播放速度">'+[.6,.75,.9,1,1.15].map(x=>'<option '+(x===rate?'selected':'')+' value="'+x+'">'+x+' 倍</option>').join('')+'</select>',
+ c.kind==='反'||listenOnly()?'':btn('loop','循环关'))+
+ '<input type="range" id="vs-seek" min="0" max="'+(c.e-c.s)+'" step="0.01" value="0" aria-label="片段进度"><output id="vs-elapsed">0.00 / '+(c.e-c.s).toFixed(2)+' 秒</output>');
+}
+async function play(i,blind=false,from=0){
+ if(record)return status('录音中，请先停止。');
+ const c=items[i],el=v('film');if(!el||!c||!available(c))return status('请先导入本机素材。');
+ releasePlayer();const ver=operation;
+ try{
+ status('');const compact=cacheKeys.has(c.key),blob=await data('readonly',o=>o.get(compact?c.key:'f'+c.id));
+ if(ver!==operation||!el.isConnected)return;
+ if(!blob)throw Error('素材已移除，请重新导入。');
+ const url=URL.createObjectURL(blob),start=compact?0:c.s,span=c.e-c.s;
+ const owner=playing={el,url,start,span,i};el.src=url;
+ const finish=()=>{
+   if(playing!==owner)return;
+   if(loop&&!blind&&!listenOnly()&&c.kind!=='反'){el.currentTime=start;el.play().catch(()=>releasePlayer());return}
+   if(blind&&quiz){quiz.heard.add(i);showAnswers()}
+   releasePlayer();status('本段结束。');
+   if(v('seek')){v('seek').value=0;v('elapsed').textContent='0.00 / '+span.toFixed(2)+' 秒'}
+ };
+ const tick=()=>{
+   if(playing!==owner)return;
+   const t=el.currentTime-start;
+   if(t>=span-.025||el.ended){finish();if(playing!==owner)return}
+   if(v('elapsed')&&!blind){v('seek').value=Math.max(0,t);v('elapsed').textContent=Math.max(0,t).toFixed(2)+' / '+span.toFixed(2)+' 秒'}
+   raf=requestAnimationFrame(tick)
+ };
+ el.onended=finish;
+ el.ontimeupdate=()=>{if(playing===owner&&el.currentTime>=start+span)finish()};
+ el.onerror=()=>{if(playing===owner){releasePlayer();status('此设备无法解码这段视频，请尝试离线包或更换浏览器。')}};
+ const seekTo=start+Math.max(0,Math.min(from,span-.12));
+ // Wait for metadata before seeking in an uncut source. Never play the unreviewed opening.
+ if(!compact||from){
+   await new Promise((ok,no)=>{
+     const done=()=>{el.removeEventListener('loadedmetadata',ready);el.removeEventListener('error',fail);el.removeEventListener('emptied',fail)};
+     const ready=()=>{done();ok()},fail=()=>{done();no(Error('media unavailable'))};
+     if(el.readyState>=1)return ready();
+     el.addEventListener('loadedmetadata',ready);el.addEventListener('error',fail);el.addEventListener('emptied',fail)
+   });
+ }
+ if(playing!==owner)return;
+ el.playbackRate=blind?1:rate;el.currentTime=seekTo;
+ await el.play();
+ if(playing===owner){raf=requestAnimationFrame(tick);if(!blind)status('播放中 · '+c.title)}
+ }catch(e){if(ver===operation){releasePlayer();status('播放失败，请重新点播放或检查本机视频。')}}
+}
+function checkpoint(c){
+ if(!recordable(c))return '';
+ return card(title('换你试一遍')+small('只用自己舒服的音高。最长录 15 秒。退出本页即清除试录，不影响原有录音和成绩。')+
+ row(btn('rec','开始试录'),btn('endrec','停止录音','',true))+
+ '<div hidden id="vs-replay"><audio controls id="vs-take"></audio>'+row(btn('play','听老师'),btn('mine','听自己'),btn('deleteTake','删掉试录'))+
+ '<p>只比这一点</p>'+note(c.tip)+row(btn('easy','轻松做到了'),btn('fix','再找一种练法'))+'</div>')
+}
+async function capture(){
+ if(record||!recordable(items[selected]))return;
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return status('当前环境没有录音能力。请在可用麦克风的浏览器里打开。');
+ releasePlayer();
+ const r=record={pending:true,parts:[]},here=selected;
+ const buttons=(on)=>{for(let [k,b] of [['rec',on],['endrec',!on]]){let el=modal.querySelector('[data-vs="'+k+'"]');if(el)el.disabled=b}};
+ buttons(true);status('等待麦克风授权…');
+ try{
+ r.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+ if(record!==r||!modal.open||!recordable(items[here])){r.stream.getTracks().forEach(t=>t.stop());if(record===r)stopRecord(true);buttons(!!record);return}
+ const m=r.recorder=new MediaRecorder(r.stream);r.pending=false;
+ m.ondataavailable=e=>{if(e.data.size)r.parts.push(e.data)};
+ m.onerror=()=>{if(record===r){stopRecord(true);buttons(false);status('试录中断，请检查麦克风。')}};
+ m.onstop=()=>{r.stream.getTracks().forEach(t=>t.stop());clearTimeout(r.timer);
+ if(record!==r||r.discard)return;
+ record=null;buttons(false);
+ if(!r.parts.length)return status('没有录到声音，请重试。');
+ if(takeURL)URL.revokeObjectURL(takeURL);
+ take=new Blob(r.parts,{type:m.mimeType||r.parts[0].type});takeURL=URL.createObjectURL(take);
+ v('take').src=takeURL;v('take').onplay=()=>{if(record){v('take').pause();return}if(playing){releasePlayer();v('take').play().catch(()=>{})}};v('replay').hidden=false;status('试录完成，可以对比回听。')};
+ m.start();status('录音中 · 最长 15 秒');r.timer=setTimeout(()=>{if(record===r)stopRecord()},15000);
+ }catch{if(record===r){stopRecord(true);buttons(false);status('麦克风未开启，仍可听示范。')}}
+}
+const blindPairs=[
+ [7,1,0,'哪一遍的哼鸣更集中、音头更清楚？','较闷的版本高处有些含混。另一遍的轮廓更清晰。保留听感差异即可。'],
+ [159,1,0,'哪一个问句听上去更自然？','夸张版在开头卡住，语尾带挤压感。自然版字与字连得更平顺。'],
+ [52,2,0,'哪一遍的元音更轻、气息感更多？','比较同一个英文词的起点。偏气混版更透气，偏胸混版声音更实。这一题辨颜色，两者没有优劣。'],
+ [52,0,1,'哪一遍更接近课程标出的平衡混版本？','不要比响度。听重音前的气息感，平衡混版本的音头更清晰。'],
+ [52,1,2,'哪一遍在开头更接近说话的厚度？','课程标作偏胸混的一遍开头更厚。只凭听感不能判定具体发声机制。']
+];
+function startQuiz(n){
+ quizIndex=n%blindPairs.length;
+ let [id,x,y,prompt,why]=blindPairs[quizIndex],ans=byId(id,y),order=[byId(id,x),ans];
+ if(Math.random()<.5)order.reverse();
+ quiz={ans,order,prompt,why,heard:new Set(),done:false};
+ const ok=order.every(i=>available(items[i]));
+ view.innerHTML=card(flag('第 '+(quizIndex+1)+' / '+blindPairs.length+' 题 · 本机答对 '+(stats.right||0)+' / '+(stats.answered||0))+title(prompt)+
+ note('两段各听完一次再选。含刻意做错的例子，只辨别，不模仿。')+
+ (ok?row(btn('a','▶ 听 A','vs-on'),btn('b','▶ 听 B','vs-on'))+playerUI(null,true)+'<div id="vs-answers"></div>':missing(items[ans]))+
+ '<div id="vs-result"></div>'+row(btn('nextQuiz','换一题'),btn('quizNew','重新洗牌')));
+ if(ok)showAnswers()
+}
+function showAnswers(){
+ if(!v('answers')||!quiz||quiz.done)return;
+ const disabled=quiz.heard.size<2;
+ v('answers').innerHTML=row(btn('guessA','我选 A','',disabled),btn('guessB','我选 B','',disabled))+small('已听完 '+quiz.heard.size+' / 2 段');
+}
+function answer(i){
+ if(!quiz||quiz.done||quiz.heard.size<2)return;releasePlayer();quiz.done=true;
+ const good=quiz.order[i]===quiz.ans;
+ stats.answered=(stats.answered||0)+1;stats.right=(stats.right||0)+Number(good);save();
+ v('answers').textContent='';v('result').innerHTML=title(good?'听出来了':'再听一次区别')+note(quiz.why)+quiz.order.map((j,k)=>small('AB'[k]+' · '+items[j].title+' · '+types[items[j].kind])).join('')+row(btn('clip:'+quiz.ans,'听目标版本'));
+}
+
+
+const {lessons,issues,questions}={"lessons":[{"name":"吸气接第一拍","load":"+","how":"先用手划两拍，第二拍自然吸气。用小音量从第一个音连到第三个音。","good":"开头准时，前面听不到一大口吸气声","problem":"第一音总慢一点，可能到拍点才准备","fix":"只听预备拍做一次无声准备，再接首音"},{"name":"匀气过短句","load":"+","how":"先用轻柔的 s 走完节拍，再在相同时间里哼出旋律。中间保持连贯。","good":"最后两个音和前面一样清楚","problem":"开头很响，结尾只剩气声","fix":"减小起始音量，单练最后三个音再从头接"},{"name":"短音后留余量","load":"+","how":"先单唱末音到标记结束。再轻轻接上前半句，末音长度不变。","good":"尾音按拍结束，还能自然吸气","problem":"末音没到拍点就断，可能前段太用力","fix":"把短音改成哼鸣，末音才开口，必要时分开唱"},{"name":"换气口不抢拍","load":"+","how":"先拍手读出两段节奏。只在空格吸气，第二段按原速度进入。","good":"停顿处安静，回来仍在拍上","problem":"休止前一音被提前切掉","fix":"先按原时值唱到休止，再单练休止和下一音"},{"name":"跳进不送猛气","load":"+","how":"先用同一音量说两次噜。把第二次换到跳进后的音，再串回全句。","good":"跳进后没有突然的重音","problem":"高处突然喷响，可能把高音当作重拍","fix":"缩小音量，用轻哼预听落点后再开口"},{"name":"长短句之间补气","load":"-","how":"分开学两段，空拍时小幅补气，第二段用说话般自然的力度起唱。","good":"后段起音没有冲击，速度稳定","problem":"每次换气后都要重新找调","fix":"先记住后段首音，在空拍心里预唱它"},{"name":"渐强时分配气息","load":"-","how":"首音轻唱，逐步靠近中等音量。到高点后慢慢回落，结束前仍听得见母音。","good":"高点清楚，尾音有余地","problem":"前两音就用完力度，后面只能硬撑","fix":"先把整句唱平，再只加一点点力度差"},{"name":"跨句保持拍感","load":"+","how":"手指不停打拍，先唱休止后的句子。再加前句，留意换气前后两个字。","good":"换气像标点，拍子始终一致","problem":"补气后忽快忽慢","fix":"用轻点代替第二段前两个字，确认位置后唱回来"},{"name":"哼鸣开口","load":"+","how":"在第一音前半轻哼，后半放开双唇转到啊，其余各音延续啊。","good":"开口前后音高没有滑动","problem":"一开口就多出一个重音","fix":"单独在一个音上慢做嗯到啊，保留同一音量"},{"name":"清晰的母音起点","load":"+","how":"先用说话声轻应一声啊。将同样轻松的音头搬到旋律上，音间只分出边界。","good":"能听清每个啊，没有硬碰声","problem":"字头有明显的咔声，可能刻意卡断","fix":"先加柔和的 m，再缩短 m 回到啊"},{"name":"辅音带出母音","load":"+","how":"按拍念咪。把 m 缩短，唱到 i 时听清目标音，下一拍重新开始。","good":"能听清 i，鼻音不盖住母音","problem":"每个咪都像长哼声","fix":"把 m 限在音头轻轻一点，先练两个音"},{"name":"同音再起","load":"-","how":"把重复的音先拍出来。每次换字轻触一下 d，第二个音维持同样的音高。","good":"两个同音能数清，第二音没有下滑","problem":"两个字黏住或后一个突然变响","fix":"先说两次短哒，等响等长后再带音高"},{"name":"弱起入声","load":"-","how":"手打整拍，嘴数一和二和。在第一个和上轻唱，接着把整句带出来。","good":"首音落在两拍中间，后面跟得住","problem":"先抢一拍再等伴奏","fix":"把第一个整拍留给指尖，第二个半拍才出声"},{"name":"隔空重新进入","load":"-","how":"先找休止后的音。前句收住后安静等满空拍，用相同音色再开口。","good":"两次起音轻重接近","problem":"停顿后习惯从低处滑上去","fix":"只练休止前后两个音，先默唱后音再发声"},{"name":"强拍与轻起音","load":"-","how":"先用指尖点强拍。把跨拍的长音唱足，下一音用轻巧的 l 重新开始。","good":"长音突出，下一音依然清楚","problem":"每拍都撞出同样的重音","fix":"先只念一次啦并维持跨拍，拍子交给手"},{"name":"上行全音","load":"+","how":"先听三个音，手指逐级抬高。每到一个新音就停稳，别在两个音中间寻找位置。","good":"两步距离听起来均匀","problem":"第二步偏小，第三音没有到位","fix":"单独交替唱 2 和 3，再从 1 出发"},{"name":"半音邻接","load":"+","how":"先记住 3，向上靠近 4，回到 3 后和最初的声音比较。","good":"中间变化很小，首尾重合","problem":"把半音唱成了全音","fix":"先听后哼 4 到 3，再接上开头"},{"name":"下行落回主音","load":"+","how":"先听准 1，心中保留它。唱 3、2 后直接落到 1，保持到拍点。","good":"回到 1 还能持续不下坠","problem":"收尾时顺势往下滑","fix":"把末音另起一次，确认位置后连回去"},{"name":"大三度定位","load":"-","how":"预练 1、2、3，再只默想 2。直接到 3 后回到原来的 1。","good":"能直接唱中 3，回程准确","problem":"唱出了中间过渡音","fix":"先慢唱两个端点，停一下再缩短间隙"},{"name":"小三度回声","load":"-","how":"先唱 5 到 3，再倒过来。连唱时两次 5 都和参考音比较。","good":"两个 5 重合，3 没有偏低","problem":"下行跨得太远，把 3 唱成了 2","fix":"用 5、4、3 找到低端，再省略 4"},{"name":"纯四度起跳","load":"-","how":"先唱一遍 1 到 4 的音阶。把中间两音改为默唱，最后直接起跳。","good":"4 清楚稳定，没有多滑一下","problem":"目标落到了 3 或 5","fix":"先辨认 3 和 4 的半音差，再从 1 跳到 4"},{"name":"纯五度支点","load":"-","how":"听完先唱两端，跳过去时保持相近音量。回到 1 后确认与出发音相同。","good":"跳跃前后都落得稳","problem":"上行像喊，回落偏低","fix":"轻声唱 1、3、5，保留两个端点再连"},{"name":"六度远跳","load":"-","how":"先从 5 向上走一步到 6。再用 1 直接找到 6，回落一步。","good":"跳到 6 后还能准确落在 5","problem":"高音只唱到了 5","fix":"先记 5 到 6 的距离，再让 1 替代准备音"},{"name":"导音解决","load":"-","how":"先单独听最后两音，按 6 到 7 较宽、7 到高音 1 较窄的顺序唱。","good":"最高音听感安定，没有继续向上冲","problem":"最后一步唱得太大","fix":"从高音 1 下行到 7，再按原路回来"},{"name":"主和弦拆唱","load":"-","how":"在心里排好 1、3、5。唱出 1 和 5，再把记住的 3 填回去。","good":"能单独听出三个和弦音","problem":"回落把 3 唱成了 4","fix":"只练 5 到 3 的小三度，再补 1"},{"name":"八度回望","load":"!","how":"先确认全句在舒适范围。分别轻唱低高两个 1，再试回到低音，跨度不合适只听。","good":"上下两个 1 有呼应，回程不漂","problem":"中途换了八度或高端吃力","fix":"先听 1、5、高音 1，改练五度后再来"},{"name":"反向音程组合","load":"-","how":"先分开唱 2 到 6、6 到 4。合起来唱时把 4 到 3 留得足够近。","good":"三个跨度各有大小，末端的半音清楚","problem":"从 6 直接跳到了 3","fix":"先单练 4 到 3，用 4 给第二跳定位"},{"name":"脉冲与落拍","load":"+","how":"脚轻点拍，每一下只唱一个音。去掉脚步后重复一次。","good":"各音间隔均匀","problem":"上行快，下行慢","fix":"先只念节奏，用同一速度把音加回去"},{"name":"一拍分成两半","load":"+","how":"边点整拍边念一和，把短音放进同一拍里，长音保持到下个拍点。","good":"两个短音等长，下一拍不提前","problem":"第二个短音被挤掉","fix":"把每个整拍分成两次指尖轻点"},{"name":"附点的长短比","load":"-","how":"口数一二三四，前三格唱长音，第四格才唱短音。下一拍归位。","good":"短音贴着下一拍，仍能听清","problem":"长短听成了两个均分音","fix":"先拍四个小格，只在第一和第四格出声"},{"name":"后半拍开头","load":"-","how":"先点出整拍，等到两次点拍中间才唱。后面的整拍继续点。","good":"第一次出声在两拍之间","problem":"把空拍忽略后全句提前","fix":"首拍只做无声口型，在和字进入"},{"name":"跨拍切分","load":"-","how":"把半拍、一拍、半拍念作短长短。中间音持续时手仍点拍，嘴不重起。","good":"听得到错开的重心，结束时拍子没丢","problem":"跨过拍点时又多唱了一次","fix":"把中间音换成哼鸣，手单独划出第二拍"},{"name":"三连音均分","load":"-","how":"手每点一次，念一次哒啦哒。三个音均分，第四个音回到新的拍头。","good":"三音间距相同，下一拍准时","problem":"第三音比前两个短很多","fix":"先用一音三字念匀，再加入下行"},{"name":"摇摆的长短对","load":"-","how":"每拍默数三格，前音占两格，后音占一格。保持手的整拍稳定。","good":"长短成对，速度不越摇越快","problem":"把短音压到几乎听不见","fix":"轻念三格，只把第一和第三格唱出声"},{"name":"停顿里的内拍","load":"+","how":"先只唱后半句，数清前面有几拍。合起来时停顿处继续无声打拍。","good":"休止后首音与示范同拍","problem":"一换气就多等一拍","fix":"把休止暂时念成空，再把空改成默念"},{"name":"轻哼的连续感","load":"+","how":"轻合双唇，先哼出舒服的一个音，再沿旋律移动。无需追求某处特别震动。","good":"每个音都清楚，嘴唇和下巴轻松","problem":"越往上越用力闭嘴","fix":"轻说一声嗯，保留这个自然的闭唇程度"},{"name":"从闭唇到圆唇","load":"+","how":"首音用 m 轻轻带进 u。双唇自然前移，继续唱余下各音。","good":"打开后声音仍有清楚的中心","problem":"一打开就变空","fix":"在首音上放慢 m 到 u 的交接，保持音量"},{"name":"明暗对照","load":"+","how":"先说衣和乌，接着按谱交替唱。再用同一个音核对两者的区别。","good":"颜色不同，仍听得见相同的节奏","problem":"用突然变响来表示明亮","fix":"降低衣的响度，用录音对比两字"},{"name":"鼻尾接开口音","load":"-","how":"第一音先唱昂，短暂经过 ng，再把主要时值交给啊。保持下巴自然。","good":"啊能单独听清，前面只有短鼻尾","problem":"一直停在昂的尾音上","fix":"先单唱啊，再把很短的昂放到它前面"},{"name":"同一母音贯穿","load":"-","how":"用说话的哦起步，经过高点时容许口型小幅调整，回程仍唱清哦。","good":"整句听得出同一个字","problem":"上去就变成啊，回不来","fix":"缩小跨度只唱首尾，再加入高点"},{"name":"亮色不靠大声","load":"-","how":"轻声像应答一样唱诶，带上旋律。录两遍，第二遍保持清楚并略减音量。","good":"第二遍仍容易分辨字音","problem":"亮度一增加就像喊话","fix":"回到近距离说话的响度，只练中间三个音"},{"name":"圆润与清晰交替","load":"-","how":"在长音听圆润的呜，用欸回应。按谱唱完后比较相邻两音的响度。","good":"转换清楚，节拍没有被口型拖后","problem":"每次换口型就停一下","fix":"把两个母音在同一个音高上慢连，再恢复旋律"},{"name":"让音色带出情绪","load":"-","how":"先唱一遍平直的啊。第二遍保持节奏，后半句减小口型和音量的变化幅度，听远近感。","good":"句尾更柔和，音高和字音仍清楚","problem":"为了柔和把尾音唱成了气声","fix":"单独保留最后一音的清晰度，再把前面唱亮一些"},{"name":"说话感入歌","load":"+","how":"像招呼身边的人一样说嘿。选舒适的调，用相同的自然响度唱下行。","good":"唱和说听得出是同一种语气","problem":"为了厚实把每个音都拖得很重","fix":"先念后唱，缩短每次嘿的字头"},{"name":"假声轻起","load":"+","how":"在容易的位置轻声模仿远处汽笛，再唱下行。保持清楚，不追求更高。","good":"声音轻，旋律仍听得清","problem":"只剩呼气声或很费力","fix":"缩短首音，在更容易的调先哼准再开口"},{"name":"真声与假声对照","load":"-","how":"休止前用说话感，休止后试轻巧的假声。另唱一遍交换顺序。","good":"两段颜色有反差，速度相同","problem":"听起来只有大小声变化","fix":"先在同一舒适音上交替两种颜色，再分段唱"},{"name":"头声的下行衔接","load":"-","how":"从能轻松唱清的上方音开始，沿下行保留轻盈感，最后一个音不突然压重。","good":"低处仍清楚，音量变化平滑","problem":"一到低音就突然切回很厚的音色","fix":"把最后两音单独唱轻，再补回上方音"},{"name":"弱混的上行","load":"-","how":"先轻唱高处再回低处。正式唱时从较轻的低音出发，过高点仍听清 i。","good":"高处没有突然增大的音量","problem":"每次上行都越唱越重","fix":"把整句换成呜轻哼，再恢复咪的字头"},{"name":"偏假声的混合","load":"-","how":"先轻唱上方音，下行时把咿的轮廓唱清。再比较全句都轻唱的版本。","good":"低处不散，仍能听见轻盈的颜色","problem":"尾音突然变厚，像换了人","fix":"只练末两音，从小音量开始比较"},{"name":"平衡混的往返","load":"-","how":"先找中间高点能轻唱的调。比较去程与回程的 5，再检查两个 3。","good":"同音回访时听感接近","problem":"回落的同音比上行重很多","fix":"单唱 5、6、5，第二个 5 贴近第一个"},{"name":"偏真声的混合","load":"!","how":"以轻混唱通，再给呀加一点说话感。只在音色仍轻松时比较两版。","good":"字音更明确，最高音没有被喊出来","problem":"为求厚度一直加音量","fix":"降调回到轻混，只在中间一个音试清晰字头"},{"name":"混声中的母音迁移","load":"-","how":"先用咪唱通，再照谱轮换。注意换到咩时拍长与重心都留在原处。","good":"换字后高低音仍连成一条线","problem":"到咩就突然向外推响","fix":"在同一个音上慢换咪咩，保持相近音量"},{"name":"厚薄层次编排","load":"!","how":"前句用轻巧的呼唤，后句用清楚的说话感回答，再试把顺序倒过来。","good":"能说出两段的角色差异，拍点稳定","problem":"只在高音处被动改变音色","fix":"先用同一调念出两种语气，再分别唱两段"},{"name":"找到音色转折","load":"+","how":"用舒服的调轻唱，把第一次明显变色的音记下来。再轻唱一遍，比较位置是否相同。","good":"能指出哪两个音之间有变化，或确认这次没有","problem":"为了找转折而不断往高处试","fix":"只用当前音域比较两遍，有变化再标记"},{"name":"轻声跨过去","load":"+","how":"把重点段安排在容易衔接的位置。前一个音先减轻，唱过转折后仍用同样的母音。","good":"相邻两音之间不断声","problem":"临到转折才突然降音量","fix":"从转折前两音就用轻声，比较前后差别"},{"name":"从上方接回","load":"-","how":"先在上方找到轻而清楚的音。沿下行慢慢回来，比较最后两音的重量。","good":"回到下方不突然压重","problem":"过渡像踩空，低音接不住","fix":"先缩成相邻的两个音来回轻唱"},{"name":"跳进前先准备","load":"-","how":"先单唱 5，再把 2 放到前面。保留 5 的轻巧感，将下行连回来。","good":"高音开头就清楚，跳前没有蓄力声","problem":"跳前先变得很响，落点反而散","fix":"只唱 2 和 5，把前一个音减轻再试"},{"name":"同音两侧复查","load":"-","how":"先唱中间的 4，记住音色。把两边音加回来，比较每一次到达 4。","good":"三次 4 的响度和颜色较接近","problem":"从高处下来时突然变闷","fix":"只做 5 到 4 和 3 到 4 的对比，找到容易的接法"},{"name":"换声时保留字音","load":"-","how":"先用呜连唱，再按谱交替努和拿。标记换字时最难连上的一对。","good":"拿没有挤掉前一个字，音高稳定","problem":"每到开口字就多出重音","fix":"在同一音高慢念两个字，把响度拉近后再唱"},{"name":"有意保留翻转","load":"-","how":"上句采用自然说话色彩，休止后改用轻巧音色。再试平滑衔接版本，对照效果。","good":"能把变化安排在指定位置","problem":"每遍都在不同的音上翻转","fix":"先分开录两段，找到各自舒服的起音再对接"},{"name":"跨区后继续叙述","load":"-","how":"先用平静的语气唱第二句。加入前句，换气时保留下一句的起音感。","good":"第二句有意图，听不出慌忙找音","problem":"每次跨区后下一句都要滑入","fix":"单独唱休止两边的音，再加回两头"},{"name":"低处的说话感","load":"+","how":"先自然应答嗯哼，再将尾部顺着三个音轻轻落下。下巴保持自在。","good":"最低音仍有字音，听得到音高","problem":"为追求低沉故意压暗","fix":"把调升高到能说清，再练原来的下降方向"},{"name":"低音收尾不散","load":"+","how":"先唱低端的 1，再从 3 回到 1。最后补上 5，尾声保持拍长。","good":"尾音持续到标记结束","problem":"越低越含糊，末音像说掉了","fix":"只保留最后两音，缩短练唱时间或适当升调"},{"name":"低位反弹","load":"-","how":"先唱 1 到 3，再加上出发音。低点保持轻巧，回升时不另吸气。","good":"低点稳，回升不用拖滑","problem":"到低处就停住再重起","fix":"把低点单独唱短一次，再恢复谱上长度"},{"name":"高音的轻着陆","load":"-","how":"预听 6，在舒服调上轻唱。接回 3 和 5，最高处保持较小音量。","good":"音到位，无突然的喊声","problem":"音越高声音越大","fix":"降低调高，先唱 5 到 6，轻松后再连"},{"name":"高处停留与回收","load":"!","how":"先练 6 到 5 的回程，再从 5 出发。高音只保持标记时长，按拍回落。","good":"高处平稳，下来还听得清楚","problem":"高音拖得过久，下一音被抢","fix":"先点出回落拍，再把高音接在前面"},{"name":"低位字头辨认","load":"-","how":"按节奏说字，保持原来的说话色彩移到低处。每个字头轻点。","good":"即使不看谱也能分出低和答","problem":"低处两个字挤在一起","fix":"先把调提高唱清，再逐步回到舒服的低位"},{"name":"高低折返","load":"!","how":"从中间的 2 向两边试唱。合起来时尽量保持相近的响度，不向下压也不向上喊。","good":"中间低点与两边都能顺畅相接","problem":"上去偏低，下来偏高，跨度缩小","fix":"分开练 6 到 2 和 2 到 5，听清后再合"},{"name":"高低句的衔接","load":"!","how":"单练下行重点段，再按谱练两段。第二句从轻松的起音开始，保持与前句的对比。","good":"换句后字音清晰，音高有对比","problem":"前句用力过多，下一句没准备好","fix":"把第一句换成轻哼，保留后句的原字音"},{"name":"字头与字腹","load":"+","how":"先念妈，再拉长啊的部分。按谱每个音都轻点 m，末音把啊唱足。","good":"听得清字头，大部分时间听见啊","problem":"长音一直在哼 m","fix":"先只唱啊，再把 m 放回起点"},{"name":"前后母音转换","load":"+","how":"把衣和乌在同一个音上连起来。随后照谱轮换，手指跟着点拍。","good":"换字不出现额外的小滑音","problem":"到乌时音头变迟","fix":"先缩小口型变化，提前想好下一字"},{"name":"开合口交替","load":"-","how":"慢说咪吗，观察下巴是否每次都大幅摆动。用更小动作唱进谱子。","good":"吗清楚，下一次咪没有被推迟","problem":"开口太大导致后字晚","fix":"先小声念一遍，保留说话时的动作幅度"},{"name":"前后鼻音收尾","load":"-","how":"对比说安和昂，记住各自的结尾。按每音最后一点时间归韵，别提早合上。","good":"两字能分辨，字腹都有长度","problem":"一开口就全是鼻尾","fix":"先唱啊，在拍尾才加 n 或 ng"},{"name":"复韵母归韵","load":"-","how":"先说爱和海，找较长的 a。开头长音唱足 a，接近收音才轻移到 i。","good":"仍能辨出原字，尾部没有多出一个音节","problem":"把爱拆成了啊和衣两拍","fix":"先在一个长音内完成归韵，再放回全句"},{"name":"送气字与相邻字","load":"-","how":"先念怕吧，听 p 和 b 的不同。照谱唱，给两字的母音都留下时间。","good":"两字清楚，怕之后仍有声音延续","problem":"怕的气声挤占了音符","fix":"减小字头动作，慢速练怕吧两个音"},{"name":"同韵换声母","load":"-","how":"按节奏慢念来开猜，抓住每个 ai。再唱重点段，留心每次归韵后能立刻起下一个字。","good":"三个字头都听得出，韵脚相近","problem":"快起来只剩下一串元音","fix":"分两字交叠练来开、开猜，再连起来"},{"name":"一字多音与归韵","load":"-","how":"先用一个风字唱完整句，把韵腹带过所有音，到末尾才收 ng。再试在歌词长音里这样归韵。","good":"只听见一次字头和一次归韵","problem":"每次换音都重新唱一次风","fix":"把字头拿掉连唱韵腹，最后再补回首尾"},{"name":"母音连线","load":"+","how":"先把重点段合在一次啊里，音到拍点就换高低。再把两边接起来。","good":"每个音清楚，连接处没有缝","problem":"换音时多出轻微的哈声","fix":"从两个相邻音开始，用一个字头连过去"},{"name":"下行连音","load":"+","how":"先慢唱下行的四级台阶。去掉后面各音的字头，听相邻两音是否仍能分辨。","good":"听出四级台阶又没有断气","problem":"把下行唱成一条没有停点的滑音","fix":"先按每音一字练准，再改为一字四音"},{"name":"短音留白","load":"-","how":"先拍一下手开一下手，拍手时发音，张手时停。声音轻巧，保持拍距。","good":"音尾干净，间隔能数清","problem":"为了短而用力截断声音","fix":"把字头放轻，用短促的说话感代替猛停"},{"name":"双音一组","load":"-","how":"先用手画两音一弧。每组第一次唱啦，第二音延续啊，最后落单的音单独唱。","good":"听出一组一组的小弧线","problem":"四个音混成一串或全部断开","fix":"只唱两组，组间用手指提示停顿"},{"name":"跳音落点","load":"-","how":"先用连音熟悉跨度，再按短音唱。留白时在心里提前听见下一个音。","good":"短音仍有稳定音高，跳后不拖滑","problem":"短得只剩辅音噪声","fix":"降低速度，把朵的母音唱清再收"},{"name":"前连后断","load":"-","how":"前半用一个哩连起来。看到间隙后逐音重起，内心拍子保持相同。","good":"转换位置清楚，断音没有突然加快","problem":"变成断音后越来越急","fix":"空隙也用手点拍，把第二段单练再相接"},{"name":"断奏接长收束","load":"-","how":"每个短音轻点就放开。最后一音保留啊，到谱上标记的时值才收。","good":"最后一音不受短音惯性影响","problem":"尾音也跟着跳掉了","fix":"先只唱倒数两音，一个短一个长，再接前句"},{"name":"上邻音绕回","load":"-","how":"先慢唱两个 3，中间放进 4。回来的 3 用原来的音高，保持一个字头。","good":"回到 3 时不偏高","problem":"绕出去后没回来","fix":"先听两次相同的 3，再在中间轻点 4"},{"name":"下邻音回弹","load":"-","how":"先拍出三个均匀的音，再把 4 夹在两个 5 之间。把重心放到返回的 5。","good":"中间音清楚，后一个 5 能落稳","problem":"下邻音被带成模糊的滑音","fix":"单练 4 到 5，再把出发音接回"},{"name":"上滑入音","load":"+","how":"在箭头处保持同一母音，让音高连续移动。抵达后维持落点，再唱其余音。","good":"中间没有台阶，目标音准时站稳","problem":"滑过目标还在继续升高","fix":"先单独唱终点，再缩短滑行距离接进去"},{"name":"下滑收束","load":"+","how":"先听箭头两端，按标记时间从高处连续滑到低处。在下一格保持不动。","good":"能听出终点，没有直接掉没了","problem":"还没到目标就停声","fix":"先把后音单独唱稳，再接前面的滑行"},{"name":"下行转音拆分","load":"-","how":"分成 6、5、3 和 5、3、2 两组慢唱。把重叠处合并，最后只用一个啊。","good":"四音都可数，5 到 3 跳得准","problem":"只听见首尾两音","fix":"先每音轻点一次啦，再连成同一个母音"},{"name":"直声接自然颤音","load":"-","how":"前面唱清中心音。到最后的长音先稳定下来，若自然出现颤动就听它回到中心，不刻意摇下巴。","good":"尾音中心稳定，起伏自然或直声轻松","problem":"为制造颤动而抖下巴或逐下推气","fix":"先把尾音缩短成舒适的直声，待自然出现再观察"},{"name":"五声上行转音","load":"-","how":"先练 3 到 5，再把 2 和 6 加在两端。按半拍均分，用一个字连起来。","good":"没有多出 4，四个音都清楚","problem":"上行习惯填进一个 4","fix":"慢练 2、3、5，再接 6，不加速"},{"name":"回转装饰","load":"-","how":"先单唱三个 5，再依次填入 6 和 4。连起来时比较三次 5 是否一致。","good":"五个音均匀，最终回到中心","problem":"前半很快，后半拖长","fix":"把五音拆成 565 和 545，重叠的 5 只唱一次"},{"name":"颤音前的落点","load":"-","how":"先用直声唱到末音，第二遍在同一高度让长音自然延展。用回放对比起伏前后中心。","good":"中心没有整体偏移，起伏不靠强推","problem":"转音还没结束就开始晃，落点模糊","fix":"先分开练短音群和稳定的尾音，再合起来"},{"name":"节拍内即兴改写","load":"-","how":"先照谱唱准。自评时把重点段的中间音换成相邻和弦音，保持时值和最后落点。","good":"能原样复现，也能把改写唱回同一拍","problem":"加花后总是迟到","fix":"先把中间装饰去掉，只定两端，再少量填入"},{"name":"轻声保留轮廓","load":"+","how":"先以说话般自然的响度唱一遍，再减轻一点。比较最后两个音是否仍然听得出。","good":"变轻之后旋律依然完整","problem":"轻声变成只有气流","fix":"回到能听清音高的音量，再一点点减轻"},{"name":"句中渐强","load":"-","how":"先平唱，再给每个上行音增加一点响度，到 4 停止增加。之后保持自然。","good":"听起来逐步靠近，峰值依然从容","problem":"第二个音就已经很响","fix":"把目标响度降一点，先练三档轻重"},{"name":"渐弱不掉音","load":"-","how":"前面维持中等响度，最后三个音逐步变轻。到最后拍点再结束。","good":"尾音虽轻，音高仍然清楚","problem":"越轻越低，末音提前消失","fix":"先只减小一点点音量，保留最后半拍"},{"name":"重音换位","load":"-","how":"先每音等响，再只突出切分的长音。把它前后的短音收轻，手继续点整拍。","good":"能听出重点，整句速度没变","problem":"靠拖长额外的拍子来强调","fix":"只改变相对音量，按固定的格子收尾"},{"name":"长音渐强再渐弱","load":"-","how":"尾音从轻声开始，中点到中等音量，后半回到轻声。麦克风距离保持不变。","good":"中间圆滑，尾部仍有音高","problem":"渐强时跟着升高或只有突跳","fix":"先用更小的强弱差做两段，再合成一个长音"},{"name":"两句远近对比","load":"-","how":"前句像近处说话，后句像远处回应。再交换两句的力度安排，比较哪版更贴切。","good":"不看谱也能区分两个角色","problem":"第二句只剩突然的大声","fix":"先把第一句减轻，第二句保持正常说话音量"},{"name":"犹豫与坚定","load":"+","how":"休止前轻一点，像在犹豫。后句按拍清楚地进入，像做出了决定。","good":"情绪有转折，休止长度没变","problem":"为了犹豫把前段拖慢","fix":"念出情绪变化再对齐节拍，停顿只留在空格"},{"name":"反向力度线","load":"-","how":"先平唱下行。第二遍从轻声起，落向 2 时逐渐清楚，在中等音量内结束。","good":"低点成为听觉重点，音准仍稳","problem":"重心仍落在最高处","fix":"先练后两个音由轻到中，再把上方音接得更轻"},{"name":"像说话一样唱","load":"-","how":"先读一遍短句，圈出最重要的一个字。按谱一音一字唱，在这个字上保留说话的语气。","good":"不看文字仍能听懂这句话","problem":"每个字都一样重，像在背谱","fix":"先把次要的字轻读，再按相同强弱唱回去"},{"name":"在意群之间换气","load":"-","how":"先按标出的空拍拍读两组词。休止时换气，后半句第一个字准时进入。","good":"句子意思完整，换气没有拆开词语","problem":"休止前的字被匆忙吞掉","fix":"先练停顿两侧各两个字，给前字完整时值"},{"name":"弱起说出画面","load":"-","how":"第一拍只点手指，后半拍才开始读词。按原节奏加音高，留意句尾的位置。","good":"弱起清楚，每个字都在对应格上","problem":"第一个字唱成了强拍","fix":"把前半拍轻念成空，再静默代替"},{"name":"一字一音的快句","load":"-","how":"按一拍两字慢读。把难咬的两个字单独练清，再加音高唱完整句。","good":"快字都能辨认，末字没有吞掉","problem":"前面越赶越快，后面挤成一团","fix":"两字成对念，先接最后两组再往前加"},{"name":"副歌抬高关键词","load":"-","how":"先说出高点对应的字，再轻唱该字前后共三音。连回整句，突出母音而非猛冲字头。","good":"重点字清楚，接下去仍能轻松唱","problem":"听到音量突变却听不出字","fix":"先用该字的母音唱到位，再加回辅音"},{"name":"尾字留出余韵","load":"-","how":"先把最后一个字的韵母唱足。再从倒数第三字接入，按标记收音，留出安静的尾部。","good":"听得清最后一个字，收音不突兀","problem":"韵尾过早合上或拖长过拍","fix":"只练最后两字，先略去韵尾，再放到最后一小段"},{"name":"切分里的说唱感","load":"-","how":"先照格子拍手，在跨拍的字上停留。再唱旋律，后一个短字避免抢先。","good":"跨拍的字被听见，后句按时衔接","problem":"长字被拆开唱成了两个音头","fix":"先用啊连过整格，再换回原字"},{"name":"三连音叙事","load":"-","how":"每组三字先平读，再对照音高。将每组开头与手的拍点对齐，字少的尾部按谱唱。","good":"第一组三个字间距相等，后面不抢拍","problem":"每组三字都变成前长后短","fix":"先让三个字用同音等分，再恢复原曲"},{"name":"两种语气的对白","load":"+","how":"前半句轻声说给自己听，后半句像在回应别人。停顿按谱，再交换两句的轻重。","good":"两句语气有变化，换气后音高依然稳定","problem":"只用滑音区分两种语气","fix":"先不加音高说两种语气，再按谱只保留轻重差"},{"name":"同一句的两种诠释","load":"-","how":"第一遍唱得像说给自己听，第二遍像唱给远处的人。只改变一处重音和一次收尾，比较两版。","good":"能明确指出哪两个地方发生变化，旋律没变","problem":"第二遍所有音都更响，听不出重点","fix":"先在纸上只圈一个字，其他字保持第一遍的处理"}],"issues":{"shoulder":{"name":"我还没唱，肩膀就抬起来了","why":"吸气太急或一次准备太多，肩颈可能跟着帮忙。","fix":"坐稳，手放腿上。先读很短的一句，等气自然回来，再把预备拍加进去。","avoid":"每次只留够下一小句的量，别攒一大口。","check":"准备的两拍里肩膀能否自然待着？","k":"rib-breath","l":0,"alias":"耸肩 吸气响 气短","cat":"呼吸","symptom":"吸气时肩膀上抬，气很快用完","old":"耸肩吸气、胸式浅呼吸"},"push":{"name":"越想撑住，身体越僵","why":"把稳住气息理解成了屏住呼吸或突然用力。","fix":"先暂停发声，放松手和肩膀。下次只比较自然说一句话与开唱前的准备。","avoid":"句子分短些，给换气留位置。","check":"停顿时能否自然呼吸，下一字没有冲出来？","k":"suspend","l":1,"alias":"憋气 腹肌紧 肚子 硬","cat":"呼吸","symptom":"声音硬、喉咙紧、脸憋红","old":"憋气、腹部过度用力"},"highlarynx":{"name":"一上高音就尖、紧、卡住","why":"调太高、嘴形过度变化或想唱得太响都可能有影响。单凭声音不能判断喉位。","fix":"卡住就停。回听高音前一个字，标出最早开始用力的位置。下次先听低一点的调。","avoid":"先确认最高和最低的音都在舒服范围，不压喉头。","check":"降低难度后，字音和下巴是否都更自在？","k":"vowel-mod","l":64,"alias":"高音紧 高音挤 高音卡 喉位高 喉咙紧","cat":"喉位","symptom":"高音尖、挤、卡","old":"高音喉位上提"},"pressdown":{"name":"低音一唱就闷","why":"模仿很深的音色，或选的音已经低于自然说话范围。","fix":"先听自己平常说话的结尾。下次只向下走一小步，不把下巴往胸口压。","avoid":"低音也允许升调，保留字的清晰度。","check":"回放时还听得出最后一个字吗？","k":"low-check","l":61,"alias":"压喉 低音发闷 低音沉","cat":"喉位","symptom":"声音闷、假装深沉、舌根僵硬","old":"刻意压喉"},"yell":{"name":"高音只能靠喊","why":"可能把低处的力度一路带到上面，或者伴奏太响。","fix":"先结束这次尝试，调小回放音量，听最早开始变响的那个字。下次在容易的调先练轻声版本。","avoid":"分开练音高和力度，别在同一遍同时加两样。","check":"听到高处以后，下一音还能轻轻回来吗？","k":"wu-bridge","l":54,"alias":"喊高音 高音上不去 真声硬顶 顶嗓","cat":"换声","symptom":"越唱越响、破音、唱完嘶哑","old":"喊高音（真声硬顶）"},"break":{"name":"两种声音接不上，突然破音","why":"跨得太远、换字和换音同时发生，都可能让衔接更难。","fix":"先听转折两边，只留两个相邻的音。下次用同一个呜，在舒服范围内做一小段。","avoid":"小范围能连上以后再扩展，音色稍有变化很正常。","check":"同一对音能否在差不多的响度下连过去？","k":"wu-bridge","l":53,"alias":"换声区断层 断裂 翻车 真假声断 破音","cat":"换声","symptom":"某个音附近突然破音或音色跳变","old":"换声区断裂"},"flat":{"name":"前面还准，句尾就低了","why":"末字时间太长、前半句用气太多，或心里没记牢最后的音。","fix":"先听最后一个音，再单听最后两个。把句子缩短，比较短版的末音和钢琴。","avoid":"把尾音也算进拍子，别边听边猜落点。","check":"最后一字开始和结束时，中心音高有没有变低？","k":"phrase-end","l":96,"alias":"走音 跑调 音不准 偏低 音准 尾音掉","cat":"音准","symptom":"句尾音高下滑、声音虚掉","old":"尾音掉、跑调偏低"},"jaw":{"name":"嘴越张越大，字反而不清楚","why":"换字时舌头和下巴一起做了过大的动作。","fix":"先无声做两次小口型，再用说话速度念一对字，照镜子观察下巴。","avoid":"难字先慢读，语速和音高分开加。","check":"不用伸下巴还能听清两个不同的字吗？","k":"jaw","l":71,"alias":"咬字不清 吐字 舌根紧 下巴紧 大舌头","cat":"咬字","symptom":"咬字含糊，声音僵硬","old":"下巴或舌根紧张"},"nasal":{"name":"唱什么都像捏着鼻子","why":"可能把前一个字的鼻尾一直留到了后面的元音上。","fix":"听「妈妈」和单独的「啊」，标记 m 结束的时刻。鼻部不适时只听，不做捏鼻对照。","avoid":"先分清鼻音字和普通元音，再连成一句。","check":"鼻尾结束后，后一个开口音能否听清？","k":"nasal-check","l":38,"alias":"鼻音重 鼻腔 鼻塞 鼻子","cat":"共鸣","symptom":"声音像捏着鼻子","old":"鼻音过重"},"pressed":{"name":"一开口就挤或有撞击声","why":"可能在拍头急着把字顶出来。紧、痛或持续费力不能靠评分判断原因。","fix":"有不适直接停止。仅是录音里字头太重时，先对照日常说「好啊」的开头，别重现挤压感。","avoid":"选轻松的起点，先听短句，不追音量。","check":"说话轻松时，字头能否自然出现？","k":"onset","l":9,"alias":"挤嗓 喉咙紧 嗓子紧 卡嗓 硬起音 声门挤压","cat":"发声","symptom":"声音扁、紧、累","old":"声门挤压"},"breathy":{"name":"听到风声，字却不清楚","why":"开头可能先送了很多气，或一句话超过了当前能轻松完成的长度。","fix":"先听短句和长句的差别。下次只留轻松的一拍嗯与一拍啊，不要为了消除漏气去夹紧。","avoid":"用短句练清楚，再决定是否需要气声效果。","check":"同样的响度下，字音能否比风声更容易听清？","k":"seal-tone","l":8,"alias":"气短 气不够 漏气 气息不足 闭合不全 声音虚","cat":"发声","symptom":"声音虚、气很快用完","old":"漏气过多"},"wobble":{"name":"长音摇得太宽、发抖","why":"可能为了模仿颤音主动在晃，也可能是这一段已经太长。","fix":"先去掉装饰，回听长音前两拍。疲劳时停下，下次只留较短的直音。","avoid":"先把中心音听清，不靠下巴制造波动。","check":"先听中心音，再听起伏，能分别认出来吗？","k":"sustain","l":89,"alias":"颤音 发抖 抖音 抖下巴","cat":"稳定","symptom":"音高大幅摇摆","old":"颤音过宽或发抖"},"nowarm":{"name":"没准备就唱副歌，很快就累","why":"一开始就用全曲的难度，今天的状态可能还没确认。","fix":"疲劳时结束，不追加热身补救。下一次先做状态检查和轻量准备，再决定是否练主句。","avoid":"提前留一段安静的准备时间。","check":"进入主句前，说话和小幅动作都轻松吗？","k":"neck","l":0,"alias":"不热身 嗓子没开 累 开嗓","cat":"习惯","symptom":"唱几首就累、嘶哑","old":"不热身就唱高音"},"toolong":{"name":"越练越差，第二天仍然哑","why":"练习量可能过大，也可能另有原因。这里不能判断病因。","fix":"停止发声练习，记录持续时间。若反复或持续不适，请咨询耳鼻喉科或嗓音专业人员。","avoid":"把练习拆短。休息时也别反复试音。","check":"日常说话是否已经自然恢复？未恢复就继续休息。","k":"cooldown","l":null,"alias":"练太久 嘶哑 沙哑 嗓子疼 失声 疲劳","cat":"习惯","symptom":"越练越差，第二天嗓子哑","old":"一次练太久"},"onlysongs":{"name":"一首歌唱了很多遍还卡在原处","why":"整首重唱时，大部分时间用在已经会的地方。","fix":"圈出最先卡住的两个字，先只听，再把节拍和音高拆开，最后接回一句。","avoid":"一次只改一个问题，保留前后对照。","check":"下一次从这两个字开始，也能找到节拍吗？","k":"straw-song","l":77,"alias":"只唱歌 卡住 没进步","cat":"习惯","symptom":"进步慢、问题反复","old":"只唱歌，不练基础"},"imitate":{"name":"很想像原唱，越学越不像","why":"原唱的音区、语言、录音处理和你的条件可能不同。","fix":"只借用一项容易辨认的细节，例如停顿或重音。音高与音色由自己的舒适程度决定。","avoid":"先有自己的清声版本，再选一个细节比较。","check":"去掉原唱以后，你能说出借用了哪里吗？","k":"mic","l":102,"alias":"模仿原唱 音色 不像 失真","cat":"习惯","symptom":"喉部不适，唱不出原唱感觉","old":"硬模仿原唱音色"},"norecord":{"name":"自己听着挺好，回放却不同","why":"唱的时候还会感受到身体的振动，录音又受距离和环境影响。","fix":"用相同距离听两段短录音，先只比一个地方，例如尾字何时结束。","avoid":"比较时尽量保持伴奏、速度和音量一致。","check":"能不能指出第二遍具体改变了哪一个字？","k":"mic","l":111,"alias":"录音难听 回听 音色 对比","cat":"习惯","symptom":"自我感觉与实际效果差距大","old":"不录音回听"},"mix-false":{"name":"想唱弱混，听起来很虚","why":"轻声、假声和带气感可能听起来相似。音准分数不能给音色定名。","fix":"先听同一句较轻和较清楚的两版。回到容易的音区，检查字是否清楚，别用力往实里压。","avoid":"先区分气感和响度，再请老师核对声区。","check":"降低响度后，音高和字还能同时辨认吗？","k":"mix-light","l":47,"alias":"假声 混声真假 弱混太虚 弱混没力量","cat":"混声","symptom":"高音很虚、没力量，一加音量就断","old":"把假声当成混声"},"mix-yell":{"name":"强混变成了喊","why":"可能在追求副歌的响度，没先建立轻松、可收回的声音。","fix":"先停下，回听喊出来之前的那个字。下次先对照平衡混的来回，强混按完整引导和老师建议进行。","avoid":"把清晰度和音量分开比较，别连续冲高。","check":"重音之后能马上回到轻松的下一字吗？","k":"mix-balanced","l":49,"alias":"强混太紧 强混挤 强混喊 喊叫 顶嗓 高音挤","cat":"混声","symptom":"越唱越响、脸红脖子粗，唱几句就哑","old":"强混变成喊"},"mix-breathy-habit":{"name":"只有带气时才唱得出来","why":"可能习惯用风声替代轻巧的字音。录音不能直接判断闭合情况。","fix":"说话也发虚、费力时停止。状态正常时再听同一个字的清声版与带气版，先分辨后选择。","avoid":"保留普通清声作为对照，气感只点在少数字上。","check":"换回清声，字能像平常说话一样容易辨认吗？","k":"seal-tone","l":94,"alias":"气混 漏气 气声唱法 闭合","cat":"混声","symptom":"离开气声就唱不实，说话也开始虚","old":"一直用气混，闭合变差"},"twang-squeeze":{"name":"想唱亮，却又尖又挤","why":"可能把明亮误解成用力夹或把声音往鼻子里送。","fix":"发紧就停。先回听同样响度下的呢与呜，只辨认声音边缘的差别。","avoid":"选一个重音字作比较，整句不用都变亮。","check":"普通说话音量下能听出亮度变化吗？","k":"twang","l":40,"alias":"咽音太尖 咽音挤嗓 twang 刺耳","cat":"咽音","symptom":"声音尖、刺耳，喉咙发紧，唱完累","old":"咽音变成挤嗓"},"riff-mush":{"name":"转音糊成一团","why":"可能没听清每个落点就开始追速度，或把几个独立音唱成一次滑动。","fix":"先听原速，再慢放。数出起点、中间音和落点，先只练三个音。","avoid":"每次只加一个经过音，能回到拍子再加速。","check":"能跟着录音指出走过几个音吗？","k":"riff3","l":84,"alias":"转音不清 跑句 花腔 转音慢 R&B","cat":"转音","symptom":"听不清唱了几个音，音也不准","old":"转音糊成一片"},"riff-jaw":{"name":"转音时下巴也跟着抖","why":"可能在用嘴形逐个打点，元音被反复打断。","fix":"先用手指点出节奏，嘴只留一个元音。观察下巴有没有主动跟拍，不固定也不按压它。","avoid":"把动作缩小，减速到可以听清每个音。","check":"只有一个字头，三个音却都听得出来吗？","k":"riff3","l":85,"alias":"转音抖下巴 转音僵硬 舌头动","cat":"转音","symptom":"下巴、舌头跟着动，转音僵硬","old":"用下巴或喉咙抖转音"},"whistle-force":{"name":"试哨音时只能挤出尖声","why":"音高太高或直接模仿特殊音色，都可能让你过度用力。","fix":"立刻停止模仿。独练只在录音里定位音色，疼痛或沙哑时安静休息，反复不适请就医。","avoid":"不测极限，不自行练极高失真音色。","check":"只靠听，能指出效果从哪里开始、在哪里结束吗？","k":"whistle","l":null,"alias":"海豚音 哨音 尖叫 超高音","cat":"哨音","symptom":"尖叫刺耳，喉咙刺痛","old":"硬挤哨音"},"beat-late":{"name":"唱着唱着就落在鼓后面","why":"可能把故意拖一点和整句变慢混在一起了。","fix":"先不唱，手点四下。只在第二下和第三下之间说一个字，第四下回到拍头。","avoid":"先确定回到哪一拍，再决定哪里可以稍后进。","check":"对照下一小节的第一拍，手和嘴还能合上吗？","k":"rnb-rhythm","l":31,"alias":"跟不上拍子 节奏不稳 拖拍 抢拍 切分","cat":"歌曲应用","symptom":"唱着唱着就落在鼓后面","old":"唱着唱着就落在鼓后面"},"vowel-lost":{"name":"转到高处就听不清歌词","why":"元音换形过大，或把时间都用在了字头和尾音。","fix":"先把旋律降到说话附近。只念高处那个字，听它最能延长的部分，再接前后字。","avoid":"先唱清一个字，再增加音高或速度。","check":"不看歌词也能认出来这个字吗？","k":"vowel-mod","l":106,"alias":"高音咬字 吐字不清 口型 高音唱不清","cat":"歌曲应用","symptom":"转到高处就听不清歌词","old":"转到高处就听不清歌词"}},"questions":[[0,1,3],[0,2,4],[0,3,4],[0,4,5],[0,4,6],[0,3,5],[0,1,2],[0,5,7],[0,0,2],[0,3,8],[1,1,3],[1,2,4],[1,4,5],[1,5,6],[1,0,2],[1,0,2],[1,1,2],[1,5,7],[1,4,6],[1,1,5],[2,1,3],[2,2,4],[2,0,1],[2,0,1],[2,1,3],[2,4,6],[2,6,7],[2,5,7],[2,6,8],[2,3,7],[3,1,3],[3,2,4],[3,1,2],[3,1,2],[3,0,2],[3,5,7],[3,0,1],[3,5,7],[3,3,5],[3,1,7],[4,1,3],[4,2,4],[4,0,1],[4,0,1],[4,0,2],[4,5,7],[4,1,2],[4,5,7],[4,3,5],[4,2,8],[5,1,3],[5,2,4],[5,4,5],[5,1,2],[5,0,2],[5,4,6],[5,0,1],[5,5,7],[5,2,4],[5,1,4],[6,2,4],[6,2,4],[6,5,6],[6,1,2],[6,4,6],[6,5,7],[6,1,2],[6,5,7],[6,1,3],[6,1,7],[7,1,3],[7,2,4],[7,0,1],[7,5,6],[7,0,2],[7,0,2],[7,1,2],[7,5,7],[7,3,5],[7,2,5],[8,1,3],[8,2,4],[8,3,4],[8,1,2],[8,5,7],[8,5,7],[8,2,3],[8,5,7],[8,0,2],[8,0,5],[9,1,3],[9,2,4],[9,0,1],[9,5,6],[9,0,2],[9,0,2],[9,0,1],[9,5,7],[9,6,8],[9,0,5],[10,2,4],[10,2,4],[10,0,1],[10,5,6],[10,4,6],[10,5,7],[10,6,7],[10,5,7],[10,0,2],[10,2,8],[11,1,3],[11,2,4],[11,1,2],[11,1,2],[11,4,6],[11,2,4],[11,0,1],[11,5,7],[11,4,6],[11,3,7],[12,1,3],[12,2,4],[12,0,1],[12,1,2],[12,0,2],[12,0,2],[12,0,1],[12,5,7],[12,3,5],[12,1,7],[13,1,3],[13,2,4],[13,1,2],[13,0,1],[13,1,3],[13,2,4],[13,6,7],[13,5,7],[13,1,3],[13,4,7],[14,1,3],[14,2,4],[14,2,3],[14,1,2],[14,1,3],[14,3,5],[14,5,6],[14,5,7],[14,1,3],[14,1,5],[15,1,3],[15,2,4],[15,0,1],[15,1,2],[15,1,3],[15,5,7],[15,5,6],[15,5,7],[15,5,7],[15,1,8],[16,1,3],[16,2,4],[16,0,1],[16,5,6],[16,0,2],[16,1,3],[16,5,6],[16,5,7],[16,2,4],[16,3,7],[17,1,3],[17,2,4],[17,5,6],[17,2,3],[17,1,3],[17,0,2],[17,1,2],[17,5,7],[17,5,7],[17,2,6],[18,1,3],[18,2,4],[18,4,5],[18,1,2],[18,4,6],[18,5,7],[18,0,1],[18,5,7],[18,6,8],[18,2,5],[19,1,3],[19,2,4],[19,0,1],[19,5,6],[19,0,2],[19,0,2],[19,1,2],[19,5,7],[19,1,3],[19,3,6],[20,1,3],[20,2,4],[20,4,5],[20,1,2],[20,2,4],[20,5,7],[20,6,7],[20,5,7],[20,6,8],[20,2,8],[21,1,3],[21,2,4],[21,5,6],[21,1,2],[21,2,4],[21,5,7],[21,1,2],[21,5,7],[21,6,8],[21,0,4],[22,1,3],[22,2,4],[22,0,1],[22,0,1],[22,0,2],[22,0,2],[22,1,2],[22,5,7],[22,5,7],[22,0,5],[23,1,3],[23,2,4],[23,5,6],[23,4,5],[23,0,2],[23,2,4],[23,3,4],[23,5,7],[23,2,4],[23,0,5],[24,1,3],[24,2,4],[24,5,6],[24,3,4],[24,3,5],[24,1,3],[24,5,6],[24,5,7],[24,5,7],[24,3,7],[25,1,3],[25,2,4],[25,4,5],[25,0,1],[25,0,2],[25,1,3],[25,6,7],[25,5,7],[25,1,3],[25,2,7],[26,2,4],[26,2,4],[26,0,1],[26,4,5],[26,4,6],[26,1,3],[26,1,2],[26,5,7],[26,2,4],[26,1,8],[27,1,3],[27,2,4],[27,1,2],[27,2,3],[27,0,2],[27,3,5],[27,5,6],[27,5,7],[27,5,7],[27,0,7],[28,1,3],[28,2,4],[28,0,1],[28,5,6],[28,0,2],[28,4,6],[28,1,2],[28,5,7],[28,0,2],[28,1,6],[29,1,3],[29,2,4],[29,2,3],[29,4,5],[29,3,5],[29,0,2],[29,4,5],[29,5,7],[29,0,2],[29,1,7],[30,1,3],[30,2,4],[30,0,1],[30,5,6],[30,0,2],[30,1,3],[30,6,7],[30,5,7],[30,6,8],[30,2,5],[31,1,3],[31,2,4],[31,5,6],[31,5,6],[31,4,6],[31,3,5],[31,1,2],[31,5,7],[31,3,5],[31,0,6],[32,1,3],[32,3,5],[32,0,1],[32,6,7],[32,2,4],[32,6,8],[32,3,4],[32,6,8],[32,4,6],[32,0,4],[33,1,3],[33,3,5],[33,0,1],[33,4,5],[33,5,7],[33,0,2],[33,5,6],[33,6,8],[33,3,5],[33,5,9],[34,1,3],[34,2,4],[34,0,1],[34,5,6],[34,3,5],[34,2,4],[34,0,1],[34,5,7],[34,2,4],[34,3,6],[35,1,3],[35,2,4],[35,0,1],[35,5,6],[35,3,5],[35,2,4],[35,6,7],[35,5,7],[35,5,7],[35,5,8],[36,1,3],[36,2,4],[36,5,6],[36,1,2],[36,1,3],[36,4,6],[36,1,2],[36,5,7],[36,3,5],[36,3,7],[37,1,3],[37,2,4],[37,3,4],[37,5,6],[37,3,5],[37,5,7],[37,6,7],[37,5,7],[37,5,7],[37,1,8],[38,1,3],[38,2,4],[38,0,1],[38,5,6],[38,4,6],[38,4,6],[38,4,5],[38,5,7],[38,3,5],[38,1,8],[39,2,4],[39,2,4],[39,0,1],[39,0,1],[39,4,6],[39,0,2],[39,2,3],[39,5,7],[39,5,7],[39,0,4],[40,1,3],[40,2,4],[40,1,2],[40,1,2],[40,0,2],[40,3,5],[40,6,7],[40,5,7],[40,1,3],[40,1,5],[41,1,3],[41,3,5],[41,5,6],[41,2,3],[41,5,7],[41,0,2],[41,2,3],[41,6,8],[41,5,7],[41,2,8],[42,2,4],[42,2,4],[42,5,6],[42,5,6],[42,0,2],[42,4,6],[42,2,3],[42,5,7],[42,5,7],[42,0,4],[43,1,3],[43,2,4],[43,0,1],[43,5,6],[43,4,6],[43,0,2],[43,4,5],[43,5,7],[43,3,5],[43,0,8],[44,1,3],[44,2,4],[44,0,1],[44,5,6],[44,2,4],[44,0,2],[44,1,2],[44,5,7],[44,4,6],[44,0,4],[45,1,3],[45,2,4],[45,0,1],[45,4,5],[45,0,2],[45,3,5],[45,4,5],[45,5,7],[45,3,5],[45,1,5],[46,1,3],[46,2,4],[46,3,4],[46,0,1],[46,2,4],[46,5,7],[46,4,5],[46,5,7],[46,2,4],[46,0,5],[47,2,4],[47,2,4],[47,5,6],[47,5,6],[47,1,3],[47,2,4],[47,5,6],[47,5,7],[47,4,6],[47,3,8],[48,1,3],[48,2,4],[48,4,5],[48,0,1],[48,1,3],[48,4,6],[48,2,3],[48,5,7],[48,4,6],[48,0,7],[49,3,5],[49,2,4],[49,0,1],[49,0,1],[49,4,6],[49,5,7],[49,5,6],[49,5,7],[49,5,7],[49,0,8],[50,2,4],[50,2,4],[50,5,6],[50,5,6],[50,4,6],[50,0,2],[50,1,2],[50,5,7],[50,3,5],[50,0,8],[51,2,4],[51,2,4],[51,0,1],[51,6,7],[51,4,6],[51,6,8],[51,7,8],[51,6,8],[51,3,5],[51,0,7],[52,2,4],[52,2,4],[52,4,5],[52,5,6],[52,0,2],[52,4,6],[52,6,7],[52,5,7],[52,2,4],[52,2,8],[53,1,3],[53,2,4],[53,0,1],[53,3,4],[53,2,4],[53,5,7],[53,5,6],[53,5,7],[53,6,8],[53,2,8],[54,2,4],[54,2,4],[54,0,1],[54,0,1],[54,0,2],[54,3,5],[54,0,1],[54,5,7],[54,6,8],[54,0,6],[55,1,3],[55,2,4],[55,0,1],[55,5,6],[55,1,3],[55,0,2],[55,1,2],[55,5,7],[55,1,3],[55,0,4],[56,2,4],[56,2,4],[56,1,2],[56,0,1],[56,4,6],[56,3,5],[56,0,1],[56,5,7],[56,1,3],[56,0,6],[57,3,5],[57,2,4],[57,6,7],[57,0,1],[57,4,6],[57,5,7],[57,6,7],[57,5,7],[57,0,2],[57,2,6],[58,2,4],[58,2,4],[58,1,2],[58,0,1],[58,1,3],[58,0,2],[58,6,7],[58,6,8],[58,4,6],[58,4,8],[59,1,3],[59,2,4],[59,1,2],[59,4,5],[59,3,5],[59,4,6],[59,2,3],[59,5,7],[59,1,3],[59,2,8],[60,2,4],[60,2,4],[60,0,1],[60,5,6],[60,4,6],[60,0,2],[60,4,5],[60,5,7],[60,4,6],[60,3,8],[61,1,3],[61,2,4],[61,4,5],[61,5,6],[61,2,4],[61,5,7],[61,5,6],[61,5,7],[61,6,8],[61,2,7],[62,1,3],[62,2,4],[62,0,1],[62,5,6],[62,4,6],[62,0,2],[62,0,1],[62,5,7],[62,3,5],[62,1,7],[63,1,3],[63,2,4],[63,4,5],[63,5,6],[63,4,6],[63,4,6],[63,6,7],[63,5,7],[63,6,8],[63,2,8],[64,1,3],[64,2,4],[64,0,1],[64,3,4],[64,3,5],[64,0,2],[64,4,5],[64,5,7],[64,2,4],[64,0,3],[65,1,3],[65,2,4],[65,1,2],[65,4,5],[65,2,4],[65,1,3],[65,2,3],[65,5,7],[65,2,4],[65,0,4],[66,2,4],[66,2,4],[66,0,1],[66,6,7],[66,3,5],[66,4,6],[66,7,8],[66,6,8],[66,1,3],[66,4,9],[67,1,3],[67,2,4],[67,1,2],[67,4,5],[67,0,2],[67,0,2],[67,4,5],[67,5,7],[67,0,2],[67,1,4],[68,1,3],[68,2,4],[68,0,1],[68,0,1],[68,3,5],[68,4,6],[68,6,7],[68,5,7],[68,6,8],[68,3,8],[69,1,3],[69,2,4],[69,5,6],[69,5,6],[69,1,3],[69,2,4],[69,4,5],[69,5,7],[69,0,2],[69,4,8],[70,1,3],[70,2,4],[70,1,2],[70,5,6],[70,0,2],[70,1,3],[70,0,1],[70,5,7],[70,1,3],[70,0,8],[71,1,3],[71,2,4],[71,5,6],[71,5,6],[71,4,6],[71,0,2],[71,1,2],[71,5,7],[71,1,3],[71,0,8],[72,1,3],[72,2,4],[72,0,1],[72,0,1],[72,0,2],[72,1,3],[72,4,5],[72,5,7],[72,3,5],[72,1,6],[73,2,4],[73,2,4],[73,0,1],[73,5,6],[73,4,6],[73,3,5],[73,2,3],[73,5,7],[73,1,3],[73,3,7],[74,1,3],[74,3,5],[74,1,2],[74,5,6],[74,5,7],[74,2,4],[74,1,2],[74,6,8],[74,7,9],[74,2,7],[75,2,4],[75,2,4],[75,0,1],[75,4,5],[75,5,7],[75,6,8],[75,2,3],[75,6,8],[75,5,7],[75,0,9],[76,2,4],[76,2,4],[76,5,6],[76,0,1],[76,0,2],[76,3,5],[76,4,5],[76,5,7],[76,1,3],[76,1,5],[77,2,4],[77,2,4],[77,4,5],[77,4,5],[77,2,4],[77,2,4],[77,1,2],[77,5,7],[77,1,3],[77,4,8],[78,2,4],[78,2,4],[78,1,2],[78,0,1],[78,1,3],[78,5,7],[78,4,5],[78,5,7],[78,2,4],[78,3,8],[79,1,3],[79,2,4],[79,0,1],[79,0,1],[79,1,3],[79,5,7],[79,6,7],[79,5,7],[79,6,8],[79,3,8],[80,2,4],[80,3,5],[80,2,3],[80,6,7],[80,5,7],[80,0,2],[80,5,6],[80,5,7],[80,1,3],[80,1,9],[81,1,3],[81,3,5],[81,2,3],[81,6,7],[81,2,4],[81,4,6],[81,6,7],[81,6,8],[81,6,8],[81,5,9],[82,2,4],[82,2,4],[82,4,5],[82,1,2],[82,0,2],[82,1,3],[82,6,7],[82,5,7],[82,4,6],[82,2,7],[83,1,3],[83,2,4],[83,0,1],[83,0,1],[83,4,6],[83,3,5],[83,6,7],[83,5,7],[83,1,3],[83,3,6],[84,1,3],[84,2,4],[84,4,5],[84,5,6],[84,0,2],[84,5,7],[84,0,1],[84,5,7],[84,1,3],[84,0,8],[85,1,3],[85,3,5],[85,0,1],[85,6,7],[85,4,6],[85,3,5],[85,7,8],[85,6,8],[85,2,4],[85,1,8],[86,1,3],[86,2,4],[86,4,5],[86,5,6],[86,3,5],[86,5,7],[86,6,7],[86,5,7],[86,5,7],[86,0,8],[87,1,3],[87,2,4],[87,0,1],[87,0,1],[87,4,6],[87,1,3],[87,5,6],[87,5,7],[87,6,8],[87,2,7],[88,2,4],[88,2,4],[88,5,6],[88,6,7],[88,4,6],[88,3,5],[88,0,1],[88,6,8],[88,0,2],[88,0,4],[89,1,3],[89,2,4],[89,0,1],[89,2,3],[89,1,3],[89,3,5],[89,4,5],[89,5,7],[89,5,7],[89,1,8],[90,2,4],[90,2,4],[90,0,1],[90,2,3],[90,0,2],[90,5,7],[90,4,5],[90,6,8],[90,5,7],[90,1,7],[91,3,5],[91,2,4],[91,1,2],[91,5,6],[91,5,7],[91,5,7],[91,6,7],[91,6,8],[91,7,9],[91,3,7],[92,2,4],[92,2,4],[92,0,1],[92,1,2],[92,4,6],[92,2,4],[92,1,2],[92,5,7],[92,1,3],[92,4,7],[93,3,5],[93,2,4],[93,0,1],[93,1,2],[93,5,7],[93,6,8],[93,6,7],[93,6,8],[93,5,7],[93,0,6],[94,1,3],[94,2,4],[94,1,2],[94,1,2],[94,3,5],[94,1,3],[94,0,1],[94,5,7],[94,6,8],[94,2,8],[95,2,4],[95,2,4],[95,0,1],[95,0,1],[95,4,6],[95,1,3],[95,1,2],[95,5,7],[95,6,8],[95,1,8],[96,1,3],[96,2,4],[96,1,2],[96,1,2],[96,1,3],[96,4,6],[96,0,1],[96,5,7],[96,1,3],[96,1,4],[97,2,4],[97,2,4],[97,5,6],[97,0,1],[97,0,2],[97,3,5],[97,6,7],[97,5,7],[97,1,3],[97,1,7],[98,1,3],[98,2,4],[98,1,2],[98,2,3],[98,4,6],[98,3,5],[98,6,7],[98,5,7],[98,3,5],[98,3,6],[99,2,4],[99,2,4],[99,1,2],[99,0,1],[99,4,6],[99,4,6],[99,0,1],[99,5,7],[99,6,8],[99,0,8],[100,2,4],[100,2,4],[100,4,5],[100,5,6],[100,1,3],[100,1,3],[100,5,6],[100,5,7],[100,2,4],[100,3,7],[101,2,4],[101,2,4],[101,5,6],[101,5,6],[101,1,3],[101,4,6],[101,0,1],[101,5,7],[101,6,8],[101,0,6],[102,1,3],[102,3,5],[102,0,1],[102,5,6],[102,2,4],[102,4,6],[102,5,6],[102,4,6],[102,4,6],[102,2,6],[103,1,3],[103,2,4],[103,4,5],[103,0,1],[103,3,5],[103,3,5],[103,4,5],[103,3,5],[103,2,4],[103,2,5],[104,1,3],[104,3,5],[104,0,1],[104,4,5],[104,4,6],[104,4,6],[104,0,1],[104,4,6],[104,0,2],[104,1,6],[105,2,4],[105,3,5],[105,5,6],[105,4,5],[105,4,6],[105,5,7],[105,0,1],[105,5,7],[105,0,2],[105,0,7],[106,1,3],[106,3,5],[106,0,1],[106,5,6],[106,2,4],[106,0,2],[106,0,1],[106,4,6],[106,0,2],[106,1,5],[107,1,3],[107,3,5],[107,4,5],[107,1,2],[107,0,2],[107,0,2],[107,5,6],[107,4,6],[107,0,2],[107,1,6],[108,1,3],[108,3,5],[108,0,1],[108,4,5],[108,1,3],[108,0,2],[108,0,1],[108,4,6],[108,3,5],[108,2,6],[109,1,3],[109,3,5],[109,5,6],[109,3,4],[109,0,2],[109,2,4],[109,4,5],[109,4,6],[109,0,2],[109,2,6],[110,1,3],[110,2,4],[110,0,1],[110,0,1],[110,1,3],[110,2,4],[110,4,5],[110,3,5],[110,0,2],[110,0,5],[111,2,4],[111,2,4],[111,0,1],[111,0,1],[111,4,6],[111,0,2],[111,5,6],[111,4,6],[111,4,6],[111,2,5],[0,1,3],[0,5,7],[0,5,6],[0,0,1],[0,1,3],[0,6,8],[0,3,4],[0,7,9],[0,0,2],[0,6,9],[1,1,3],[1,4,6],[1,2,3],[1,6,7],[1,3,5],[1,0,2],[1,4,5],[1,8,10],[1,2,4],[1,2,5],[2,1,3],[2,5,7],[2,5,6],[2,2,3],[2,4,6],[2,5,7],[2,3,4],[2,7,9],[2,5,7],[2,2,8],[3,1,3],[3,5,7],[3,5,6],[3,0,1],[3,7,9],[3,4,6],[3,3,4],[3,8,10],[3,1,3],[3,2,5],[4,1,3],[4,4,6],[4,0,1],[4,6,7],[4,2,4],[4,7,9],[4,1,2],[4,7,9],[4,3,5],[4,1,9],[5,1,3],[5,4,6],[5,6,7],[5,7,8],[5,0,2],[5,2,4],[5,2,3],[5,8,10],[5,4,6],[5,4,7],[6,2,4],[6,3,5],[6,1,2],[6,6,7],[6,5,7],[6,0,2],[6,5,6],[6,8,10],[6,0,2],[6,5,9],[7,1,3],[7,5,7],[7,3,4],[7,7,8],[7,5,7],[7,3,5],[7,2,3],[7,8,10],[7,3,5],[7,5,10],[8,1,3],[8,5,7],[8,6,7],[8,7,8],[8,1,3],[8,6,8],[8,3,4],[8,8,10],[8,0,2],[8,2,9],[9,1,3],[9,5,7],[9,6,7],[9,4,5],[9,2,4],[9,5,7],[9,4,5],[9,7,9],[9,4,6],[9,0,7],[10,2,4],[10,3,5],[10,0,1],[10,6,7],[10,0,2],[10,1,3],[10,5,6],[10,7,9],[10,5,7],[10,5,8],[11,1,3],[11,4,6],[11,4,5],[11,0,1],[11,3,5],[11,4,6],[11,4,5],[11,8,10],[11,4,6],[11,1,4],[12,1,3],[12,5,7],[12,1,2],[12,6,7],[12,6,8],[12,0,2],[12,6,7],[12,7,9],[12,4,6],[12,7,10],[13,1,3],[13,5,7],[13,5,6],[13,6,7],[13,3,5],[13,6,8],[13,4,5],[13,7,9],[13,1,3],[13,4,8],[14,1,3],[14,4,6],[14,1,2],[14,2,3],[14,4,6],[14,0,2],[14,6,7],[14,7,9],[14,5,7],[14,4,8],[15,1,3],[15,5,7],[15,6,7],[15,3,4],[15,2,4],[15,5,7],[15,7,8],[15,8,10],[15,3,5],[15,2,9],[16,1,3],[16,5,7],[16,6,7],[16,1,2],[16,5,7],[16,4,6],[16,8,9],[16,8,10],[16,0,2],[16,0,10],[17,1,3],[17,5,7],[17,2,3],[17,5,6],[17,2,4],[17,6,8],[17,0,1],[17,7,9],[17,5,7],[17,0,4],[18,1,3],[18,4,6],[18,7,8],[18,5,6],[18,0,2],[18,3,5],[18,6,7],[18,8,10],[18,7,9],[18,0,8],[19,1,3],[19,5,7],[19,2,3],[19,0,1],[19,5,7],[19,4,6],[19,7,8],[19,8,10],[19,2,4],[19,3,9],[20,1,3],[20,4,6],[20,3,4],[20,2,3],[20,5,7],[20,2,4],[20,0,1],[20,8,10],[20,4,6],[20,4,9],[21,1,3],[21,5,7],[21,5,6],[21,1,2],[21,1,3],[21,0,2],[21,3,4],[21,8,10],[21,1,3],[21,4,9],[22,1,3],[22,4,6],[22,2,3],[22,4,5],[22,3,5],[22,4,6],[22,3,4],[22,8,10],[22,1,3],[22,2,9],[23,1,3],[23,5,7],[23,1,2],[23,5,6],[23,4,6],[23,4,6],[23,7,8],[23,7,9],[23,0,2],[23,1,9],[24,1,3],[24,5,7],[24,7,8],[24,0,1],[24,2,4],[24,7,9],[24,5,6],[24,8,10],[24,1,3],[24,5,9],[25,1,3],[25,7,9],[25,5,6],[25,2,3],[25,7,9],[25,7,9],[25,3,4],[25,9,11],[25,3,5],[25,0,8],[26,2,4],[26,3,5],[26,7,8],[26,0,1],[26,2,4],[26,6,8],[26,0,1],[26,8,10],[26,5,7],[26,0,10],[27,1,3],[27,4,6],[27,3,4],[27,4,5],[27,0,2],[27,2,4],[27,2,3],[27,8,10],[27,1,3],[27,2,5],[28,1,3],[28,5,7],[28,6,7],[28,2,3],[28,4,6],[28,2,4],[28,4,5],[28,8,10],[28,2,4],[28,0,10],[29,1,3],[29,4,6],[29,0,1],[29,1,2],[29,1,3],[29,3,5],[29,3,4],[29,8,10],[29,4,6],[29,1,4],[30,1,3],[30,5,7],[30,0,1],[30,1,2],[30,0,2],[30,4,6],[30,0,1],[30,8,10],[30,5,7],[30,6,9],[31,1,3],[31,5,7],[31,4,5],[31,2,3],[31,5,7],[31,4,6],[31,3,4],[31,8,10],[31,7,9],[31,2,10],[32,1,3],[32,5,7],[32,0,1],[32,6,7],[32,3,5],[32,6,8],[32,5,6],[32,9,11],[32,7,9],[32,2,11],[33,1,3],[33,4,6],[33,2,3],[33,2,3],[33,1,3],[33,7,9],[33,3,4],[33,7,9],[33,4,6],[33,6,9],[34,1,3],[34,5,7],[34,6,7],[34,1,2],[34,5,7],[34,2,4],[34,1,2],[34,8,10],[34,8,10],[34,2,9],[35,1,3],[35,4,6],[35,4,5],[35,6,7],[35,1,3],[35,5,7],[35,7,8],[35,8,10],[35,1,3],[35,3,8],[36,1,3],[36,5,7],[36,7,8],[36,7,8],[36,6,8],[36,5,7],[36,6,7],[36,8,10],[36,7,9],[36,2,7],[37,1,3],[37,5,7],[37,6,7],[37,6,7],[37,4,6],[37,2,4],[37,1,2],[37,7,9],[37,6,8],[37,3,10],[38,1,3],[38,4,6],[38,6,7],[38,6,7],[38,1,3],[38,0,2],[38,6,7],[38,8,10],[38,1,3],[38,0,6],[39,2,4],[39,3,5],[39,6,7],[39,1,2],[39,5,7],[39,6,8],[39,7,8],[39,8,10],[39,5,7],[39,2,8],[40,1,3],[40,5,7],[40,7,8],[40,1,2],[40,3,5],[40,4,6],[40,6,7],[40,8,10],[40,1,3],[40,0,5],[41,1,3],[41,4,6],[41,0,1],[41,6,7],[41,1,3],[41,5,7],[41,0,1],[41,7,9],[41,8,10],[41,2,5],[42,2,4],[42,4,6],[42,6,7],[42,0,1],[42,5,7],[42,0,2],[42,8,9],[42,7,9],[42,1,3],[42,0,3],[43,1,3],[43,5,7],[43,7,8],[43,2,3],[43,1,3],[43,6,8],[43,6,7],[43,7,9],[43,1,3],[43,1,6],[44,1,3],[44,4,6],[44,2,3],[44,6,7],[44,1,3],[44,6,8],[44,2,3],[44,8,10],[44,5,7],[44,0,5],[45,1,3],[45,4,6],[45,3,4],[45,4,5],[45,0,2],[45,1,3],[45,1,2],[45,7,9],[45,0,2],[45,2,9],[46,1,3],[46,4,6],[46,4,5],[46,6,7],[46,1,3],[46,4,6],[46,7,8],[46,7,9],[46,6,8],[46,0,9],[47,2,4],[47,3,5],[47,6,7],[47,7,8],[47,2,4],[47,0,2],[47,0,1],[47,8,10],[47,1,3],[47,0,9],[48,1,3],[48,5,7],[48,7,8],[48,6,7],[48,5,7],[48,4,6],[48,5,6],[48,8,10],[48,5,7],[48,0,9],[49,3,5],[49,4,6],[49,2,3],[49,0,1],[49,5,7],[49,6,8],[49,1,2],[49,8,10],[49,7,9],[49,2,8],[50,2,4],[50,4,6],[50,2,3],[50,6,7],[50,1,3],[50,1,3],[50,8,9],[50,8,10],[50,7,9],[50,2,5],[51,2,4],[51,3,5],[51,6,7],[51,6,7],[51,4,6],[51,5,7],[51,5,6],[51,7,9],[51,2,4],[51,0,4],[52,2,4],[52,3,5],[52,7,8],[52,2,3],[52,3,5],[52,7,9],[52,8,9],[52,8,10],[52,0,2],[52,3,10],[53,1,3],[53,4,6],[53,0,1],[53,5,6],[53,5,7],[53,6,8],[53,4,5],[53,8,10],[53,0,2],[53,0,9],[54,2,4],[54,3,5],[54,2,3],[54,0,1],[54,6,8],[54,6,8],[54,6,7],[54,8,10],[54,6,8],[54,4,9],[55,1,3],[55,4,6],[55,5,6],[55,7,8],[55,3,5],[55,5,7],[55,6,7],[55,7,9],[55,4,6],[55,0,5],[56,2,4],[56,3,5],[56,0,1],[56,1,2],[56,0,2],[56,1,3],[56,8,9],[56,8,10],[56,6,8],[56,4,9],[57,3,5],[57,4,6],[57,7,8],[57,8,9],[57,6,8],[57,6,8],[57,1,2],[57,7,9],[57,8,10],[57,0,4],[58,2,4],[58,4,6],[58,6,7],[58,6,7],[58,0,2],[58,6,8],[58,1,2],[58,7,9],[58,7,9],[58,0,4],[59,1,3],[59,4,6],[59,3,4],[59,2,3],[59,2,4],[59,3,5],[59,5,6],[59,8,10],[59,6,8],[59,1,8],[60,2,4],[60,4,6],[60,0,1],[60,7,8],[60,0,2],[60,2,4],[60,0,1],[60,8,10],[60,4,6],[60,0,9],[61,1,3],[61,5,7],[61,3,4],[61,7,8],[61,5,7],[61,4,6],[61,2,3],[61,8,10],[61,3,5],[61,4,8],[62,1,3],[62,5,7],[62,4,5],[62,6,7],[62,4,6],[62,0,2],[62,1,2],[62,8,10],[62,4,6],[62,5,8],[63,1,3],[63,5,7],[63,3,4],[63,6,7],[63,0,2],[63,0,2],[63,3,4],[63,7,9],[63,1,3],[63,4,9],[64,1,3],[64,4,6],[64,6,7],[64,6,7],[64,2,4],[64,4,6],[64,0,1],[64,7,9],[64,4,6],[64,0,10],[65,1,3],[65,4,6],[65,2,3],[65,5,6],[65,3,5],[65,1,3],[65,3,4],[65,7,9],[65,4,6],[65,4,9],[66,2,4],[66,4,6],[66,6,7],[66,1,2],[66,6,8],[66,2,4],[66,4,5],[66,8,10],[66,6,8],[66,3,10],[67,1,3],[67,4,6],[67,3,4],[67,5,6],[67,0,2],[67,3,5],[67,5,6],[67,7,9],[67,7,9],[67,2,5],[68,1,3],[68,4,6],[68,0,1],[68,1,2],[68,0,2],[68,0,2],[68,1,2],[68,7,9],[68,5,7],[68,4,9],[69,1,3],[69,5,7],[69,3,4],[69,6,7],[69,4,6],[69,5,7],[69,2,3],[69,7,9],[69,6,8],[69,2,7],[70,1,3],[70,5,7],[70,0,1],[70,7,8],[70,7,9],[70,0,2],[70,6,7],[70,7,9],[70,7,9],[70,5,9],[71,1,3],[71,5,7],[71,4,5],[71,6,7],[71,6,8],[71,4,6],[71,3,4],[71,8,10],[71,8,10],[71,1,5],[72,1,3],[72,5,7],[72,3,4],[72,7,8],[72,0,2],[72,3,5],[72,0,1],[72,7,9],[72,4,6],[72,1,10],[73,2,4],[73,3,5],[73,6,7],[73,7,8],[73,5,7],[73,2,4],[73,8,9],[73,8,10],[73,0,2],[73,2,6],[74,1,3],[74,5,7],[74,6,7],[74,0,1],[74,0,2],[74,2,4],[74,0,1],[74,7,9],[74,5,7],[74,1,6],[75,2,4],[75,3,5],[75,6,7],[75,0,1],[75,0,2],[75,6,8],[75,4,5],[75,7,9],[75,0,2],[75,3,9],[76,2,4],[76,4,6],[76,0,1],[76,5,6],[76,2,4],[76,4,6],[76,6,7],[76,7,9],[76,1,3],[76,2,8],[77,2,4],[77,4,6],[77,6,7],[77,0,1],[77,5,7],[77,2,4],[77,8,9],[77,8,10],[77,0,2],[77,2,9],[78,2,4],[78,3,5],[78,7,8],[78,1,2],[78,7,9],[78,1,3],[78,0,1],[78,7,9],[78,3,5],[78,0,7],[79,1,3],[79,4,6],[79,7,8],[79,7,8],[79,0,2],[79,1,3],[79,0,1],[79,8,10],[79,0,2],[79,4,7],[80,2,4],[80,3,5],[80,8,9],[80,1,2],[80,1,3],[80,4,6],[80,2,3],[80,7,9],[80,8,10],[80,2,6],[81,1,3],[81,5,7],[81,6,7],[81,0,1],[81,1,3],[81,0,2],[81,2,3],[81,7,9],[81,3,5],[81,1,8],[82,2,4],[82,3,5],[82,0,1],[82,0,1],[82,6,8],[82,1,3],[82,2,3],[82,8,10],[82,0,2],[82,4,8],[83,1,3],[83,6,8],[83,2,3],[83,6,7],[83,4,6],[83,3,5],[83,1,2],[83,7,9],[83,4,6],[83,1,10],[84,1,3],[84,5,7],[84,6,7],[84,4,5],[84,1,3],[84,6,8],[84,8,9],[84,8,10],[84,3,5],[84,1,9],[85,1,3],[85,4,6],[85,6,7],[85,5,6],[85,6,8],[85,6,8],[85,8,9],[85,7,9],[85,1,3],[85,6,9],[86,1,3],[86,5,7],[86,1,2],[86,1,2],[86,0,2],[86,6,8],[86,3,4],[86,7,9],[86,0,2],[86,7,10],[87,1,3],[87,5,7],[87,6,7],[87,6,7],[87,6,8],[87,0,2],[87,1,2],[87,8,10],[87,7,9],[87,0,5],[88,2,4],[88,3,5],[88,5,6],[88,6,7],[88,5,7],[88,2,4],[88,5,6],[88,7,9],[88,3,5],[88,2,8],[89,1,3],[89,5,7],[89,3,4],[89,4,5],[89,6,8],[89,1,3],[89,0,1],[89,8,10],[89,5,7],[89,1,8],[90,2,4],[90,3,5],[90,2,3],[90,6,7],[90,7,9],[90,6,8],[90,4,5],[90,7,9],[90,6,8],[90,2,8],[91,3,5],[91,3,5],[91,0,1],[91,7,8],[91,2,4],[91,6,8],[91,0,1],[91,8,10],[91,0,2],[91,0,10],[92,2,4],[92,3,5],[92,6,7],[92,5,6],[92,4,6],[92,0,2],[92,5,6],[92,7,9],[92,4,6],[92,2,7],[93,3,5],[93,4,6],[93,0,1],[93,6,7],[93,1,3],[93,1,3],[93,0,1],[93,8,10],[93,7,9],[93,1,9],[94,1,3],[94,4,6],[94,4,5],[94,1,2],[94,1,3],[94,1,3],[94,0,1],[94,8,10],[94,8,10],[94,4,7],[95,2,4],[95,3,5],[95,0,1],[95,4,5],[95,0,2],[95,5,7],[95,1,2],[95,8,10],[95,5,7],[95,0,6],[96,1,3],[96,4,6],[96,3,4],[96,1,2],[96,0,2],[96,3,5],[96,5,6],[96,7,9],[96,3,5],[96,0,7],[97,2,4],[97,4,6],[97,0,1],[97,7,8],[97,1,3],[97,3,5],[97,8,9],[97,7,9],[97,4,6],[97,2,8],[98,1,3],[98,5,7],[98,7,8],[98,1,2],[98,0,2],[98,1,3],[98,7,8],[98,8,10],[98,0,2],[98,6,10],[99,2,4],[99,4,6],[99,2,3],[99,1,2],[99,8,10],[99,8,10],[99,9,10],[99,8,10],[99,4,6],[99,0,3],[100,2,4],[100,3,5],[100,0,1],[100,1,2],[100,6,8],[100,4,6],[100,3,4],[100,8,10],[100,5,7],[100,0,10],[101,2,4],[101,3,5],[101,0,1],[101,6,7],[101,6,8],[101,7,9],[101,2,3],[101,8,10],[101,7,9],[101,0,8],[102,1,3],[102,4,6],[102,4,5],[102,1,2],[102,4,6],[102,1,3],[102,5,6],[102,6,8],[102,5,7],[102,0,4],[103,1,3],[103,3,5],[103,4,5],[103,0,1],[103,2,4],[103,4,6],[103,4,5],[103,5,7],[103,2,4],[103,1,7],[104,1,3],[104,4,6],[104,5,6],[104,6,7],[104,1,3],[104,5,7],[104,6,7],[104,5,7],[104,4,6],[104,4,7],[105,2,4],[105,3,5],[105,1,2],[105,0,1],[105,5,7],[105,4,6],[105,5,6],[105,5,7],[105,2,4],[105,0,6],[106,1,3],[106,4,6],[106,2,3],[106,3,4],[106,5,7],[106,3,5],[106,5,6],[106,5,7],[106,5,7],[106,0,7],[107,1,3],[107,4,6],[107,0,1],[107,2,3],[107,6,8],[107,0,2],[107,3,4],[107,6,8],[107,5,7],[107,0,5],[108,1,3],[108,4,6],[108,6,7],[108,6,7],[108,2,4],[108,0,2],[108,6,7],[108,5,7],[108,5,7],[108,0,4],[109,1,3],[109,6,8],[109,0,1],[109,3,4],[109,0,2],[109,4,6],[109,8,9],[109,7,9],[109,2,4],[109,4,7],[110,1,3],[110,5,7],[110,5,6],[110,4,5],[110,4,6],[110,5,7],[110,2,3],[110,5,7],[110,0,2],[110,4,7],[111,2,4],[111,4,6],[111,6,7],[111,0,1],[111,0,2],[111,1,3],[111,4,5],[111,5,7],[111,1,3],[111,1,4]]};
+const groups=['真人选段','对比盲听','选问题','强混引导','R&B 路线','同句三色','女生练习','离线导入'];
+const tabs=['listen','quiz','problems','strong','rnb','tone','women','local'];
+const hints={
+ 'mix-strong':231,'mix-yell':149,'riff-mush':120,'riff-jaw':11,'mix-false':141,'mix-breathy-habit':48,'twang-squeeze':191,
+ jaw:11,pressed:113,nasal:7,breathy:48,break:141,yell:149,shoulder:222,highlarynx:201,pressdown:170,flat:229,push:20,nowarm:222,imitate:159,'beat-late':217,'vowel-lost':11
+};
+function matchProblem(k){
+ if(k==='toolong'||k==='whistle-force')return -1;
+ return byId(hints[k]||actions[issues[k]?.k])
+}
+const pick=(n,t)=>n>=0?btn('clip:'+n,t||items[n].title):'';
+function list(){
+ const box=v('list');if(!box)return;
+ let idx=items.map((_,i)=>i).filter(i=>items[i].kind!=='辨'&&(!filter||filter==='have'&&available(items[i])||items[i].kind===filter)&&(!search||[items[i].title,types[items[i].kind],items[i].tip,items[i].id].join(' ').toLowerCase().includes(search)));
+ box.innerHTML=small('符合 '+idx.length+' 段 · 另有盲听专用片段')+'<div class="vs-cards">'+idx.map(i=>{let c=items[i];return btn('clip:'+i,(available(c)?'● ':'○ ')+c.id+' · '+c.title+' / '+types[c.kind],c.kind==='反'?'vs-no':i===selected?'vs-on':'')}).join('')+'</div>';
+}
+const makeSelect=(id,arr,chosen)=>'<select id="vs-'+id+'">'+arr.map(([k,t])=>'<option value="'+esc(k)+'" '+(String(k)===String(chosen)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>';
+function selectedCard(i){
+ const c=items[i];if(!c)return '';
+ return card(flag('原课 '+c.id+'　'+fmt(c.s)+' – '+fmt(c.e)+'　·　'+types[c.kind])+title(c.title)+(stats['easy'+i]?small('✓ 已做过试录对照'):'')+
+ (c.kind==='反'?warn('老师刻意示范偏差。只听，不要照做。'):c.kind!=='练'||listenOnly()?small('仅供观察和听辨，音高与力度不作跟唱目标。'):'')+
+ note(c.tip)+playerUI(c)+
+ (c.id===52?row(...[0,1,2].map(k=>btn('tone:'+k,['偏气混','偏平衡混','偏胸混'][k],byId(52,k)===i?'vs-on':''))):'')+
+ (c.id===7||c.id===159||c.id===52?row(btn('blind:'+(c.id===7?0:c.id===159?1:2),'做对比盲听')):'')+
+ (c.id===231?row(btn('strong','看完整强混流程')):'')+
+ (preview&&c.id!==58?row(btn('strong','返回强混流程')):'')+
+ (session.qi>=0?row(btn('close','回到原题听重点段','vs-on'),btn('problems','从问题找练法')):'')
+ )+(available(c)?checkpoint(c):'')
+}
+function contextCard(){
+ const k=session.skill,i=topicId(k),l=lessons[i],num=session.qi;
+ if(!k)return '';
+ const hit=related(k);
+ const lo=session.lo??questions[num]?.[1],hi=session.hi??questions[num]?.[2];
+ const heading=(num>=0&&questions[num]?'第 '+(num+1)+' 题 · ':'')+(l?.name||session.label||'本步参考');
+ const deal=hit>=0?row(pick(hit,'听相关示范 · '+items[hit].title)) : note('还没有核准这项的真人选段。可回原页听谱例，其他课程不替代本项示范。');
+ return card(flag(session.guided?'引导中 · 保留当前步骤':'来自你的练习')+title(heading)+
+ (l?'<p>'+esc(l.how)+'</p>'+small(num>=0&&Number.isInteger(lo)&&Number.isInteger(hi)?'本题重点在第 '+(lo+1)+' 至 '+(hi+1)+' 个音。示范只对照发声，跟唱请用原题旋律。':'示范仅用于相关动作，音程和节奏以原题为准。')+note('自查　'+l.good)+'<p>'+esc(l.problem)+'？'+esc(l.fix)+'</p>':'')+deal+
+ (session.issue?btn('issue:'+session.issue,'查看本项纠错与配套题'):'')+btn('close','返回继续原练习'))
+}
+function listenView(){
+ return contextCard()+selectedCard(selected)+card(title('本机真人选段')+small('实心圆表示已导入。只收录复核过的时间段，素材来自你的本地课程。')+
+ row('<input id="vs-search" type="search" value="'+esc(search)+'" aria-label="搜索选段" placeholder="搜技巧或课程号">',
+ makeSelect('type',[['','全部用途'],['have','已导入'],...Object.entries(types).filter(([k])=>k!=='辨')],filter))+
+ '<div id="vs-list"></div>')
+}
+function showIssue(k){
+ const x=issues[k];if(!x)return;
+ const safe=k!=='toolong'&&k!=='whistle-force';
+ const keys=Object.keys(issues);
+ view.innerHTML=card(flag('按你的感受选择 · 共 '+keys.length+' 项')+title('哪里唱得不顺？')+
+ makeSelect('issue',keys.map(t=>[t,issues[t].name]),k)+note(x.symptom)+'<p>'+esc(x.why)+'</p>'+title('先改一件事')+'<p>'+esc(x.fix)+'</p>'+small('下次检查　'+x.check)+
+ (safe?row(pick(matchProblem(k),'听相关片段'),btn('go:steps:'+x.k,'分步练法'),Number.isInteger(x.l)?btn('topic:'+x.l,'按题谱试一遍','vs-on'):'')+small('出现不适就停。推荐由你的自查选择决定，不根据分数判断嗓音健康。'):warn('今天暂停这项。只做笔记或听辨，不重复尝试。'))+
+ row(btn('mark:'+k,stats.problem===k?'已记为复习项':'下次优先复习'),btn('go:problems','原版问题详解')))
+}
+const seven=['轻哼','音准','气息','声音集中','元音','字头','强混听辨'];
+const strongSteps=[
+ ['状态检查','说话费力、疼或哑时直接停止。',0],['肩颈与下颌','观察肩膀和下巴是否跟着每个音抬起。',222],['热身','原引导先做唇颤和哼鸣。这里只比较连续感。',166],['亮度与响度','听 Ei 的轮廓，不增加音量去追亮度。',41],['头声与过渡','找出元音变化的位置。',141],['从弱混到平衡混','听同一句的颜色变化。',52],['强混主练','第一遍只听。主练限时与自评在原引导中执行。',231],['放松与复查','按原引导收尾，再对比平常说话的感受。',222]
+];
+function strongView(){
+ return card(flag('准备 → 主练 → 收尾')+title('先听流程，再进入必选引导')+
+ note('这里是预习。听完示范不会打卡、解锁或开始计时。'+(reduced()?'当前只听，不进入强混主练。':'主练沿用原等级、当日额度、间歇和前置要求。'))+
+ row(btn('go:guide:mix-strong','进入完整引导','vs-on',reduced()),btn('go:steps:mix-strong','分步讲解'),btn('issue:mix-yell','一用力就喊')))+
+ card(title('第 231 课 · 七个示范')+small('按序预听第一轮。示范里的练法不代替原有引导，保持舒适音量。')+row(...seven.map((t,i)=>btn('preview:'+byId(231,(i+1)%7),(i+1)+' · '+t))))+strongSteps.map(([t,h,id],i)=>card(flag('0'+(i+1))+title(t)+'<p>'+h+'</p>'+(id?row(btn('preview:'+byId(id),items[byId(id)].title+' · 只听')):''))).join('')
+}
+const path=[
+ ['先让短音落在拍上',27,131,76,0,'一边点四拍，一边轻说 da。只在拍头发声，空白处手指继续动。','停顿后能落回原来的拍子'],
+ ['把重音推到后半拍',30,211,76,0,'数「一、和、二、和」。手落下时留空，第一次在「和」上说字。','第一个字没有抢到拍头'],
+ ['跨拍切分',31,217,80,0,'先念出字头，遇到连线就把元音留过下一拍，不另起一个字。','跨拍处只听见一个音头'],
+ ['摇摆的长短感',33,228,84,35,'同一句先直着读，再把第二个音稍稍后移。保持下一拍的位置不变。','短音变短，主拍仍稳'],
+ ['轻声起音与尾字',94,12,80,12,'先听一次，再用自己的舒适音区唱题目。只观察元音起点，尾字轻收。','字头清楚，尾字听得见'],
+ ['把转音拆成小组',84,230,64,0,'先唱主音和最后一个音，再插进中间音。回听时数清每个拐点。','绕回原音，落点没有推迟'],
+ ['从三音到一串转音',88,120,68,0,'把题目拆成两小段，慢听重点段。每段最后一个音先站稳，再连接。','慢速清楚后才加速'],
+ ['切分带进歌词',108,211,84,18,'照节奏读一遍，保留说话的重音。换成旋律时别把每个字唱得一样重。','带词后仍能听到切分'],
+ ['三连音叙事',109,217,80,0,'一个拍子说三个均匀的音节。先用手势划大拍，再把词放进去。','三音结束时恰好接到下一拍'],
+ ['同一句的两种表情',111,52,86,16,'保持旋律不变，第一遍像轻声问，第二遍像确定地答。录下两遍比较。','能听出重音变化，拍速不变']
+];
+let rbAt=0,issueKey='',preview=false;
+function rnbView(){
+ const [t,l,clip,bpm,swing,how,goal]=path[rbAt];
+ return card(flag('轻快 R&B · 已自评 '+path.filter((_,i)=>stats['rb'+i]).length+' / '+path.length)+title('把节奏唱进句子')+
+ makeSelect('rb',path.map(([t],i)=>[i,(i+1)+' · '+t]),rbAt)+
+ note(how)+small('验收　'+goal)+small('伴奏预设　Funk / R&B 鼓点 · 钢琴 · '+bpm+' BPM · 摇摆 '+swing+'%。参考选段只听表达，旋律以练习题为准。')+
+ row(pick(byId(clip),'听真人参考'),btn('topic:'+l,'练重点段'),btn('band:'+rbAt,'配鼓点与钢琴','vs-on'))+
+ row(btn('doneRB',stats['rb'+rbAt]?'已自评通过 · 取消':'自评达标'),btn('nextRB','下一课'),btn('go:rnb','原带词题库'))+
+ small('自评只记录这条路线，不改变原有分数与等级。'))
+}
+function womenView(){
+ const p=prefs();
+ return card(flag('女生练习 · 参考本地第 207、223 课的减量思路')+title('今天说话和平时一样轻松吗？')+
+ row(...['常规','想减量','只听','有不适'].map(s=>btn('health:'+s,s,profile===s?'vs-on':'')))+
+ (profile==='有不适'?warn('停止发声和试录。持续或反复不适，请咨询耳鼻喉科或嗓音专业人员。'):
+ note(profile==='只听'?'今天只听示范，不跟唱。':reduced()?'先做无声观察。只在轻松时按原轻负荷引导做短练习，不进行强混。':'先说一句话，听短哼，再做哼鸣开口。按自己的舒适调调整谱例，示范的绝对音高不作目标。'))+
+ small('原程序经期模式 '+(p.period?'已开启':'未开启')+' · 低电量 '+(p.light?'已开启':'未开启')+'。上方自选仅对此次声乐空间有效，不记录周期。')+
+ row(btn('period',p.period?'关闭原经期模式':'开启原经期模式','',!!session.guided||!!session.child),btn('healthListen','先听轻声参考'))+
+ small('不按日历推定今天能唱多高。可先听一句，再判断今天是否愿意练。温柔模式下分段练，段间休息，跳过极限音高、强声和特殊音效。')+small('经期模式沿用原程序的筛选与限制。课程中的健康经验不作为诊断或自动排课规则。'))+
+ card(title('先听，再选自己的起音')+row(pick(byId(192)),pick(byId(58)),pick(byId(48)))+
+ (profile==='有不适'||profile==='只听'?'':row(btn('go:guide:hum','短哼引导'),btn('topic:8','哼鸣开口 · 可选调')))+
+ small('先听原题首音。若超出舒适范围，回到谱子用「1 =」调低或调高。无需追随老师的调。'))
+}
+
+
+function draw(dest=page){
+ if(busy)return;
+ stopAll();page=dest;status('');quiz=null;
+ v('menu').innerHTML=tabs.map((k,i)=>btn(k,groups[i],k===page?'vs-on':'')).join('');
+ const now=prefs();
+ const restriction=profile==='有不适'||profile==='只听'?'只听模式':now.period?'经期模式':reduced()?'轻负荷':session.guided?'原引导进行中':'';
+ v('sub').innerHTML=small('已导入 '+amount()+' / '+items.length+' 段 · 仅存本机'+(restriction?'　·　'+restriction:'')+(preview?'　·　预习只听':''));
+ if(dest==='quiz')startQuiz(quizIndex);
+ if(dest==='local')view.innerHTML=importView();
+ if(dest==='strong')view.innerHTML=strongView();
+ if(dest==='women')view.innerHTML=womenView();
+ if(dest==='rnb')view.innerHTML=rnbView();
+ if(dest==='problems')showIssue(issueKey);
+ if(dest==='listen'){view.innerHTML=listenView();list()}
+ if(dest==='tone'){
+   if(items[selected]?.id!==52)selected=byId(52);
+   view.innerHTML=card(title('同一句，听三种色彩')+small('按原课标注区分。点选版本后播放，比较同一个字的气息感、起音和厚度。仅作听辨。')+row(btn('blind:2','盲听挑战')))+selectedCard(selected)
+ }
+ modal.scrollTop=0;
+}
+function leave(){
+ if(busy){status('文件处理中，请稍等。');return}
+ stopAll();openId++;modal.close();session={};
+}
+function route(path){
+ if(session.guided||session.lockedPage)return status('请先返回原页结束当前引导或关闭原弹窗，再换练习。');
+ const [kind,arg]=path.split(':'),x=Number(arg);
+ if(profile==='有不适'||profile==='只听')return status('已选择只听，请在女生练习里重新确认状态。');
+ const isBand=kind==='band',l=isBand?pathAt(x):kind==='topic'?x:null;
+ if(l!=null&&((prefs().period&&lessons[l].load==='!')||(prefs().light||profile==='想减量')&&lessons[l].load!=='+'))return status('今天先减量，换到轻声或只听。');
+ if(profile==='想减量'&&path!=='guide:hum'&&l==null&&!['steps','problems'].includes(kind))return status('当前选了减量，请先选短哼或听辨。');
+ if(isBand&&(session.blocked||reduced()))return status('当前先看讲解与谱例，请勿进入整组伴奏。');
+ const action=session.jump;
+ leave();
+ if(action)return action(kind,arg);
+ UserworkStudio.show(path)
+}
+const pathAt=n=>path[n]?.[1];
+function open(config={}){
+ if(modal.open||busy)return;
+ const ver=++openId;
+ session=config;profile='常规';preview=false;
+ filter='';search='';mode='视频';rate=1;selected=config.skill?related(config.skill):-1;
+ if(selected<0&&!config.skill)selected=items.findIndex(available);
+ issueKey=config.issue|| (Object.hasOwn(issues,stats.problem)?stats.problem:'jaw');
+ rbAt=Number.isInteger(stats.rbAt)&&path[stats.rbAt]?stats.rbAt:0;
+ quizIndex=0;
+ modal.showModal();
+ const first=config.page||'listen';
+ draw(first);
+ refresh().then(()=>{if(openId!==ver||busy||!modal.open)return;
+ if(page===first&&!playing&&!record&&!take&&!quiz?.heard.size){if(!config.skill&&selected<0&&page==='listen')selected=items.findIndex(available);draw(first)}
+ }).catch(()=>status('本机存储不可用，请在普通浏览模式打开。'));
+}
+modal.oncancel=e=>{e.preventDefault();leave()};
+modal.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()});
+window.addEventListener('pagehide',()=>{if(modal.open)stopAll()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&modal.open){releasePlayer();if(record)stopRecord()}});
+modal.oninput=e=>{if(e.target.id==='vs-search'){search=e.target.value.trim().toLowerCase();list()}};
+modal.onchange=e=>{
+ const x=e.target.value;
+ switch(e.target.id){
+ case 'vs-type':filter=x;list();break;
+ case 'vs-rate':rate=Number(x);if(playing)playing.el.playbackRate=rate;break;
+ case 'vs-seek':if(playing)playing.el.currentTime=playing.start+Number(x);else play(selected,false,Number(x));break;
+ case 'vs-rb':rbAt=+x;stats.rbAt=rbAt;save();draw('rnb');break;
+ case 'vs-issue':issueKey=x;draw('problems');break;
+ }
+};
+modal.onclick=async e=>{
+ const b=e.target.closest('[data-vs]');if(!b||busy)return;
+ const command=b.dataset.vs,[k,arg]=command.split(':'),n=+arg;
+ if(record&&!['close','endrec'].includes(k))return status('请先停止试录。');
+ try{
+ if(k==='close')return leave();
+ if(tabs.includes(k)&&!(k==='tone'&&arg!=null)){preview=false;return draw(k)}
+ if(k==='files'||k==='folder'){v(k).click();return}
+ if(k==='clear'&&confirm('仅移除声乐空间中的本机副本？原文件、已有个人素材和进度不变。')){
+   busy=true;try{await data('readwrite',o=>o.clear());cacheKeys.clear()}finally{busy=false}draw('local');status('已移除本机副本。');return
+ }
+ if(k==='keep')return status(await navigator.storage?.persist?.()?'浏览器已允许持久存储。':'未获得持久存储，请保留离线包。');
+ if(k==='offlinefile'){
+   if(location.protocol==='file:')return status('你正在使用本地 HTML。');
+   const res=await fetch(new URL('index.html',location.href),{cache:'no-store'}).catch(()=>null);
+   const f=res?.ok?res:await caches.match(new URL('index.html',location.href).href);
+   if(!f||!(await f.clone().text()).includes('id="vs-school"'))return status('请先联网打开最新版。');
+   const u=URL.createObjectURL(await f.blob()),a=document.createElement('a');
+   a.download='声乐养成所-离线.html';a.href=u;a.click();setTimeout(()=>URL.revokeObjectURL(u),40000);return
+ }
+ if(k==='clip'||k==='preview'){preview=k==='preview';selected=n;draw('listen');return}
+ if(k==='tone'){selected=byId(52,n);draw('tone');return}
+ if(k==='play')return play(selected);
+ if(k==='pause'){releasePlayer();status('播放已停止。');return}
+ if(k==='mode'){mode=mode==='视频'?'音频':'视频';v('film').classList.toggle('vs-blind',mode==='音频');b.textContent=mode==='视频'?'只听声音':'看画面';return}
+ if(k==='loop'){loop=!loop;b.textContent=loop?'循环开':'循环关';b.classList.toggle('vs-on',loop);return}
+ if(k==='rec')return capture();
+ if(k==='endrec'){stopRecord();if(!record)draw();return}
+ if(k==='mine'){releasePlayer();v('take').currentTime=0;await v('take').play();return}
+ if(k==='deleteTake'){draw();return}
+ if(k==='easy'){stats['easy'+selected]=true;save();return status('已记为完成对照，回原题复查重点段。')}
+ if(k==='fix'||k==='issue'){issueKey=k==='issue'?arg:session.issue||({2:'nasal',7:'nasal',58:'break',74:'vowel-lost',120:'riff-mush',155:'flat',159:'imitate',166:'pressed',170:'pressdown',192:'nasal',201:'vowel-lost',6:'push',20:'push',11:'jaw',230:'riff-jaw',217:'beat-late',48:'breathy',186:'vowel-lost',69:'riff-mush',131:'beat-late',229:'flat',195:'flat',79:'vowel-lost',12:'mix-breathy-habit'})[items[selected].id]||'nasal';draw('problems');return}
+ if(k==='mark'){stats.problem=arg;save();b.textContent='已记为复习项';return}
+ if(k==='a'||k==='b')return play(quiz.order[k==='a'?0:1],true);
+ if(k==='blind'||k==='nextQuiz'||k==='quizNew'){quizIndex=k==='blind'?n:k==='nextQuiz'?(quizIndex+1)%blindPairs.length:quizIndex;draw('quiz');return}
+ if(k==='guessA'||k==='guessB')return answer(k==='guessA'?0:1);
+ if(k==='health'){profile=arg;draw('women');return}
+ if(k==='period'){togglePeriodMode();draw('women');return}
+ if(k==='healthListen'){selected=byId(58);preview=true;draw('listen');return}
+ if(k==='doneRB'){stats['rb'+rbAt]=!stats['rb'+rbAt];save();draw('rnb');return}
+ if(k==='nextRB'){rbAt=(rbAt+1)%path.length;stats.rbAt=rbAt;save();draw('rnb');return}
+ if(k==='go'||k==='topic'||k==='band')return route(k==='go'?command.slice(3):command);
+ }catch(err){status('操作没有完成，请检查本机权限或重新打开。')}
+};
+return {open,leave,active:()=>modal.open,stop:stopAll,related,topic,band:n=>path[n]?.slice(1,5)};
+})();
+</script>
+
   <script>startUserwork();</script>
 <script id="training-content" type="text/plain"><!DOCTYPE html>
 <html lang="zh-CN">
@@ -21540,6 +22074,7 @@ const rbTopics=[...new Set(rbIds.map(i=>q[i].l))];
 function rbLibrary(){
  const limit=rbIds.filter(i=>allowed(lessons[q[i].l])).length;
  return '<section class="vb-card vb-stack"><div class="vb-bar"><h3>R&amp;B 带词训练 · '+rbIds.length+' 题</h3>'+btn('all','重置筛选')+'</div>'+
+      '<div class="vb-row"><button type="button" data-space-page="rnb">轻快 R&amp;B · 十课跟练</button></div>'+
  '<p class="vb-small">'+rbArtists.length+' 位歌手 · '+rbTopics.length+' 个主题　按练习谱演唱，点题内歌名可查看歌词出处。</p>'+
  (limit<rbIds.length?'<p class="vb-msg">当前负荷设置下可练 '+limit+' 题。可在上方调整负荷筛选。</p>':'')+
  '<input type="search" id="vb-search" aria-label="搜索带词训练" placeholder="搜歌手、歌名、歌词或题号" autocomplete="off">'+
@@ -21710,6 +22245,7 @@ function practice(i){
  <div class="vb-row">${btn('play','▶ 听整句','all','vb-main','data-lock')}${btn('play','听重点段','part','','data-lock')}${btn('play','跟唱打分','score','','data-lock')}${btn('stop','■ 停止','','vb-main','hidden')}</div>
  <div id="ms-question" class="ms-take"></div>
   <p id="vb-status" class="vb-msg" role="status">两拍预备。跟唱时只放首音和预备拍，随后按亮起的格子唱。</p>
+    <button type="button" data-lock data-space-skill="T${x.l}" data-space-item="${i}" data-space-lo="${f.lo}" data-space-hi="${f.hi}">声乐空间 · 本题听辨与自查</button>
 <button type="button" class="j-launch" data-jam="question" aria-haspopup="dialog" data-lock>鼓点伴奏练唱<span>选择鼓点与乐器 →</span></button>
  <details class="vb-small vb-stack"><summary>读谱与跟唱说明</summary>
  <p>数字是旋律的高低。1 = F3 表示把钢琴的 F3 当作 1，BPM 是每分钟的拍数，数字越小越慢。1̇ 是高八度的 1。0 表示休止，横线表示沿用前一音的母音。末行是每格时长。空拍和休止不计入第几个音。弱起题的重点段保留开头的空拍。</p>
@@ -22254,6 +22790,7 @@ const local=Desk.sample(index); if(!local){hush();status.textContent='这段原�
   hint('听起来或感觉像',p.symptom)+hint('可能卡在这里',p.why)+hint('先改一件事',p.fix,'v3-warm')+
   hint('下次怎么避免',p.avoid)+hint('自己复查',p.check,'v3-ok')+
   (id==='toolong'||id==='whistle-force'?say('现在先休息。反复不适时请先咨询专业人员。'):say('确认没有不适后，再选下面的练习。','vb-small'))+
+      '<button type="button" data-space-issue="'+id+'" data-space-skill="'+p.k+'">看对应示范与纠错题</button>'+
   flex((id==='toolong'?command('journal','查看以前的记录'):actionLink(p.k,'看动作 · '+t.name))+
    (p.l!=null?themeLink(p.l):'')+(['flat','riff-mush'].includes(id)?btn('exercise','做音准自检','pitch'):'')+
    (id==='norecord'?'<button type="button" data-ms="go:take">录音对比</button>':''))+'</section>'
@@ -23045,7 +23582,7 @@ const lessonGuide=(()=>{
   'straw-glide':['straw'],'straw-water':['straw'],'straw-song':['straw','straw-glide'],'hum-vowel':['hum'],'ng-glide':['hum'],
   'wu-bridge':['siren'],arpeggio:['five-scale'],'vowel-mod':['arpeggio'],runs:['slow-scale'],messa:['sustain'],flip:['chest','head'],
   'mix-light':['head','lip-trill','wu-bridge'],'mix-breathy':['mix-light'],'mix-balanced':['mix-light'],
-  'mix-strong':['twang','mix-balanced'],'mix-ladder':['mix-light','mix-breathy','mix-balanced'],twang:['nasal-check'],'twang-apply':['twang'],
+  'mix-strong':['rib-breath','twang','mix-balanced'],'mix-ladder':['mix-light','mix-breathy','mix-balanced'],twang:['nasal-check'],'twang-apply':['twang'],
   'riff-penta':['riff3'],'riff-up':['riff-penta'],'riff-octave':['riff-up','mix-light'],'riff-copy':['riff-penta'],
   whistle:['head','mix-light'],vibrato:['sustain'],'breathy-tone':['onset'],'opera-cn':['head','twang'],
   'speak-down':['low-check'],'fry-low':['low-check'],'low-solid':['speak-down'],'low-airy':['speak-down'],
@@ -23138,9 +23675,12 @@ const lessonGuide=(()=>{
  function button(action,label,value='',cls=''){
   return '<button type="button" class="'+cls+'" data-sg="'+action+'" data-value="'+esc(value)+'">'+esc(label)+'</button>';
  }
+  function spaceLink(id,i=-1){
+    return '<button type="button" data-space-skill="'+esc(id)+'" data-space-item="'+i+'">声乐空间 · 对照</button>'
+  }
  function tools(id,i=-1,brief=false){
   const lock=high(id);
-  return '<div class="sg-tools" data-skill="'+id+'" data-qi="'+i+'"><div class="sg-row">'+button('learn','分步详解')+button('plan',lock?'必选引导':'引导练习','','vb-main')+button('videos','教学视频')+(brief?'<button type="button" data-ms="go:real" data-v="'+esc(names(id)||'')+'">真人练声</button>':'')+'<button type="button" data-ms="go:voice" data-v="'+esc(names(id))+'">音色听辨</button>'+'</div>'+
+  return '<div class="sg-tools" data-skill="'+id+'" data-qi="'+i+'"><div class="sg-row">'+button('learn','分步详解')+button('plan',lock?'必选引导':'引导练习','','vb-main')+button('videos','教学视频')+spaceLink(id,i)+(brief?'<button type="button" data-ms="go:real" data-v="'+esc(names(id)||'')+'">真人练声</button>':'')+'<button type="button" data-ms="go:voice" data-v="'+esc(names(id))+'">音色听辨</button>'+'</div>'+
    (lock&&!brief?'<details class="sg-note"><summary>已勾选整套必练项目 · 按顺序解锁</summary><div class="sg-checks">'+sequence([id]).map(k=>'<label><input type="checkbox" disabled checked>'+esc(names(k))+'</label>').join('')+'</div></details>':'')+'</div>';
  }
  function quiet(){
@@ -23171,7 +23711,7 @@ const lessonGuide=(()=>{
   quiet();view=mode;const version=++epoch;
   const title=mode==='plan'?'引导练习':mode==='videos'?'教学视频':'分步详解';
   modal.innerHTML='<div class="sg-head"><div><small>'+title+(qi>=0?' · '+num(qi):'')+'</small><h2 id="sg-name">'+esc((mode==='plan'&&(active()?selectedProgram(active()):recipe)?.name)||names(key))+'</h2></div>'+(active()?button('abort','不适即停','','sg-danger'):'')+button('close','关闭')+'</div>'+
-   '<div class="sg-scroller"><div class="sg-tabs">'+[['learn','分步详解'],['plan','引导练习'],['videos','教学视频']].map(([v,t])=>button(v,t,'',view===v?'vb-main':'')).join('')+'</div>'+
+   '<div class="sg-scroller"><div class="sg-tabs">'+[['learn','分步详解'],['plan','引导练习'],['videos','教学视频']].map(([v,t])=>button(v,t,'',view===v?'vb-main':'')) .join('')+(active()?'':spaceLink(key,qi))+'</div>'+
    '<div id="sg-message" role="status">'+esc(notice)+'</div><div id="sg-content"></div>'+
    '<footer>不适请立即停止。音准与时长评分无法判断嗓音健康。 <a href="https://www.nidcd.nih.gov/health/taking-care-your-voice" target="_blank" rel="noopener noreferrer">NIDCD 嗓音保护</a> · <a href="https://www.asha.org/practice-portal/clinical-topics/voice-disorders/" target="_blank" rel="noopener noreferrer">ASHA 发声资料</a></footer></div>';
   notice='';
@@ -23378,6 +23918,7 @@ const restriction=Desk.block(id);if(restriction)return restriction;
     '<div class="sg-row"><select aria-label="添加主练" id="sg-pick">'+picks.map(id=>'<option value="'+id+'">'+esc(names(id))+'</option>').join('')+'</select>'+button('add','添加主练')+'</div>'+
     (goals.length>1?'<div class="sg-row">'+goals.slice(1).map(id=>button('removeGoal','移除 '+names(id),id)).join('')+'</div>':''):'')+'</div>';
   if(program){let total=goals.reduce((sum,id)=>sum+sliceTime(program,id),0);top='<div class="sg-wash"><b>'+esc(program.name)+'</b><p>'+esc(program.how)+'</p><p>本次计时合计 '+Math.floor(total/60)+' 分 '+total%60+' 秒'+(gentle?'（经期减量）':'')+'。按顺序完成，可以提前收组。听辨、停顿都算时间，准备活动不计入成绩。</p>'+(temporary?'<p>仅本页可保留进度。</p>':'')+'</div>'}
+  if(goals.includes('mix-strong')&&!s)top+='<div class="sg-note">强混整套包含练前检查、放松、热身、呼吸与换声准备、限时主练、冷却和复查。只听不解锁。<button type="button" data-space-page="strong">先听流程</button></div>';
   let pane='';
   if(!s){
    const why=goals.map(limits).find(Boolean);
@@ -23398,7 +23939,7 @@ const restriction=Desk.block(id);if(restriction)return restriction;
     title=(main?'主练 · ':id==='cooldown'?'收尾 · ':'准备 · ')+title;
     content='<p><b>'+esc(schoolV3.tip(id))+'</b></p><p>'+esc(e?data[id][0]:rows[1][1])+'</p><p>'+esc(e?data[id][1]:schoolV3.topicStep(q[s.qids[id]])+' '+rows[4][1])+'</p>'+
      '<div class="sg-note">'+esc(e?data[id][2]:rows[6][1])+'</div>'+
-     '<div class="sg-row">'+button('detail','看完整步骤',id)+button('watch','本项视频',id)+'</div>'+
+     '<div class="sg-row">'+button('detail','看完整步骤',id)+button('watch','本项视频',id)+(s.until?'':spaceLink(id,s.qids[id]??-1))+'</div>'+
      '<p>'+(main?'第 '+(s.round+1)+' / '+sets+' 组，':'')+'本组最多 '+seconds+' 秒'+(sets>1?'，组间休息 '+gap+' 秒':'')+'。包含听辨和停顿，无需连续发声。</p>';
     if(s.until){
      content+='<div class="sg-row">'+(main?button('practice','回到练习页',id):button('example','听本步参考',id))+(main?button('finish','结束本组','','vb-main'):program?button('finishPrep','已做完，去自评','','vb-main'):'<small>到时进入自评</small>')+'</div>';
@@ -24706,6 +25247,25 @@ function liveSettings(){
   lessonGuide.syncWorkload(setting.light,setting.period,levelsChanged);
 }
 function jump(kind,arg){
+    if(kind==='topic'||kind==='band'){
+      if(lessonGuide.inSession())return lessonGuide.open('hum','plan');
+      const band=kind==='band'?Desk.bandConfig(+arg):null;
+      const l=band?band[0]:Number(arg),ids=topicIds[l];
+      if(!ids||!ids.length)return go('library');
+      const i=ids.find(j=>progress(j).code==='review')??ids.find(j=>!log[j])??ids[0];
+      if(!allowed(lessons[l]))return lessonGuide.open('T'+l,'learn',i,-1,'当前负荷设置下先看讲解。');
+      go('library',{cat:lessons[l].cat,topic:l});openItem(i);
+      if(band){
+        const launch=$('#vb [data-jam="question"]');
+        if(launch&&!launch.disabled)launch.click();
+        if(!document.getElementById('jam').open)return;
+        for(const [name,value] of Object.entries({inst:'piano',drums:'488',bpm:band[2],swing:band[3]})){
+          const node=document.getElementById('jam-'+name);node.value=value;
+          node.dispatchEvent(new Event(name==='swing'?'input':'change',{bubbles:true}));
+        }
+      }
+      return
+    }
   const ex=drillAll.find(x=>x.id===arg);
   if(kind==='question'){
     const i=Number(arg);
@@ -24734,6 +25294,18 @@ function jump(kind,arg){
   }
 }
 
+  window.drumVocalSpaceJump=(kind,arg)=>{if(lessonGuide.inSession())return;schoolV3.reset();jump(kind,arg)};
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-space-skill],[data-space-page]');if(!b||b.disabled)return;
+    const d=b.dataset,k=d.spaceSkill||'',qi=Number(d.spaceItem??-1);
+    const l=/^T\d+$/.test(k)?lessons[+k.slice(1)]:null;
+    const ex=drillAll.find(a=>a.id===k);
+    const f=qi>=0&&q[qi]?schoolV3.span(q[qi],'part'):null;
+    Desk.space({page:d.spacePage||(d.spaceIssue?'problems':'listen'),issue:d.spaceIssue,skill:k,qi,label:ex?.name||l?.name,
+      guided:lessonGuide.inSession(),lockedPage:!!document.querySelector('dialog[open]'),
+      lo:d.spaceLo!=null?+d.spaceLo:f?Math.max(0,f[0]):undefined,hi:d.spaceHi!=null?+d.spaceHi:f?.[1],
+      lock:lessonGuide.high(k)||lessonGuide.listenOnly(k)||!!d.spaceIssue&&['whistle-force','toolong'].includes(d.spaceIssue),blocked:ex?!canShow(ex):l?!allowed(l):false});
+  });
 return {jump,liveSettings,interrupt:()=>{schoolV3.hush();lessonGuide.quiet()},activate,quiet:()=>{stop();if(VL.accomp.isPlaying())stopAcc?.();probe?.abort();},media:lessonGuide.database,bili:lessonGuide.bili,
   personalTune,inGuide:lessonGuide.inSession,baseQuestionCount:baseCount,
   openRnb:()=>{go('rnb');dialog.scrollIntoView({block:'start'});},
@@ -25674,14 +26246,14 @@ if(Object.hasOwn(labels,from))from=labels[from];
    if(skill==='riff3')intro='三音转 · 所选音型是四个落点，用于听转音拆分方法。';
    if(skill==='phrase-grow')intro='歌句逐步拉长 · 所选较长音型可供参考，未收录逐字加长的专项示范。';
    Zt('真人练声',clips.length+' 段 B 站原声 · 离线可听',
-   '<div id="real-lab"><div><div class="ms-inset" id="real-context">'+intro+'</div>'+
+   '<button type="button" data-space-page="listen">声乐空间 · 本机选段</button><div id="real-lab"><div><div class="ms-inset" id="real-context">'+intro+'</div>'+
     '<div id="real-deck-wrap">'+xA('','<div id="real-info" aria-live="polite"></div>'+
      '<audio controls preload="metadata" id="real-audio" aria-label="练声示范播放器"></audio>'+
      '<div class="real-deck"><button type="button" class="ms-primary" id="real-play">▶ 播放</button><button type="button" id="real-stop">停止</button>'+
      '<select id="real-rate" aria-label="播放速度"><option value="1">原速</option><option value=".85">0.85×</option><option value=".7">0.70×</option><option value=".5">0.50×</option></select>'+
      Lt('real-loop','循环')+'</div><div id="real-status" class="ms-sub" role="status"></div>','tinted')+'</div>'+
     eA('听完后关闭窗口，回到原来的练习步骤。试听不计分，也不会解锁引导。')+
-    '<details id="real-gaps"><summary>尚缺对应音频的技巧（'+missing.length+'）</summary>'+eA(missing.join('、'))+'</details></div><div><div class="real-filter"><select id="real-group" aria-label="练声分类">'+Yx(categories,from?'linked':'all')+'</select>'+
+    '<details id="real-gaps"><summary>原个人素材包尚缺的技巧，另见声乐空间（'+missing.length+'）</summary>'+eA(missing.join('、'))+'</details></div><div><div class="real-filter"><select id="real-group" aria-label="练声分类">'+Yx(categories,from?'linked':'all')+'</select>'+
     '<input type="search" id="real-q" autocomplete="off" placeholder="搜索技巧或课程" aria-label="搜索技巧或课程"></div>'+
     '<div class="real-filter"><select id="real-type" aria-label="选段用途">'+Yx({all:'全部用途',练声:'练声',听辨:'听辨',讲解:'讲解',乐句:'乐句'},'all')+'</select><select id="real-src" style="flex:1;width:0" aria-label="录音来源"><option value="all">全部课程</option>'+Yx(sources,'all')+'</select></div>'+
     '<div id="real-count" class="ms-sub" role="status"></div><button type="button" class="sm" id="real-clear" hidden>清除筛选</button><div class="real-ls" id="real-list" role="group" aria-label="练声选段"></div></div></div>');
