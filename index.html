@@ -9,7 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <title>低电量声乐养成所 v5.5</title>
+  <meta name="uw-version" content="5.6.0" />
+  <title>低电量声乐养成所 v5.6.0</title>
   <script>
 /* Tailwind CSS v3.4.17 · https://cdn.tailwindcss.com/3.4.17
 MIT License
@@ -543,7 +544,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <span class="px-1.5 py-0.5 rounded-md bg-terra/15 text-terra text-[10px] font-bold">v5.5</span>
+              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.0 · 检查更新</button>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -586,7 +587,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           </button>
         </div>
       </div>
-
+      <div id="update-status" hidden role="status" aria-live="polite" class="rounded-xl bg-apricot px-3 py-2 text-xs text-ink"></div>
       <!-- 桌面端 7 主导航 -->
       <nav class="hidden md:flex items-center justify-between gap-2 pt-1.5 border-t border-line/70" aria-label="主功能导航">
         <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
@@ -3439,13 +3440,35 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       };
       return match(title) || match(message);
     }
-
+    // 16:40 旧班次闹钟曾改过名，按内置 ID 认领，不碰用户自己设的普通用餐提醒。
+    function shiftNotice(title, message = '') {
+      const text = String(title || '') + ' ' + String(message || '');
+      return /再去晚段班|再上晚段班|绝不饿着上班|(?:选择|确认|切换|设置|明天的?|今日的?|上班)班次|(?:早段班|晚段班|早班|中班|晚班|夜班|通班|班次)(?:提醒|打卡|时间到了)|(?:上|去|赶|准备|切换到)(?:早段班|晚段班|早班|中班|晚班|夜班|通班)|^(?:早段班|晚段班|早班|中班|晚班|夜班|通班|班次)(?:提醒|打卡|时间|\s|$)/.test(text.trim());
+    }
+    function retiredReminder(r, migrate) {
+      if (!r) return false;
+      if (['r-water','r-shift','r-shift-select','r-shift-reminder'].includes(r.id)) return true;
+      if (r.id === 'r-dinner' && (shiftNotice(r.title,r.message) ||
+          (r.time === '16:40' && r.title === '吃温热晚餐'))) return true;
+      if (!migrate || /^r-(?:wash|trilingual|daily-lyric|garageband)$/.test(r.id)) return false;
+      return shiftNotice(r.title,r.message) || waterNotice(r.title,r.message) ||
+        /距上次喝水|喝一口润润嗓子/.test(String(r.title || '') + (r.message || ''));
+    }
+    function obsoleteNotification(n) {
+      const id = Number(n.id);
+      if (id === 8801) return true;
+      if (!(id >= 1000 && id < 2000)) return false;
+      const name = String(n.title || '').replace(/^[🌸🔥]\s*/u,'');
+      if (state.reminders.some(r=>r.enabled && r.title === name && (!r.message || r.message === n.body))) return false;
+      return name === '吃温热晚餐' || shiftNotice(name,n.body) || waterNotice(name,n.body) ||
+        /距上次喝水|喝一口润润嗓子/.test(name + (n.body || '')) || voicePracticeNotice(name,n.body);
+    }
     // 只在读取旧记录时转换作息、打卡和提醒。保留已设好的次日起床闹钟。
     function cleanLegacySchedule(data, source = data) {
       let changed = clearOldVoiceReminders(data, source.voiceReminderCleanup !== true);
       const day = data.currentDay;
       const old = day.shift;
-      const first = source.waterReminderCleanup !== true || !!old;
+      const first = source.retiredAlarmCleanup !== 1 || source.waterReminderCleanup !== true || !!old;
       if (old || 'shift' in day || 'tomorrowShift' in day || 'waterLastResetAt' in day || '_waterLastAlertTs' in day) {
         const { shift, tomorrowShift, waterLastResetAt, _waterLastAlertTs, ...today } = day;
         if (old) {
@@ -3485,33 +3508,28 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       }
       if (first && Array.isArray(data.quickNotes)) {
         data.quickNotes = data.quickNotes.map(note => {
-          if (!(note?.remindTomorrow || note?.remindAt) || !waterNotice(note.text)) return note;
+          if (!(note?.remindTomorrow || note?.remindAt) || !(waterNotice(note.text) || shiftNotice(note.text))) return note;
           changed = true;
           return { ...note, remindTomorrow: false, remindAt: null };
         });
       }
       if (Array.isArray(data.reminders)) {
         data.reminders = data.reminders.filter(r => {
-          if (r.id !== 'r-water' && !(first && !/^r-/.test(r.id) && waterNotice(r.title, r.message))) return true;
+          if (!retiredReminder(r, first)) return true;
           changed = true;
           return false;
         }).map(r => {
           const { shiftScope, ...item } = r;
           if ('shiftScope' in r) changed = true;
-          if (r.id === 'r-dinner') {
-            const dinner = DEFAULT_REMINDERS.find(d => d.id === r.id);
-            if (r.title === '吃温热晚餐再去晚段班') { item.title = dinner.title; changed = true; }
-            if (r.message === '16:40 啦！快去食谱挑今日热乎晚餐，绝不饿着上班 🍲') { item.message = dinner.message; changed = true; }
-          }
           return item;
         });
       }
       data.waterReminderCleanup = true;
+      data.retiredAlarmCleanup = 1;
       return first || changed;
     }
 
     const DEFAULT_REMINDERS = [
-      { id: 'r-dinner', time: '16:40', title: '吃温热晚餐', ringtoneId: 'builtin_musicbox', tone: 'gentle', message: '16:40 啦！快去食谱挑今日热乎晚餐 🍲', enabled: true },
       { id: 'r-wash', time: '22:45', title: '放下手机热水洗漱 + 戴睡眠手表', ringtoneId: 'builtin_chime', tone: 'strict', message: '严禁回家往床上一躺刷短视频！快去洗漱并戴好睡眠手表准备熄灯！', enabled: true }
     ];
 
@@ -3570,7 +3588,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       };
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { ...defaults, voiceReminderCleanup: true, waterReminderCleanup: true };
+        if (!raw) return { ...defaults, voiceReminderCleanup: true, waterReminderCleanup: true, retiredAlarmCleanup: 1 };
         const merged = { ...defaults, ...JSON.parse(raw) };
         if (!merged.currentDay) merged.currentDay = createInitialCurrentDay();
         if (!merged.vl) merged.vl = { level: 1, micGate: 2.5, results: [], sessions: [] };
@@ -5782,6 +5800,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         state = next;
         localBases.length = 0;
         markStateSaved(raw);
+        if (_isNativeAndroidApp()) syncNativeAndroidAlarms(false);
         VL.audio.setSensitivity(Number(state.vl.micGate) || 2.5);
         closeBackupModal();
         try {
@@ -15476,7 +15495,16 @@ function renderLessonFeedback(st) {
       return dt.getTime();
     }
 
-    async function syncNativeAndroidAlarms(interactive = false) {
+    let nativeSyncPending = null;
+    function syncNativeAndroidAlarms(interactive = false) {
+      // 串行写入，防止旧任务在新一轮撤销之后再次续订。
+      const work = (nativeSyncPending || Promise.resolve()).catch(()=>{}).then(()=>writeAndroidAlarms(interactive));
+      nativeSyncPending = work;
+      const done = () => { if (nativeSyncPending === work) nativeSyncPending = null; };
+      work.then(done,done);
+      return work;
+    }
+    async function writeAndroidAlarms(interactive) {
       if (!_isNativeAndroidApp()) {
         if (interactive) {
           if ('Notification' in window) {
@@ -15492,18 +15520,22 @@ function renderLessonFeedback(st) {
         return;
       }
       const plugins = _getCapPlugins();
-    // 旧版动态饮水闹钟使用独立槽位，两种通知通道都需要撤销。
-    try { await plugins?.FocusGuard?.cancelAlarmClock?.({ id: 8801 }); } catch {}
-    try { await plugins?.LocalNotifications?.cancel?.({ notifications: [{ id: 8801 }] }); } catch {}
-      // 在检查通知权限前，取消旧通道里残留的练声和饮水通知。
       const legacy = plugins?.LocalNotifications;
+      // 8801 是已移除的动态饮水通知。8802 是起床闹钟，不能批量清空。
+      try { await plugins?.FocusGuard?.cancelAlarmClock?.({ id: 8801 }); } catch {}
+      try { await legacy?.cancel?.({ notifications: [{ id: 8801 }] }); } catch {}
       if (legacy?.getPending && legacy.cancel) {
         try {
           const { notifications = [] } = await legacy.getPending();
-          const stale = notifications.filter(n => n.id >= 1000 && n.id < 2000 &&
-            (voicePracticeNotice(n.title, n.body) || waterNotice(n.title, n.body)) && !state.reminders.some(r =>
-              r.enabled && r.title && n.title?.endsWith(r.title)));
-          if (stale.length) await legacy.cancel({ notifications: stale.map(n => ({id:n.id})) });
+          const stale = notifications.filter(obsoleteNotification);
+          if (stale.length) await legacy.cancel({ notifications: stale.map(n=>({id:n.id})) });
+        } catch {}
+      }
+      if (legacy?.getDeliveredNotifications && legacy.removeDeliveredNotifications) {
+        try {
+          const { notifications = [] } = await legacy.getDeliveredNotifications();
+          const stale = notifications.filter(obsoleteNotification);
+          if (stale.length) await legacy.removeDeliveredNotifications({notifications:stale});
         } catch {}
       }
       // 1. 优先使用 v5.5 原生 AlarmManager.setAlarmClock 通道（锁屏/杀后台穿透）
@@ -15690,14 +15722,18 @@ function renderLessonFeedback(st) {
       }
     }
 
+    let nativeStarted = false;
+    function startNativeAlarms() {
+      if (nativeStarted || !_isNativeAndroidApp() || !_getCapPlugins()) return;
+      nativeStarted = true;
+      syncNativeAndroidAlarms(false).catch(()=>{ nativeStarted = false; });
+      refreshNativePermUI();
+    }
     window.addEventListener('DOMContentLoaded', () => {
-      setTimeout(() => {
-        if (_isNativeAndroidApp()) {
-          syncNativeAndroidAlarms(false);
-          refreshNativePermUI();
-        }
-      }, 1500);
+      startNativeAlarms();
+      setTimeout(startNativeAlarms,1500);
     });
+    document.addEventListener('visibilitychange',()=>{ if (!document.hidden) startNativeAlarms(); });
 
   </script>
   <div id="studio-layer" hidden class="uw-tools" role="dialog" aria-modal="true" aria-label="音乐练习">
@@ -16742,7 +16778,131 @@ return {open,leave,active:()=>modal.open,stop:stopAll,related,topic,band:n=>path
 })();
 </script>
 
-  <script>startUserwork();</script>
+  <script>
+  // 安装包和网页版共用版本清单，更新只替换同源网页，不导出或重建用户存储。
+  (() => {
+    const button = document.getElementById('check-update'), status = document.getElementById('update-status');
+    const version = document.querySelector('meta[name="uw-version"]').content;
+    const label = 'v' + version + ' · 检查更新', home = new URL('./index.html', location.href);
+    const supported = /^https?:$/.test(location.protocol);
+    const number = v => /^\d{1,4}\.\d{1,3}\.\d{1,3}$/.test(v) ? v.split('.').reduce((a,b)=>a*1000+Number(b),0) : 0;
+    const cacheName = 'userwork-vocal-shell-1';
+    let checking = false, manual = false, started = false, lastAuto = -Infinity, edits = false, touched = 0;
+    let ready = null, timer, navigating = false;
+    const url = new URL(location.href), requested = url.searchParams.get('uw-release');
+    if (requested) {
+      url.searchParams.delete('uw-release');
+      try { history.replaceState(history.state, '', url); } catch {}
+    }
+    function say(msg, hold = false) {
+      clearTimeout(timer);
+      status.textContent = msg;
+      status.hidden = false;
+      if (!hold) timer = setTimeout(() => status.hidden = true, 6000);
+    }
+    if (requested === version) say('已更新到 v' + version + '，继续使用本机记录。');
+    function touch(e) {
+      if (e.target === button) return;
+      touched = Date.now();
+      if (e.type === 'input' && e.target.matches?.('textarea,[contenteditable],input:not([type]),input[type=text],input[type=number]')) edits = true;
+    }
+    for (const type of ['pointerdown','keydown','input','change']) document.addEventListener(type, touch, true);
+    function safe() {
+      if (!started || document.hidden || stateSaveFailed || restoringBackup || currentTab !== 'schedule' ||
+          state.currentDay.sleepState === 'sleeping' || wallRecActive || ringRecActive || camRecActive || qnRecActive ||
+          window.UserworkStudio?.active() || document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus') ||
+          [...document.querySelectorAll('body > .fixed.inset-0, #alarm-modal, #sleep-lock-screen, #lock-overlay')].some(e=>e.getClientRects().length) ||
+          [...document.querySelectorAll('audio,video')].some(m=>!m.paused&&!m.ended)) return false;
+      return JSON.stringify(state) === savedSnapshot;
+    }
+    async function fetchFresh(path, timeout, body) {
+      const target = new URL(path, home);
+      target.searchParams.set('_uw', Date.now());
+      const ctrl = new AbortController(), t = setTimeout(()=>ctrl.abort(),timeout);
+      try {
+        const r = await fetch(target,{signal:ctrl.signal,cache:'no-store',credentials:'omit',redirect:'error'});
+        if (!r.ok) throw Error('offline');
+        return await body(r);
+      } finally { clearTimeout(t); }
+    }
+    async function prepare(info) {
+      if (ready?.sha256 === info.sha256 && ready.version === info.version) return;
+      if (!/^[a-f0-9]{64}$/.test(info.sha256)) throw Error('invalid');
+      const response = await fetchFresh('./index.html?uw-release='+info.version, 120000, async r => {
+        if (!/^text\/html/i.test(r.headers.get('Content-Type'))) throw Error('invalid');
+        const bytes = await r.arrayBuffer();
+        const hex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+        const head = new TextDecoder().decode(bytes.slice(0,1500));
+        if (hex !== info.sha256 || !head.includes('<meta name="uw-version" content="'+info.version+'"')) throw Error('invalid');
+        return new Response(bytes,{headers:{'Content-Type':'text/html; charset=utf-8','X-UW-Version':info.version}});
+      });
+      if ('caches' in window && 'serviceWorker' in navigator) {
+        const cache = await caches.open(cacheName);
+        const prev = await cache.match(home.href);
+        if (number(prev?.headers.get('X-UW-Version')) > number(info.version)) throw Error('invalid');
+        await cache.put(home.href,response);
+        ready = info;
+      }
+    }
+    async function check(byHand = false) {
+      if (navigating) return;
+      if (!supported) { if(byHand) say('本地文件不自动更新，请使用原来的在线网址。'); return; }
+      if (!byHand && (document.hidden || !started || performance.now()-lastAuto < 1200)) return;
+      if (byHand) { manual = true; say('正在联网核对版本…',true); }
+      if (checking) return;
+      checking = true;
+      lastAuto = performance.now();
+      try {
+        const info = await fetchFresh('./release.json',10000,r=>r.json());
+        if (typeof info?.version !== 'string' || !number(info.version)) throw Error('invalid');
+        if (number(info.version) <= number(version)) {
+          button.textContent = label;
+          if (manual) say(info.version === version ? '已是最新版 v'+version : '服务器版本较早，已保留 v'+version);
+          return;
+        }
+        if (manual) say('正在下载并核对 v'+info.version+'，请稍候…',true);
+        await prepare(info);
+        button.textContent = '更新到 v' + info.version;
+        if (!safe() || (!manual && (edits || Date.now()-touched < 5000))) {
+          say('v'+info.version+' 已就绪。请先保存内容、结束练习，回到日程点版本号更新。',true);
+          return;
+        }
+        if (requested === info.version && !manual) {
+          say('上次未切换成功，已保留当前版本。请联网后点版本号重试。',true);
+          return;
+        }
+        if (manual && edits && !confirm('请确认已保存正在编辑的内容。现在重新打开新版吗？')) {
+          say('已暂缓更新，可以稍后再点版本号。'); return;
+        }
+        while (nativeSyncPending) await nativeSyncPending;
+        if (!safe() || (!manual && (edits || Date.now()-touched < 5000))) {
+          say('更新已就绪，完成当前操作后回到日程点版本号。',true); return;
+        }
+        const next = new URL(location.href);
+        next.searchParams.set('uw-release', info.version);
+        navigating = true;
+        location.replace(next.href);
+      } catch(e) {
+        if (manual) say(e.message==='invalid' ? '发布文件还未同步，已保留当前版本，请稍后重试。' :
+          '暂时无法更新，已保留 v'+version+'。请检查网络和设备剩余空间。');
+      } finally {
+        checking = manual = false;
+      }
+    }
+    button.onclick = () => check(true);
+    const resume = e => {
+      if (e?.type === 'online' || e?.type === 'resume' || e?.type === 'visibilitychange') lastAuto = -Infinity;
+      check(false);
+    };
+    for (const event of ['pageshow','online','focus']) window.addEventListener(event,resume);
+    for (const event of ['visibilitychange','resume']) document.addEventListener(event,resume);
+    startUserwork().then(() => {
+      started = true;
+      resume();
+      setInterval(resume, 15*60*1000);
+    });
+  })();
+  </script>
 <script id="training-content" type="text/plain"><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
