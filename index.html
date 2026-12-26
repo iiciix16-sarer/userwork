@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <meta name="uw-version" content="5.6.3" />
-  <title>低电量声乐养成所 v5.6.3</title>
+  <meta name="uw-version" content="5.6.4" />
+  <title>低电量声乐养成所 v5.6.4</title>
   <script>
 /* Tailwind CSS v3.4.17 · https://cdn.tailwindcss.com/3.4.17
 MIT License
@@ -544,7 +544,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.3 · 检查更新</button>
+              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.4 · 检查更新</button>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -5812,7 +5812,7 @@ let _vlLeaveCbs = [];
 window.VL.onLeave = (fn) => { if (typeof fn === 'function') _vlLeaveCbs.push(fn); };
 window.vlRunLeaveHooks = () => { const cbs = _vlLeaveCbs; _vlLeaveCbs = []; cbs.forEach(fn => { try { fn(); } catch (e) {} }); };
 const vlMicOwners = new Set();
-window.VL.micOr = async (statusEl, owner) => {
+window.VL.micOr = async (statusEl, owner, floor=60) => {
   if (owner.signal.aborted) return false;
   vlMicOwners.add(owner);
   const release = () => {
@@ -5821,7 +5821,7 @@ window.VL.micOr = async (statusEl, owner) => {
   };
   owner.signal.addEventListener('abort', release, { once: true });
   try {
-    await VL.audio.ensureMic();
+    await VL.audio.ensureMic(floor);
     if (owner.signal.aborted) { release(); return false; }
     return true;
   } catch (e) {
@@ -5978,7 +5978,7 @@ window.VL.micOr = async (statusEl, owner) => {
     return rs.filter(r => includePeriod || !r.period).pop() || rs.pop() || null;
   };
   const history = (type) => getS().results.filter(r => r.type === type);
-  function addSession(sess) { getS().sessions.push(Object.assign({ at: Date.now() }, sess)); saveState(); }
+  function addSession(sess) { getS().sessions.push(Object.assign({ at: Date.now(),period:!!state.periodMode }, sess)); saveState(); }
   function minutesToday() {
     const start = new Date(); start.setHours(0, 0, 0, 0);
     return getS().sessions.filter(x => x.at >= start.getTime()).reduce((a, x) => a + (x.minutes || 0), 0);
@@ -6051,12 +6051,20 @@ function releaseMic() {
   source = stream = analyser = buf = null;
   closing?.getTracks().forEach(track => track.stop());
 }
-async function ensureMic() {
+let minPitch=60;
+const reduced=new Float32Array(2048);
+function setWindow(floor){
+  minPitch=floor;
+  analyser.fftSize=Math.max(2048,2**Math.ceil(Math.log2(2*ctx.sampleRate/minPitch)));
+  buf=new Float32Array(analyser.fftSize);
+}
+async function ensureMic(floor=60) {
   if (stream?.getAudioTracks().some(track => track.readyState === 'live')) {
     if (ctx?.state === 'suspended') await ctx.resume();
+    if(analyser && floor<minPitch)setWindow(floor);
     return;
   }
-  if (openingMic) return openingMic;
+  if(openingMic){await openingMic;if(analyser && floor<minPitch)setWindow(floor);return;}
   releaseMic();
   openingMic = (async () => {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('当前浏览器不支持麦克风。请用最新版 Chrome、Edge 或 Safari 打开。');
@@ -6076,9 +6084,8 @@ async function ensureMic() {
     }, {once:true}));
     source = ctx.createMediaStreamSource(stream);
     analyser = ctx.createAnalyser();
-    analyser.fftSize = 2048;
+    setWindow(floor);
     source.connect(analyser);
-    buf = new Float32Array(analyser.fftSize);
     loop();
   })();
   try { await openingMic; }
@@ -6098,7 +6105,13 @@ async function ensureMic() {
     let pitch = null;
     const voiced = level > noiseFloor * gate && level > minLevel;
     if (voiced) {
-      const r = P.yin(buf, ctx.sampleRate);
+      const stride=buf.length/reduced.length;
+      if(stride>1)for(let i=0,j=0;i<reduced.length;i++){
+        let sum=0;
+        for(let n=0;n<stride;n++)sum+=buf[j++];
+        reduced[i]=sum/stride;
+      }
+      const r=P.yin(stride>1?reduced:buf,ctx.sampleRate/stride,{minFreq:minPitch});
       if (r && r.clarity > 0.85) pitch = r;
     }
     const frame = { t: performance.now(), audioTime, audioEnd, rms: level, pitch, voiced };
@@ -7643,27 +7656,26 @@ async function ensureMic() {
 
   const pitch = {
     id: 'pitch', name: '音准', minutes: 2,
-    intro: '先听一个参考音，听完马上唱同一个音并保持 2 秒。共 5 个音。男声唱低八度也算对。',
+    intro: '先听一个参考音，听完马上唱同一个音并保持 2 秒。共 5 个音。唱低八度也算对。',
     async run(ui) {
       const r = S.latest('range');
-      const lo = r ? r.lo + 3 : 52, hi = r ? r.hi - 4 : 64;
-      const errs = [];
+      const [lo,hi]=VL.scoring.pitchBounds(r);
+      const errs=[],signed=[];
       for (let i = 0; i < 5; i++) {
         const target = Math.round(lo + Math.random() * Math.max(1, hi - lo));
         ui.status(`第 ${i + 1}/5 个：听参考音……`);
         await A.playTone(P.midiToFreq(target), 1.2,ui.signal);
         ui.status(`第 ${i + 1}/5 个：现在唱！`);
         await C.sleep(400,ui.signal);
-        const frames = (await C.collect(2000,ui.signal)).filter((f) => f.pitch);
-        if (frames.length < 10) { ui.status('没听到声音，跳过这一个'); await C.sleep(800,ui.signal); continue; }
-        const cents = frames.map((f) => P.foldOctave(P.centsBetween(f.pitch.freq, P.midiToFreq(target))));
-        errs.push(P.median(cents));
+        const sample=VL.scoring.pitchSample(await C.collect(2000,ui.signal),target);
+        if(!sample){ui.status('有效发声不足，跳过此音');await C.sleep(800,ui.signal);continue;}
+        errs.push(sample.error);signed.push(sample.bias);
         await C.sleep(500,ui.signal);
       }
       if (errs.length < 3) throw new Error('有效的音少于 3 个，请再试一次。');
       const avgAbs = errs.reduce((a, b) => a + Math.abs(b), 0) / errs.length;
-      const bias = errs.reduce((a, b) => a + b, 0) / errs.length;
-      S.addResult('pitch', { avgAbs, bias });
+      const bias = signed.reduce((a,b)=>a+b,0)/signed.length;
+      S.addResult('pitch', { avgAbs, bias, version:2, validNotes:errs.length });
       const grade = avgAbs < 15 ? '很准' : avgAbs < 30 ? '基本准' : avgAbs < 50 ? '偏差明显' : '需要重点练习';
       const lean = Math.abs(bias) < 10 ? '没有明显偏高或偏低' : bias > 0 ? `整体偏高 ${bias.toFixed(0)} 音分` : `整体偏低 ${(-bias).toFixed(0)} 音分`;
       return `<p class="big">平均偏差 ${avgAbs.toFixed(0)} 音分</p><p>${grade}，${lean}。</p>
@@ -7680,7 +7692,7 @@ async function ensureMic() {
       ui.status('唱！保持 8 秒');
       const frames = await C.collect(8000,ui.signal);
       const voiced = frames.filter((f) => f.pitch);
-      if (voiced.length < 60) throw new Error('有效声音不足，请靠近麦克风再试。');
+      if (voiced.length < 60 || voiced.length < frames.length*.8 || new Set(voiced.map(f=>Math.floor((f.t-frames[0].t)/100))).size<64 || voiced.at(-1).t-voiced[0].t<6300 || voiced.some((f,i)=>i&&f.t-voiced[i-1].t>400)) throw new Error('8 秒内持续发声不足或中断过长，本次不计成绩。');
       const core = voiced.slice(Math.floor(voiced.length * 0.15));
       const fMed = P.median(core.map((f) => f.pitch.freq));
       const pitchSd = P.stdDev(core.map((f) => P.centsBetween(f.pitch.freq, fMed)));
@@ -7773,6 +7785,330 @@ async function ensureMic() {
   VL.tests = [range, pitch, stability, mpt, sz, low];
 })(window.VL);
 
+// 只评估可观测的音高、时间和相对音量，不推断声区或喉部状态。
+(function (VL) {
+  'use strict';
+  const P = VL.pitch;
+  const mean = a => a.reduce((x,y) => x+y,0) / Math.max(1,a.length);
+  const unit = x => Math.min(1,Math.max(0,x));
+  const credit = (error, good, bad) => unit((bad - Math.abs(error)) / (bad - good));
+  const cents = n => (Math.round(n) > 0 ? '+' : '') + Math.round(n) + '¢';
+  const pct = n => Math.round(n * 100) + '%';
+  const kind = (id,pattern) => {
+    if (pattern.glide) return 'glide';
+    if (id === 'vibrato') return 'vibrato';
+    if (id === 'messa') return 'messa';
+    if (pattern.notes.length === 1) return 'steady';
+    if (id === 'staccato') return 'short';
+    return 'notes';
+  };
+  const criteria = {
+    notes: '逐音检查音准与跟唱时长。漏唱会扣分，整句可低八度。',
+    short: '检查各次起音是否对上目标音。断奏允许提前收音。',
+    steady: '检查中心音准、音高波动和持续时间。',
+    messa: '检查音高与相对音量的先升后降。请保持麦克风距离不变。',
+    vibrato: '检查中心音准与连续起伏的规律。直声不算颤音。',
+    glide: '分别比较上行、转折和下行的音高轨迹。'
+  };
+  // 同一份评分代码供原练声页、工作室、题库和鼓点使用。
+  function limits(pattern,start,range) {
+    const ns=pattern.glide?[0,pattern.glide]:[0,...pattern.notes];
+    const low=Math.min(...ns), high=Math.max(...ns);
+    const min=range?Math.max(40,range.lo-low):40;
+    const max=range?Math.min(88,range.hi-high):88;
+    const preferred=start==='top'?(range?range.hi-3:76):(range?range.lo+4:53);
+    const base=Math.max(min,Math.min(max,preferred));
+    return {min,max,low,high,base,possible:min<=max,
+      ceiling:lo=>Math.min(max,start==='top'?lo+4:range?Math.max(lo,max-2):lo+8)};
+  }
+  function pitchBounds(r) {
+    return !r?[52,64]:r.hi-r.lo>=8?[r.lo+3,r.hi-4]:[r.lo,r.hi];
+  }
+  function pitchSample(frames,target){
+    const voiced=frames.filter(f=>f.pitch?.freq>0);
+    if(voiced.length<10 || new Set(voiced.map(f=>Math.floor(f.t/100))).size<11 ||
+       voiced.length<frames.length*.5 || voiced.at(-1).t-voiced[0].t<1000)return null;
+    const raw=voiced.map(f=>P.centsBetween(f.pitch.freq,P.midiToFreq(target)));
+    const shift=P.median(raw)<-600?-1200:0;
+    const cents=raw.map(c=>c-shift);
+    return {error:mean(cents.map(Math.abs)),bias:P.median(cents)};
+  }
+  function summary(reps,ex,mode,speed,level) {
+    const avg=k=>mean(reps.map(r=>r[k]));
+    const weakest=reps.reduce((a,r)=>r.score<a.score?r:a);
+    const sum=reps.reduce((a,r)=>a+r.score,0);
+    return {version:3,ex,score:Math.round(sum/reps.length),sum,acc:avg('pitchAcc'),reps:reps.length,
+      mode,cover:avg('cover'),bias:avg('bias'),speed,level,feedback:weakest.hint||weakest.detail};
+  }
+  function segments(rep){
+    const seq=[];
+    for(const s of rep.segs.filter(s=>s.scored)){
+      const prev=seq.at(-1);
+      if(prev&&s.t0-prev.t1>.001)seq.push({rest:true,t0:prev.t1,t1:s.t0,hits:[]});
+      seq.push({...s,hits:[]});
+    }
+    return seq;
+  }
+  function recordRun(rep,ctx,f){
+    const seq=rep.analysis??=segments(rep);
+    track(seq,ctx,f);
+  }
+  function assess(rep,ctx,mode){
+    const seq=rep.analysis;
+    if(!seq?.length || ctx.currentTime<seq.at(-1).t1-.08)return {valid:false,hint:'本遍未完整唱完，不计分。'};
+    return evaluate(seq,mode);
+  }
+  function micFloor(lowest) {
+    // 题库和伴奏允许整句低一个八度。
+    return lowest<36?15:lowest<48?30:60;
+  }
+  function track(segs,ctx,f){
+    const t=Number.isFinite(f.audioTime)?f.audioTime:ctx.currentTime-(f.delay??(ctx.sampleRate?1024/ctx.sampleRate:0));
+    const s=segs.find(e=>t>=e.t0&&t<e.t1);
+    if(!s)return;
+    // 静音也有采样时刻。不能靠两次检测到音高的间隔推算设备帧率。
+    (s.frames??=[]).push(t);
+    if(!(f.pitch?.freq>0))return;
+    if(s.rest){s.hits.push({t});return;}
+    if(!s.scored&&!s.slide)return;
+    const target=s.slide?s.m+s.slide*(t-s.t0)/(s.t1-s.t0):s.glide?VL.accomp.targetAt(s,t):s.m;
+    s.hits.push({t,c:(P.freqToMidi(f.pitch.freq)-target)*100,rms:f.rms});
+  }
+  function timing(segs){
+    const times=segs.flatMap(s=>s.frames||[]);
+    if(!times.length)return {step:0,drop:false};
+    const gaps=times.slice(1).map((v,i)=>v-times[i]).filter(x=>x>0);
+    const step=P.median(gaps);
+    const drop=!Number.isFinite(step)||step>.083||gaps.some(g=>g>Math.max(.12,2.5*step))||
+      times[0]-segs[0].t0>.12||segs.at(-1).t1-times.at(-1)>.12;
+    return {step,drop};
+  }
+  // 只检查休止中段的连续有音高发声，略过气声、瞬时杂音及换音边缘。
+  function brokenRest(s,step){
+    const d=s.t1-s.t0,edge=Math.min(.06,d*.2);
+    let start=-1,prev=-1;
+    for(const {t} of s.hits){
+      if(t<s.t0+edge||t>=s.t1-edge)continue;
+      if(start<0||t-prev>Math.max(.046,step*1.8))start=t;
+      if(t-start>=Math.min(.06,d*.25))return true;
+      prev=t;
+    }
+    return false;
+  }
+  // 以实际采样间隔限制时间格数量，静音不会被补成有声。
+  function windowFor(s) {
+    const d = s.t1 - s.t0;
+    const begin = s.t0 + Math.min(.12, d * .18);
+    const end = s.t1 - Math.min(.04, d * .05);
+    return { begin, end, count: Math.max(3, Math.round((end - begin) / .04)) };
+  }
+  function group(s,step=0) {
+    const w = windowFor(s);
+    const span=w.end-w.begin;
+    if(step>0)w.count=Math.min(w.count,Math.max(2,Math.floor(span/(step*1.05))));
+    const bins = Array.from({length:w.count}, () => []);
+    for (const h of s.hits) {
+      if (!(h.t >= w.begin && h.t < w.end && Number.isFinite(h.c))) continue;
+      const i = Math.floor((h.t - w.begin) * w.count / (w.end - w.begin));
+      if (bins[i]) bins[i].push(h);
+    }
+    const points = [];
+    bins.forEach((a,i) => {
+      if (!a.length) return;
+      points.push({raw:a,samples:a.map(h=>h.c), i, t:mean(a.map(h=>h.t)), c:P.median(a.map(h=>h.c)),
+        db:P.median(a.map(h=>20*Math.log10(Math.max(1e-6,h.rms || 0)))) });
+    });
+    // 断奏可以短，但稀疏的孤立音高点不等于一次清楚的起音。
+    // 发声时长由真实观测帧限制。一格只出现一次音高，不能替整格静音得分。
+    const frames=(s.frames||[]).filter(t=>t>=w.begin&&t<w.end);
+    const voiced=points.reduce((n,p)=>n+p.samples.length,0);
+    let fraction=frames.length?Math.min(1,voiced/frames.length):0;
+    if(frames.length>=5&&fraction<.42&&voiced>1){
+      const times=s.hits.filter(h=>h.t>=w.begin&&h.t<w.end).map(h=>h.t);
+      if(!times.some((t,i)=>i&&t-times[i-1]<step*1.8))fraction=0;
+    }
+    return {tooSparse:step>0&&span<1.8*step,points,count:w.count,cover:Math.min(points.length/w.count,fraction)};
+  }
+  // 分别比较前、中、后段，并检查中间采样点，避免把一次音量突跳当成渐变。
+  function dynamics(points,count) {
+    const bins = Array.from({length:7},()=>[]);
+    points.forEach(p=>bins[Math.floor(7*p.i/count)].push(p.db));
+    const a=bins.map(P.median);
+    if (!a.every(Number.isFinite)) return {skill:0,text:'音量曲线有缺段，请连贯唱完。'};
+    const up=a[3]-a[0], down=a[3]-a[6];
+    const shape=Math.min(up,down);
+    const steps=a.slice(1).map((v,i)=>(v-a[i])*(i<3?1:-1));
+    const skill=unit(shape/5)*mean(steps.map(d=>unit((d+.15)/1.1)));
+    return {skill,text:`前半 ${up>=0?'升':'降'}${Math.abs(up).toFixed(1)} dB，后半 ${down>=0?'降':'升'}${Math.abs(down).toFixed(1)} dB。`+
+      (skill<.55?'让音量平滑地先升后降。':'')};
+  }
+  function oscillation(points,center) {
+    // 只在最长连续段上测周期。两个阈值避免把中心附近的细小抖动当成周期。
+    let run=[], longest=[];
+    for (const p of points) {
+      if (run.length && p.i - run[run.length-1].i > 2) run=[];
+      run.push(p);
+      if(run.length>longest.length) longest=run;
+    }
+    let armed=false;
+    const rises=[];
+    for(const p of longest) {
+      if(p.c<center-10) armed=true;
+      if(armed && p.c>center+10){ rises.push(p.t); armed=false; }
+    }
+    const periods=rises.slice(1).map((t,i)=>t-rises[i]);
+    const amp=P.median(longest.map(p=>Math.abs(p.c-center)));
+    if(periods.length<3 || !Number.isFinite(amp))
+      return {skill:0,text:'没有检测到足够的连续起伏。'};
+    if(mean(periods)<.1)return {skill:0,text:'起伏过密，未识别到稳定的颤音周期。'};
+    const length=longest[longest.length-1].t-longest[0].t;
+    const regular=credit(P.stdDev(periods)/mean(periods),.15,.5);
+    const skill=regular * unit((rises[rises.length-1]-rises[0])/Math.max(.1,length*.72)) *
+        unit(longest.length / points.length) * credit(amp,75,170);
+    return {skill,text:`约 ${(1/mean(periods)).toFixed(1)} 次/秒，典型偏幅 ${Math.round(amp)}¢。`+
+      (regular<.6?'周期不太均匀。':'')};
+  }
+
+  function evaluate(segs,mode) {
+    const events=segs.filter(s=>s.scored);
+    const {step,drop}=timing(segs);
+    const grouped=mode==='notes'||mode==='short';
+    const groups=events.map(s=>group(s,step));
+    const cover=mean(groups.map(g=>g.cover));
+    const all=groups.flatMap(g=>g.points);
+    if(drop||groups.some(g=>g.tooSparse))
+      return {valid:false,cover,hint:'本次采样中断或过稀，未计分。请关闭其他占用音频的应用，或放慢速度重试。'};
+    if(!groups.length || cover < (mode==='short' ? .28 : .45) || all.length<3)
+      return {valid:false,cover,hint:'有效声音不足，本遍不计分。检查麦克风或放慢速度。'};
+    // 只做整句八度校正。同一格中正负误差分别计分，不能相互抵消。
+    const offset=P.median(all.map(p=>p.c)) < -600 ? -1200 : 0;
+    all.forEach(p=>{
+      p.c-=offset;
+      const raw=p.samples.map(v=>v-offset);
+      p.credit=Math.min(credit(p.c,25,100),mean(raw.map(c=>credit(c,25,100))));
+      p.hit=Math.abs(p.c)<=25 ? mean(raw.map(c=>Number(Math.abs(c)<=25))) : 0;
+    });
+    // 颤音按真实帧间距测周期，避免低帧率下的时间格合并把规律起伏变成假抖动。
+    const cycles=mode==='vibrato'?all.flatMap(p=>p.raw.map(h=>({i:p.i,t:h.t,c:h.c-offset}))):[];
+    const bias=cycles.length?mean(cycles.map(p=>p.c)):P.median(all.map(p=>p.c));
+    const tune=mean(all.map(p=>p.credit)),pitchAcc=mean(all.map(p=>p.hit));
+    let score=0,detail='',hint='',skill=null,noteResults=null;
+    const badRests=segs.filter(s=>s.rest&&brokenRest(s,step));
+    if(grouped){
+      noteResults=groups.map((g,i)=>{
+        const s=events[i],short=s.short??(mode==='short');
+        const hold=unit(g.cover/(short ? .42 : .85));
+        const accuracy=mean(g.points.map(p=>p.credit));
+        const hit=mean(g.points.map(p=>p.hit));
+        const first=g.points[0];
+        const onset=first ? credit(first.i/g.count,.16,.6) : 0;
+        const center=first?P.median(g.points.map(p=>p.c)):null;
+        const value=hold*Math.min(accuracy,!s.vibratoTail&&hit<.8 ? .79 : 1)*(short ? .65+.35*onset : .85+.15*onset);
+        const reason=center===null?'未唱或未听清':hold<.8?'发声偏短':
+          Math.abs(center)>25?'偏'+(center>0?'高':'低')+Math.round(Math.abs(center))+'¢':'起音或音高不稳';
+        return {value,center,reason,missing:!first,shortened:!short&&hold<.8};
+      });
+      for(const rest of badRests){
+        const i=events.findIndex(s=>s.t0>=rest.t1-1e-6);
+        const n=noteResults[i<0?noteResults.length-1:i];
+        n.reason=i<0?'之后未留空拍':'之前未留空拍';
+        n.value=Math.min(n.value,.79);
+      }
+      score=mean(noteResults.map(n=>n.value));
+      const incomplete=noteResults.some(n=>n.missing||n.shortened);
+      if((incomplete||badRests.length))score=Math.min(score,.79);
+      const weak=noteResults.reduce((a,n,i)=>n.value<noteResults[a].value?i:a,0);
+      const worst=noteResults[weak];
+      detail='逐音达标 '+noteResults.filter(n=>n.value>=.8).length+'/'+noteResults.length;
+      if(badRests.length)detail+=' · '+badRests.length+' 处休止仍在发声';
+      if(worst.value<.8)hint='第 '+(weak+1)+' 个音'+worst.reason+'，放慢复练。';
+    } else if(mode==='glide') {
+      const g=groups[0];
+      const parts=[0,1,2].map(i=>{
+        const section=g.points.filter(p=>Math.floor(p.i*3/g.count)===i);
+        return mean(section.map(p=>Math.min(credit(p.c,45,145),mean(p.samples.map(v=>credit(v-offset,45,145))))))*unit(section.length/(g.count*.28));
+      });
+      score=mean(parts)*unit(cover/.85);
+      detail='上行 / 转折 / 下行 '+parts.map(pct).join(' · ');
+      if(Math.min(...parts)<.75) hint='留意'+['上行','转折','下行'][parts.indexOf(Math.min(...parts))]+'段的音高走向。';
+    } else {
+      const center=credit(bias,25,100);
+      const spread=P.stdDev(all.flatMap(p=>p.samples.map(v=>Math.max(-200,Math.min(200,v-offset-bias)))));
+      const stability=credit(spread,12,55);
+      if(mode==='steady'){
+        skill=stability;
+        detail='音高标准差 '+Math.round(spread)+'¢';
+        score=(.7*tune+.3*stability)*unit(cover/.95);
+        if(stability<.7) hint='先缩短长音，保持中心音高。';
+      }else{
+        const special=mode==='messa'?dynamics(all,groups[0].count):oscillation(cycles,bias);
+        skill=special.skill;
+        // 同一时间格内的高低跳动不能冒充连续颤音。
+        if(mode==='vibrato'){
+          const consistency=mean(all.map(p=>mean(p.samples.map(v=>credit(v-offset-p.c,40,95)))));
+          skill*=consistency;
+          if(consistency<.8)hint='音高短时跳动过大，先练平稳的长音。';
+        }
+        const sound=mode==='messa'?tune:center*mean(all.map(p=>credit(p.c-bias,100,250)));
+        score=(.5*sound+.5*skill)*unit(cover/.92);
+        detail=special.text;
+      }
+      if(!hint && Math.abs(bias)>25) hint='再对照起始音。';
+      if(cover<.75) hint='先保持连续发声。';
+    }
+    // 避免把音量曲线或周期形状单独解释为唱准。
+    if ((mode==='vibrato' || mode==='messa') && Math.abs(bias)>50)
+      score=Math.min(score,.5);
+    const metrics = {valid:true,noteResults,badRests,score:Math.round(100*unit(score)),pitchAcc,cover,bias,skill,detail,hint,offset};
+    if(mode==='messa'||mode==='vibrato'){
+      const name=mode==='messa'?'渐强渐弱':'颤音';
+      const base=Math.round(100*unit((mode==='messa'?tune:credit(bias,25,100))*unit(cover/.92)));
+      const techniqueScore=Math.round(100*unit(skill));
+      metrics.parts={base,name,skill:techniqueScore};metrics.measurement=detail;
+      metrics.detail='基础 '+base+' 分 · '+name+' '+techniqueScore+' 分。'+detail;
+      metrics.score=Math.min(metrics.score,base,techniqueScore);
+    }
+    if(grouped && noteResults.every(n=>n.value<.8))metrics.score=Math.min(metrics.score,79);
+    return metrics;
+  }
+  function report(r) {
+    return `${r.score} 分 · 覆盖 ${pct(r.cover)} · 中心偏差 ${cents(r.bias)}${r.offset?'（低八度）':''}。${r.detail} ${r.hint}`;
+  }
+  // 基础音型与可测专项各自给分，任一项不达标都不能靠另一项补足。
+  function technique(result,segs,style) {
+    if(!result.valid || !['up','down','bell','vib'].includes(style))return result;
+    let skill=0,detail='',target=segs.at(-1);
+    const slide=style==='up'||style==='down';
+    const name=slide?'滑音轨迹':style==='vib'?'尾音颤音':'渐强渐弱';
+    if(slide){
+      target=segs.find(s=>s.slide);
+      if(!target)return result;
+      const g=group(target,timing(segs).step);
+      const hits=g.points.flatMap(p=>p.samples);
+      const edges=[0,1,2].map(i=>g.points.filter(p=>Math.floor(3*p.i/g.count)===i));
+      const quality=a=>mean(a.map(v=>credit(v-result.offset,45,145)));
+      if(!g.tooSparse&&g.cover>=.45&&hits.length>=3){
+        const parts=edges.map(a=>quality(a.flatMap(p=>p.samples)));
+        skill=unit(g.cover/.85)*Math.min(quality(hits),...parts);
+        detail='起点、经过、落点 '+parts.map(pct).join(' / ');
+      }else detail='滑音不完整，请从箭头起点连续滑向下一音。';
+    }else{
+      const tail=evaluate([target],style==='bell'?'messa':'vibrato');
+      if(tail.valid&&tail.offset===result.offset)skill=Math.min(tail.skill,tail.score/100);
+      detail=!tail.valid?'尾音不完整，未取得有效的专项表现。':tail.offset!==result.offset?'尾音与整句八度不一致。':tail.measurement;
+    }
+    const points=Math.round(100*unit(skill));
+    result.parts={base:result.score,name,skill:points};
+    result.detail+=' · 基础 '+result.score+' 分 · '+name+' '+points+' 分。'+detail;
+    if(points<80){
+      result.focus=target;
+      result.hint+=' 请复练'+name+'。';
+    }
+    result.score=Math.min(result.score,points);
+    return result;
+  }
+  VL.scoring={technique,limits,pitchBounds,pitchSample,summary,recordRun,assess,track,micFloor,windowFor,kind,criteria,evaluate,report};
+})(window.VL);
 // 音阶伴奏 + 跟唱打分：每一遍升半音，到顶后往回降；打分时把目标音和你的音高画在一起
 (function (VL) {
   'use strict';
@@ -7780,12 +8116,7 @@ async function ensureMic() {
   const OK_CENTS = 25;
   const attack = seg => Math.min(0.18,(seg.t1 - seg.t0) * 0.25);
 
-  // start === 'top'：从音域上沿附近开始（哨音等最高声区练习）
-  function defaultStart(start) {
-    const r = S.latest('range');
-    if (start === 'top') return r ? r.hi - 3 : 76;
-    return r ? r.lo + 4 : 53;
-  }
+
 
   // 某一时刻的目标音（MIDI）；滑音按三角形插值
   function targetAt(seg, t) {
@@ -7795,13 +8126,14 @@ async function ensureMic() {
   }
 
   function mount(root, pattern, start, exId) {
-    const span = pattern.glide || Math.max(...pattern.notes);
-    const r = S.latest('range'), top = start === 'top';
-    const opts = [];
-    for (let m = 40; m <= 88; m++) opts.push(m);
+    let runSpeed=1;const mode=VL.scoring.kind(exId,pattern);
+    const r=S.latest('range'),top=start==='top';
+    const bounds=VL.scoring.limits(pattern,start,r);
+    const opts=[];
+    for(let m=bounds.min;m<=bounds.max;m++)opts.push(m);
     root.innerHTML = `<div class="accomp"><div class="row">
       <label for="acc-start">起始音</label>
-      <select id="acc-start">${opts.map((m) => `<option value="${m}" ${m === defaultStart(start) ? 'selected' : ''}>${P.midiToName(m)}</option>`).join('')}</select>
+      <select id="acc-start">${opts.map((m) => `<option value="${m}" ${m === bounds.base ? 'selected' : ''}>${P.midiToName(m)}</option>`).join('')}</select>
       <label for="acc-speed">速度</label>
       <select id="acc-speed"><option value="1.3">慢</option><option value="1" selected>中</option><option value="0.75">快</option></select>
       <button id="acc-play">▶ 播放伴奏</button><span id="acc-now" class="muted" aria-live="polite"></span></div>
@@ -7823,6 +8155,11 @@ let owner = null, pending = false, disposed = false, scoring = false;
       else if (scoreBox.checked) $('#acc-hint').textContent = '跟着伴奏唱，灰色条是目标音，线条是你的音高：绿色是准（±25 音分以内），橙色是偏了。唱低八度也算对。';
     };
     scoreBox.onchange = phones.onchange = updateHint;
+    if(!bounds.possible){
+      btn.disabled=scoreBox.disabled=phones.disabled=true;
+      $('#acc-hint').textContent='这个动作超出你的自检音域。可先选跨度更小的练习或重新自检。';
+      return ()=>{};
+    }
 
     function tone(f, t, d, glideTo, silent) {
       const o = ctx.createOscillator(), gn = ctx.createGain(), v = silent ? 0 : 0.22;
@@ -7834,6 +8171,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
     }
 
     function onFrame(f) {
+      if(cur)VL.scoring.recordRun(cur,ctx,f);
       // 分析窗中心与伴奏同源。没有分析窗的即时音高直接使用音频时间。
       const t = Number.isFinite(f.audioTime) ? f.audioTime : ctx.currentTime;
       if (!f.pitch) {
@@ -7846,7 +8184,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
       const seg = segs[index];
       let shown = m, ok = null;
       if (seg) {
-        const tgt = targetAt(seg, t), c = P.foldOctave((m - tgt) * 100);
+        const tgt = targetAt(seg, t), c = (m-tgt)*100 + (m-tgt < -6 ? 1200 : 0);
         shown = tgt + c / 100;
         if (seg.scored && t >= seg.t0 + attack(seg)) {
           const next = segs[index + 1];
@@ -7899,9 +8237,10 @@ let owner = null, pending = false, disposed = false, scoring = false;
         repEl.textContent = `本遍有效 ${s.notes}/${s.count} 音，未完整唱完或有效声音不足，未计分。`;
         return;
       }
-      reps.push(s);
-      const lean = Math.abs(s.bias) < 10 ? '' : s.bias > 0 ? `，整体偏高 ${s.bias.toFixed(0)} 音分` : `，整体偏低 ${(-s.bias).toFixed(0)} 音分`;
-      repEl.textContent = `${P.midiToName(s.base)} 起，完成 ${s.notes}/${s.count} 音，准确率 ${(s.acc*100).toFixed(0)}%${lean}`;
+      const r=VL.scoring.assess(rep,ctx,mode);
+      if(!r.valid){repEl.textContent=r.hint;return;}
+      reps.push({...r,acc:s.acc,coverage:s.cover});
+      repEl.textContent=P.midiToName(s.base)+' 起 · '+VL.scoring.report(r);
     }
 
     function draw() {
@@ -7936,16 +8275,17 @@ let owner = null, pending = false, disposed = false, scoring = false;
       pending = false; playing = false; clearTimeout(to);
       window._vlAccompActive = false;
       const active = owner; owner = null; active?.abort();
-      scoreBox.disabled = phones.disabled = false;
+      $("#acc-start").disabled=$("#acc-speed").disabled=scoreBox.disabled = phones.disabled = false;
       if (offMic) { offMic(); offMic = null; }
       if (cur) { finishRep(cur); cur = null; }
       if (master) { master.gain.setValueAtTime(0, master.context.currentTime); master.disconnect(); master = null; }
       btn.textContent = '▶ 播放伴奏'; now.textContent = '';
       if (reps.length) {
         const acc = reps.reduce((a, s) => a + s.acc, 0) / reps.length;
-        const coverage = reps.reduce((a,s)=>a+s.cover,0) / reps.length;
-        repEl.textContent = `本次 ${reps.length} 遍，有效时长覆盖 ${Math.round(coverage*100)}%，平均准确率 ${(acc * 100).toFixed(0)}%。${acc >= 0.8 ? '很准。' : acc >= 0.5 ? '还不错，难的那几遍放慢再练。' : '可以换慢速，先把每个音唱准。'}`;
-        S.addResult('sing', { ex: exId || '', acc, coverage, reps: reps.length });
+        const coverage = reps.reduce((a,s)=>a+s.coverage,0) / reps.length;
+        const summary=VL.scoring.summary(reps,exId,mode,runSpeed,S.state.level||1);
+        repEl.textContent=(reps.length>1?'共 '+reps.length+' 遍，平均 '+summary.score+' 分。最低一遍 ':'本次 ')+VL.scoring.report(reps.reduce((a,b)=>a.score<b.score?a:b));
+        S.addResult('sing',{...summary,acc,coverage});
         reps = [];
       }
     }
@@ -7953,9 +8293,9 @@ let owner = null, pending = false, disposed = false, scoring = false;
     async function play() {
       if (pending || playing || disposed) return;
       pending = true;
-      scoreBox.disabled = phones.disabled = true;
+      $("#acc-start").disabled=$("#acc-speed").disabled=scoreBox.disabled = phones.disabled = true;
       ctx = VL.audio.getCtx();
-      scoring = scoreBox.checked;
+      scoring = scoreBox.checked;runSpeed=+$("#acc-speed").value;
       segs = []; trace = []; reps = [];
       live.hidden = !scoring;
       if (scoring) {
@@ -7963,7 +8303,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
         btn.textContent = '取消等待';
         repEl.textContent = '正在申请麦克风…';
         request.signal.addEventListener('abort', () => { if (owner === request) stop(); },{once:true});
-        if (!(await VL.micOr(repEl,request)) || request.signal.aborted || owner !== request || disposed) return;
+        if (!(await VL.micOr(repEl,request,VL.scoring.micFloor(+$("#acc-start").value+bounds.low))) || request.signal.aborted || owner !== request || disposed) return;
         repEl.textContent = '';
         offMic = VL.audio.subscribe(onFrameAndDraw);
       }
@@ -7971,7 +8311,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
       window._vlAccompActive = true;
       master = ctx.createGain(); master.connect(ctx.destination);
       const sp = +$('#acc-speed').value, lo = +$('#acc-start').value;
-      const hi = top ? lo + 4 : Math.max(lo + 3, r ? r.hi - 2 - span : lo + 8);
+      const hi=bounds.ceiling(lo);
       const silent = scoreBox.checked && !phones.checked;
       let base = lo, dir = 1;
       playing = true; btn.textContent = '■ 停止';
@@ -7995,7 +8335,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
         now.textContent = `当前：${P.midiToName(base)} 起`;
         const wait = (t - ctx.currentTime + 0.9) * 1000;
         if (base + dir > hi || base + dir < lo) dir = -dir;
-        base += dir;
+        if(hi>lo)base += dir;
         to = setTimeout(rep, wait);
       };
       rep();
@@ -9589,6 +9929,16 @@ let owner = null, pending = false, disposed = false, scoring = false;
       vlActiveExCleanup = [];
     }
     let vlExerciseSession = null;
+    // 旧入口仅提供查看与进入引导。阶段解锁仍由原有次日自查处理。
+    function needsGuide(ex){return !!ex && (ex.period==='skip'||ex.id==='mix-ladder'||!!ex.gate);}
+    function startRequiredGuide(ex){
+      if(!ex || exerciseBlockReason(ex))return;
+      const chain=window._vocalChainState;
+      if(chain?.active && chain.ids[chain.idx]===ex.id){
+        chain.active=false;chain.waitingFor=ex.id;
+      }
+      UserworkStudio.show('guide:'+ex.id);
+    }
     function exerciseBlockReason(ex) {
       if (!ex) return '找不到动作。';
       if (state.periodMode && ex.period === 'skip') return '经期模式已暂停此项，可查看步骤。';
@@ -9606,7 +9956,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
       const g = ex.gate, s = VL.store.state;
       if (!g?.need || VL.rules.stageOf(s[g.key],g.total) !== g.n) return null;
       const since = s[g.key + 'Since'] || 0;
-      const sessions = s.sessions.filter(r => r.ex === ex.id && Number.isFinite(r.at) && r.at >= since);
+      const sessions = s.sessions.filter(r => r.ex === ex.id && !r.period && r.guidedComplete===true && r.seconds>0 && Number.isFinite(r.at) && r.at >= since);
       const days = VL.rules.daysPracticed(sessions, ex.id, since);
       const last = Math.max(0,...sessions.map(r=>r.at));
       const ready = days >= g.need && getCalendarDateStr(new Date(last)) < getCalendarDateStr();
@@ -9620,7 +9970,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
       if (blocked) { host.textContent = '🔒 ' + blocked; return; }
       const progress = stageProgress(ex);
       if (!progress) return;
-      host.textContent = `本阶段已练 ${progress.days}/${ex.gate.need} 次，同一天算一次。完成后次日请按本阶段的关卡说明自查。`;
+      host.textContent = `本阶段完整引导已练 ${progress.days}/${ex.gate.need} 次，同一天算一次。完成后次日请按本阶段的关卡说明自查。`;
       if (!progress.ready) return;
       const advance = document.createElement('button');
       advance.className = 'block mt-2 px-3 py-2 rounded-xl bg-plum text-white font-bold';
@@ -9640,16 +9990,17 @@ let owner = null, pending = false, disposed = false, scoring = false;
       const st = window._vocalChainState;
       if (!st) return;
       clearTimeout(st.transitionTimer); st.transitionTimer = null;
-      st.active = false;
+      st.active = false;st.waitingFor=null;
       document.getElementById('vl-chain-banner')?.classList.add('hidden');
     }
-    function completeExerciseOnce(session) {
-      if (!session || session !== vlExerciseSession || session.done || exerciseBlockReason(session.ex)) return false;
+    function completeExerciseOnce(session,timed=false) {
+      if (!session || session !== vlExerciseSession || session.done || needsGuide(session.ex) || exerciseBlockReason(session.ex)) return false;
       session.done = true;
       const button = document.getElementById('btn-vl-ex-done');
       button.disabled = true;
-      button.textContent = '已记录本次练习';
-      VL.store.addSession({ kind:'practice', ex:session.ex.id, seconds:session.seconds, minutes:Math.max(1,Math.round(session.seconds/60)) });
+      button.textContent = timed?'已记录计时练习':'已手动记录，未计时';
+      const seconds=timed?session.seconds:0;
+      VL.store.addSession({kind:'practice',source:timed?'timer':'manual',ex:session.ex.id,seconds,minutes:seconds/60});
       renderStageProgress();
       playQuickFeedbackChime('success');
       return true;
@@ -9664,9 +10015,9 @@ let owner = null, pending = false, disposed = false, scoring = false;
       const blocked = exerciseBlockReason(ex);
       const session = vlExerciseSession = { ex, done:false, seconds:0 };
       const doneButton = document.getElementById('btn-vl-ex-done');
-      doneButton.disabled = !!blocked;
-      document.getElementById('btn-vl-ex-lock').disabled = !!blocked;
-      doneButton.parentElement.classList.toggle('hidden',!!blocked);
+      doneButton.disabled = !!blocked || needsGuide(ex);
+      document.getElementById('btn-vl-ex-lock').disabled = !!blocked || needsGuide(ex);
+      doneButton.parentElement.classList.toggle('hidden',!!blocked || needsGuide(ex));
 
       const pLabel = ex.period === 'ok' ? '🌸 经期可照常' : ex.period === 'less' ? '🌸 经期减量（时长缩短，不降调）' : '🚫 经期建议暂停';
       document.getElementById('vl-ex-badges').innerHTML = `
@@ -9695,7 +10046,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
       const accMount = document.getElementById('vl-ex-accomp-mount');
       accMount.innerHTML = '';
       renderStageProgress();
-      if (ex.pattern && !blocked) {
+      if (ex.pattern && !blocked && !needsGuide(ex)) {
         const stopAcc = VL.accomp.mount(accMount, ex.pattern, ex.start, ex.id);
         if (typeof stopAcc === 'function') vlActiveExCleanup.push(stopAcc);
       }
@@ -9705,12 +10056,22 @@ let owner = null, pending = false, disposed = false, scoring = false;
       const lv = VL.store.state.level || 1;
       const plan = ex.t && (ex.t[lv] || ex.t[1]);
       session.seconds = plan ? plan[0] * (state.periodMode ? Math.round(plan[1]*0.7) : plan[1]) : 0;
-      doneButton.textContent = `✅ 记一次完成（${session.seconds}秒）`;
-      if (plan && !blocked) {
+      doneButton.textContent = '手动记录完成（不计时）';
+      if(needsGuide(ex)&&!blocked){
+        const launch=document.createElement('button');
+        launch.type='button';launch.className='px-4 py-3 rounded-2xl bg-plum text-white font-bold';
+        launch.textContent='进入完整引导 · 准备、主练、冷却与复查';
+        launch.onclick=()=>startRequiredGuide(ex);
+        tmMount.appendChild(launch);
+        const note=document.createElement('p');note.className='text-xs mt-2';
+        note.textContent='完成全部必选步骤后记入本次引导。提前停止不会增加进阶天数。';
+        tmMount.appendChild(note);
+      }
+      if (plan && !blocked && !needsGuide(ex)) {
         const inChain = fromChain && window._vocalChainState.active;
         const hasMoreInChain = inChain && (window._vocalChainState.idx + 1 < window._vocalChainState.ids.length);
         const stopTm = VL.trainer.setTimer(tmMount, plan, () => {
-          if (!completeExerciseOnce(session)) return;
+          if (!completeExerciseOnce(session,true)) return;
           if (window._vocalChainState && window._vocalChainState.active) {
             advanceVocalChainAfterEx();
           } else {
@@ -10027,6 +10388,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
     function launchVlExerciseInLock() {
       if (exerciseBlockReason(vlActiveExObj)) return;
       const ex = vlActiveExObj;
+      if(needsGuide(ex)){startRequiredGuide(ex);return;}
       const lv = VL.store.state.level || 1;
       const plan = ex.t && (ex.t[lv] || ex.t[1]);
       const dur = plan ? Math.max(60, plan[0] * (state.periodMode ? Math.round(plan[1] * 0.7) : plan[1])) : 180;
@@ -10035,8 +10397,9 @@ let owner = null, pending = false, disposed = false, scoring = false;
     }
 
     function logVlExerciseDone() {
+      if(needsGuide(vlActiveExObj)){startRequiredGuide(vlActiveExObj);return;}
       if (!completeExerciseOnce(vlExerciseSession)) return;
-      showToast(`✅ 已记录完成「${vlActiveExObj.name}」！`,'success');
+      showToast(`✅ 已手动记录（不计时）「${vlActiveExObj.name}」！`,'success');
       closeVlExerciseModal();
     }
 
@@ -10200,7 +10563,7 @@ let owner = null, pending = false, disposed = false, scoring = false;
         })
       };
       try {
-        if (!(await VL.micOr(stEl,owner)) || !active()) return;
+        if (!(await VL.micOr(stEl,owner,test.id==="pitch"?VL.scoring.micFloor(VL.scoring.pitchBounds(VL.store.latest("range"))[0]):60)) || !active()) return;
         acquireWakeLock('vl-test');
         const outHtml = await test.run(ui);
         if (!active()) return;
@@ -15945,7 +16308,11 @@ function action(ex,block,inChain){
     if(!room)return;
     const e=JSON.parse(JSON.stringify(raw));
     if(kind==='lesson'||kind==='answer'){refresh();return}
-    if(kind==='guide')return;
+    if(kind==='guide'){
+      const chain=window._vocalChainState;
+      if(chain?.waitingFor && e.goals?.includes(chain.waitingFor))room.resumeGuide=chain.waitingFor;
+      return;
+    }
     if(!Number.isFinite(e.at))return;
     const v=VL.store.state;
     if(kind==='results'&&['sing','pitch'].includes(e.type)){
@@ -15960,7 +16327,7 @@ function action(ex,block,inChain){
       const seconds=Math.max(1,Math.round(+e.seconds||0));
       if(!Number.isFinite(seconds)||!e.seconds)return;
       if(v.sessions.some(s=>s.at===e.at&&s.ex===e.ex&&s.source==='workshop'))return;
-      v.sessions.push({...e,seconds,minutes:Math.max(1,Math.round(seconds/60)),source:'workshop'});
+      v.sessions.push({...e,seconds,minutes:seconds/60,source:'workshop'});
       saveState();
       room.changed=true;
       if(vlExerciseSession?.ex?.id===e.ex){
@@ -15982,7 +16349,7 @@ function action(ex,block,inChain){
     if(!owner||owner.frame?.contentWindow!==win)throw Error('练习已关闭');
     const live=fn=>(...args)=>{if(room===owner&&!owner.leaving)return fn(...args)};
     return Object.freeze({
-      route:()=>({kind:owner.kind,arg:owner.arg}),prefs,
+      route:()=>({kind:owner.kind,arg:owner.arg}),prefs,scoring:VL.scoring,
       prior,block,related:id=>content.links[id]?.topics?.[0],
       notebook:()=>owner.text,keepText:live(keepText),
       sample:live(localClip),hasAudio:()=>!!bank,
@@ -16097,6 +16464,12 @@ function action(ex,block,inChain){
     refresh();
     window.scrollTo(0,owner.scrollY);
     if(owner.origin?.isConnected)owner.origin.focus({preventScroll:true});
+    const chain=window._vocalChainState;
+    if(chain?.waitingFor && vlActiveExObj?.id===chain.waitingFor){
+      const resume=owner.resumeGuide===chain.waitingFor;
+      chain.waitingFor=null;chain.active=true;
+      if(resume)advanceVocalChainAfterEx();
+    }
   }
   function back(){
   if(window.VoiceSpace?.active()){VoiceSpace.leave();return true}
@@ -20018,7 +20391,7 @@ window.VL.micOr = async (statusEl,user,minHz) => {
   };
   const history = (type) => getS().results.concat(Desk.prior('results')).filter(r=>r.type===type).sort((a,b)=>a.at-b.at);
   function addSession(sess) {
-    const entry=Object.assign({at:Date.now()},sess);
+    const entry=Object.assign({at:Date.now(),period:!!state.periodMode},sess);
     getS().sessions.push(entry);saveState('sessions',entry);
   }
   function setPref(k, v) { getS()[k] = v; saveState(k); }
@@ -20822,7 +21195,7 @@ VL.checks={sleep,collect};})(window.VL);
     intro: '先听一个参考音，听完马上唱同一个音并保持 2 秒。共 5 个音。唱低八度也算对。',
     async run(ui) {
       const r = S.latest('range');
-      const lo = r ? r.lo + 3 : 52, hi = r ? r.hi - 4 : 64;
+      const [lo,hi]=VL.scoring.pitchBounds(r);
       const errs = [], signed = [];
       for (let i = 0; i < 5; i++) {
         if(ui.signal?.aborted)break;
@@ -20832,15 +21205,9 @@ VL.checks={sleep,collect};})(window.VL);
         if(ui.signal?.aborted)break;
         ui.status(`第 ${i + 1}/5 个：现在唱！`);
         await C.sleep(400,ui.signal);
-        const frames = (await C.collect(2000,ui.signal)).filter((f) => f.pitch);
-      if (frames.length < 10 || new Set(frames.map(f=>Math.floor(f.t/100))).size < 11) {
-        ui.status('有效发声不足一半，跳过此音'); if(!ui.signal?.aborted)await C.sleep(800,ui.signal); continue;
-      }
-      const raw = frames.map(f=>P.centsBetween(f.pitch.freq, P.midiToFreq(target)));
-      const shift = P.median(raw) < -600 ? -1200 : 0;
-      const cents = raw.map(c=>c-shift);
-      errs.push(cents.reduce((a,c)=>a+Math.abs(c),0)/cents.length);
-      signed.push(P.median(cents));
+        const sample=VL.scoring.pitchSample(await C.collect(2000,ui.signal),target);
+        if(!sample){ui.status('有效发声不足，跳过此音');await C.sleep(800,ui.signal);continue;}
+        errs.push(sample.error);signed.push(sample.bias);
         if(!ui.signal?.aborted)await C.sleep(500,ui.signal);
       }
       if (errs.length < 3) throw new Error('有效的音少于 3 个，请再试一次。');
@@ -20856,221 +21223,7 @@ VL.checks={sleep,collect};})(window.VL);
     },
   };
 VL.pitchCheck=pitch;})(window.VL);
-// 只评估可观测的音高、时间和相对音量，不推断声区或喉部状态。
-(function (VL) {
-  'use strict';
-  const P = VL.pitch;
-  const mean = a => a.reduce((x,y) => x+y,0) / Math.max(1,a.length);
-  const unit = x => Math.min(1,Math.max(0,x));
-  const credit = (error, good, bad) => unit((bad - Math.abs(error)) / (bad - good));
-  const cents = n => (Math.round(n) > 0 ? '+' : '') + Math.round(n) + '¢';
-  const pct = n => Math.round(n * 100) + '%';
-  const kind = (id,pattern) => {
-    if (pattern.glide) return 'glide';
-    if (id === 'vibrato') return 'vibrato';
-    if (id === 'messa') return 'messa';
-    if (pattern.notes.length === 1) return 'steady';
-    if (id === 'staccato') return 'short';
-    return 'notes';
-  };
-  const criteria = {
-    notes: '逐音检查音准与跟唱时长。漏唱会扣分，整句可低八度。',
-    short: '检查各次起音是否对上目标音。断奏允许提前收音。',
-    steady: '检查中心音准、音高波动和持续时间。',
-    messa: '检查音高与相对音量的先升后降。请保持麦克风距离不变。',
-    vibrato: '检查中心音准与连续起伏的规律。直声不算颤音。',
-    glide: '分别比较上行、转折和下行的音高轨迹。'
-  };
-  function micFloor(lowest) {
-    // 题库和伴奏允许整句低一个八度。
-    return lowest<36?15:lowest<48?30:60;
-  }
-  function track(segs,ctx,f){
-    const t=Number.isFinite(f.audioTime)?f.audioTime:ctx.currentTime-(f.delay??1024/ctx.sampleRate);
-    const s=segs.find(e=>t>=e.t0&&t<e.t1);
-    if(!s)return;
-    // 静音也有采样时刻。不能靠两次检测到音高的间隔推算设备帧率。
-    (s.frames??=[]).push(t);
-    if(!(f.pitch?.freq>0))return;
-    if(s.rest){s.hits.push({t});return;}
-    if(!s.scored)return;
-    const target=s.glide?VL.accomp.targetAt(s,t):s.m;
-    s.hits.push({t,c:(P.freqToMidi(f.pitch.freq)-target)*100,rms:f.rms});
-  }
-  function timing(segs){
-    const times=segs.flatMap(s=>s.frames||[]);
-    if(!times.length)return {step:0,drop:false};
-    const gaps=times.slice(1).map((v,i)=>v-times[i]).filter(x=>x>0);
-    const step=P.median(gaps);
-    const drop=!Number.isFinite(step)||step>.083||gaps.some(g=>g>Math.max(.12,2.5*step))||
-      times[0]-segs[0].t0>.12||segs.at(-1).t1-times.at(-1)>.12;
-    return {step,drop};
-  }
-  // 只检查休止中段的连续有音高发声，略过气声、瞬时杂音及换音边缘。
-  function brokenRest(s,step){
-    const d=s.t1-s.t0,edge=Math.min(.06,d*.2);
-    let start=-1,prev=-1;
-    for(const {t} of s.hits){
-      if(t<s.t0+edge||t>=s.t1-edge)continue;
-      if(start<0||t-prev>Math.max(.046,step*1.8))start=t;
-      if(t-start>=Math.min(.06,d*.25))return true;
-      prev=t;
-    }
-    return false;
-  }
-  // 以实际采样间隔限制时间格数量，静音不会被补成有声。
-  function windowFor(s) {
-    const d = s.t1 - s.t0;
-    const begin = s.t0 + Math.min(.12, d * .18);
-    const end = s.t1 - Math.min(.04, d * .05);
-    return { begin, end, count: Math.max(3, Math.round((end - begin) / .04)) };
-  }
-  function group(s,step=0) {
-    const w = windowFor(s);
-    const span=w.end-w.begin;
-    if(step>0)w.count=Math.min(w.count,Math.max(2,Math.floor(span/(step*1.05))));
-    const bins = Array.from({length:w.count}, () => []);
-    for (const h of s.hits) {
-      if (!(h.t >= w.begin && h.t < w.end && Number.isFinite(h.c))) continue;
-      const i = Math.floor((h.t - w.begin) * w.count / (w.end - w.begin));
-      if (bins[i]) bins[i].push(h);
-    }
-    const points = [];
-    bins.forEach((a,i) => {
-      if (!a.length) return;
-      points.push({samples:a.map(h=>h.c), i, t:mean(a.map(h=>h.t)), c:P.median(a.map(h=>h.c)),
-        db:P.median(a.map(h=>20*Math.log10(Math.max(1e-6,h.rms || 0)))) });
-    });
-    return {tooSparse:step>0 && span<1.8*step,points, count:w.count, cover:points.length / w.count};
-  }
-  // 分别比较前、中、后段，并检查中间采样点，避免把一次音量突跳当成渐变。
-  function dynamics(points,count) {
-    const bins = Array.from({length:7},()=>[]);
-    points.forEach(p=>bins[Math.floor(7*p.i/count)].push(p.db));
-    const a=bins.map(P.median);
-    if (!a.every(Number.isFinite)) return {skill:0,text:'音量曲线有缺段，请连贯唱完。'};
-    const up=a[3]-a[0], down=a[3]-a[6];
-    const shape=Math.min(up,down);
-    const steps=a.slice(1).map((v,i)=>(v-a[i])*(i<3?1:-1));
-    const skill=unit(shape/5)*mean(steps.map(d=>unit((d+.15)/1.1)));
-    return {skill,text:`前半 ${up>=0?'升':'降'}${Math.abs(up).toFixed(1)} dB，后半 ${down>=0?'降':'升'}${Math.abs(down).toFixed(1)} dB。`+
-      (skill<.55?'让音量平滑地先升后降。':'')};
-  }
-  function oscillation(points,center) {
-    // 只在最长连续段上测周期。两个阈值避免把中心附近的细小抖动当成周期。
-    let run=[], longest=[];
-    for (const p of points) {
-      if (run.length && p.i - run[run.length-1].i > 2) run=[];
-      run.push(p);
-      if(run.length>longest.length) longest=run;
-    }
-    let armed=false;
-    const rises=[];
-    for(const p of longest) {
-      if(p.c<center-10) armed=true;
-      if(armed && p.c>center+10){ rises.push(p.t); armed=false; }
-    }
-    const periods=rises.slice(1).map((t,i)=>t-rises[i]);
-    const amp=P.median(longest.map(p=>Math.abs(p.c-center)));
-    if(periods.length<3 || !Number.isFinite(amp))
-      return {skill:0,text:'没有检测到足够的连续起伏。'};
-    const length=longest[longest.length-1].t-longest[0].t;
-    const regular=credit(P.stdDev(periods)/mean(periods),.15,.5);
-    const skill=regular * unit((rises[rises.length-1]-rises[0])/Math.max(.1,length*.72)) *
-        unit(longest.length / points.length) * credit(amp,75,170);
-    return {skill,text:`约 ${(1/mean(periods)).toFixed(1)} 次/秒，典型偏幅 ${Math.round(amp)}¢。`+
-      (regular<.6?'周期不太均匀。':'')};
-  }
-
-  function evaluate(segs,mode,fullTake=true) {
-    const events=segs.filter(s=>s.scored);
-    const {step,drop}=timing(segs);
-    const grouped=mode==='notes'||mode==='short';
-    const groups=events.map(s=>group(s,grouped?step:0));
-    const cover=mean(groups.map(g=>g.cover));
-    const all=groups.flatMap(g=>g.points);
-    if(drop||groups.some(g=>g.tooSparse))
-      return {valid:false,cover,hint:'本次采样中断或过稀，未计分。请关闭其他占用音频的应用，或放慢速度重试。'};
-    if(!groups.length || cover < (mode==='short' ? .28 : .45) || all.length<3)
-      return {valid:false,cover,hint:'有效声音不足，本遍不计分。检查麦克风或放慢速度。'};
-    // 只做整句八度校正。同一格中正负误差分别计分，不能相互抵消。
-    const offset=P.median(all.map(p=>p.c)) < -600 ? -1200 : 0;
-    all.forEach(p=>{
-      p.c-=offset;
-      const raw=fullTake?p.samples.map(v=>v-offset):[p.c];
-      p.credit=Math.min(credit(p.c,25,100),mean(raw.map(c=>credit(c,25,100))));
-      p.hit=Math.abs(p.c)<=25 ? mean(raw.map(c=>Number(Math.abs(c)<=25))) : 0;
-    });
-    const bias=P.median(all.map(p=>p.c));
-    const tune=mean(all.map(p=>p.credit)),pitchAcc=mean(all.map(p=>p.hit));
-    let score=0,detail='',hint='',skill=null,noteResults=null;
-    const badRests=segs.filter(s=>s.rest&&brokenRest(s,step));
-    if(grouped){
-      noteResults=groups.map((g,i)=>{
-        const s=events[i],short=s.short??(mode==='short');
-        const hold=unit(g.cover/(short ? .42 : .85));
-        const accuracy=mean(g.points.map(p=>p.credit));
-        const first=g.points[0];
-        const onset=first ? credit(first.i/g.count,.16,.6) : 0;
-        const center=first?P.median(g.points.map(p=>p.c)):null;
-        const value=hold*accuracy*(short ? .65+.35*onset : .85+.15*onset);
-        const reason=center===null?(fullTake?'未唱或未听清':'没听清'):hold<(fullTake ? .8 : .75)?'发声偏短':
-          Math.abs(center)>25?'偏'+(center>0?'高':'低')+Math.round(Math.abs(center))+'¢':'起音或音高不稳';
-        return {value,center,reason,missing:!first,shortened:!short&&hold<.8};
-      });
-      for(const rest of badRests){
-        const i=events.findIndex(s=>s.t0>=rest.t1-1e-6);
-        const n=noteResults[i<0?noteResults.length-1:i];
-        n.reason=i<0?'之后未留空拍':'之前未留空拍';
-        n.value=Math.min(n.value,.79);
-      }
-      score=mean(noteResults.map(n=>n.value));
-      const incomplete=noteResults.some(n=>n.missing||n.shortened);
-      if(fullTake&&(incomplete||badRests.length))score=Math.min(score,.79);
-      const weak=noteResults.reduce((a,n,i)=>n.value<noteResults[a].value?i:a,0);
-      const worst=noteResults[weak];
-      detail='逐音达标 '+noteResults.filter(n=>n.value>=.8).length+'/'+noteResults.length;
-      if(badRests.length)detail+=' · '+badRests.length+' 处休止仍在发声';
-      if(worst.value<.8)hint='第 '+(weak+1)+' 个音'+worst.reason+'，放慢复练。';
-    } else if(mode==='glide') {
-      const g=groups[0];
-      const parts=[0,1,2].map(i=>{
-        const section=g.points.filter(p=>Math.floor(p.i*3/g.count)===i);
-        return mean(section.map(p=>credit(p.c,45,145)))*unit(section.length/(g.count*.28));
-      });
-      score=mean(parts);
-      detail='上行 / 转折 / 下行 '+parts.map(pct).join(' · ');
-      if(Math.min(...parts)<.75) hint='留意'+['上行','转折','下行'][parts.indexOf(Math.min(...parts))]+'段的音高走向。';
-    } else {
-      const center=credit(bias,25,100);
-      const spread=P.stdDev(all.map(p=>Math.max(-200,Math.min(200,p.c-bias))));
-      const stability=credit(spread,12,55);
-      if(mode==='steady'){
-        skill=stability;
-        detail='音高标准差 '+Math.round(spread)+'¢';
-        score=(.7*tune+.3*stability)*unit(cover/.95);
-        if(stability<.7) hint='先缩短长音，保持中心音高。';
-      }else{
-        const special=mode==='messa'?dynamics(all,groups[0].count):oscillation(all,bias);
-        skill=special.skill;
-        const sound=mode==='messa'?tune:center*mean(all.map(p=>credit(p.c-bias,100,250)));
-        score=(.5*sound+.5*skill)*unit(cover/.92);
-        detail=special.text;
-      }
-      if(!hint && Math.abs(bias)>25) hint='再对照起始音。';
-      if(cover<.75) hint='先保持连续发声。';
-    }
-    // 避免把音量曲线或周期形状单独解释为唱准。
-    if ((mode==='vibrato' || mode==='messa') && Math.abs(bias)>50)
-      score=Math.min(score,.5);
-    const metrics = {valid:true,noteResults,badRests,score:Math.round(100*unit(score)),pitchAcc,cover,bias,skill,detail,hint,offset};
-    return metrics;
-  }
-  function report(r) {
-    return `${r.score} 分 · 覆盖 ${pct(r.cover)} · 中心偏差 ${cents(r.bias)}${r.offset?'（低八度）':''}。${r.detail} ${r.hint}`;
-  }
-  VL.scoring={track,micFloor,windowFor,kind,criteria,evaluate,report};
-})(window.VL);
+VL.scoring=Desk.scoring;
 // 音阶伴奏 + 跟唱打分：每一遍升半音，到顶后往回降；打分时把目标音和你的音高画在一起
 (function (VL) {
   'use strict';
@@ -21147,11 +21300,7 @@ VL.pitchCheck=pitch;})(window.VL);
   }
 
   // start === 'top'：从音域上沿附近开始（哨音等最高声区练习）
-  function defaultStart(start) {
-    const r = S.latest('range');
-    if (start === 'top') return r ? r.hi - 3 : 76;
-    return r ? r.lo + 4 : 53;
-  }
+
 
   // 某一时刻的目标音（MIDI）；滑音按三角形插值
   function targetAt(seg, t) {
@@ -21162,13 +21311,13 @@ VL.pitchCheck=pitch;})(window.VL);
 
   function mount(root, pattern, start, exId) {
     const scoring=VL.scoring, mode=scoring.kind(exId,pattern);
-    const span = pattern.glide || Math.max(...pattern.notes);
-    const r = S.latest('range'), top = start === 'top';
-    const opts = [];
-    for (let m = 40; m <= 88; m++) opts.push(m);
+    const r=S.latest('range'),top=start==='top';
+    const bounds=VL.scoring.limits(pattern,start,r);
+    const opts=[];
+    for(let m=bounds.min;m<=bounds.max;m++)opts.push(m);
     root.innerHTML = `<div class="accomp"><div class="row">
       <label for="acc-start">起始音</label>
-      <select id="acc-start">${opts.map((m) => `<option value="${m}" ${m === defaultStart(start) ? 'selected' : ''}>${P.midiToName(m)}</option>`).join('')}</select>
+      <select id="acc-start">${opts.map((m) => `<option value="${m}" ${m === bounds.base ? 'selected' : ''}>${P.midiToName(m)}</option>`).join('')}</select>
       <label for="acc-speed">速度</label>
       <select id="acc-speed"><option value="1.3">慢</option><option value="1" selected>中</option><option value="0.75">快</option></select>
       <button id="acc-play" title="钢琴采样 · Salamander Grand Piano V3 (Yamaha C5) · Alexander Holm · CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ · Tone.js 录音节选，调音及延音处理">▶ 播放伴奏</button><span id="acc-now" class="muted" aria-live="polite"></span></div>
@@ -21193,6 +21342,11 @@ VL.pitchCheck=pitch;})(window.VL);
         scoring.criteria[mode] + ' 绿色表示音高靠近目标，技巧表现看每遍小结。';
     };
     scoreBox.onchange = phones.onchange = updateHint;
+    if(!bounds.possible){
+      btn.disabled=scoreBox.disabled=phones.disabled=true;
+      $('#acc-hint').textContent='这个动作超出你的自检音域。可先选跨度更小的练习或重新自检。';
+      return ()=>{};
+    }
 
     const pianoVoices = new Set();
     let keys;
@@ -21231,12 +21385,9 @@ VL.pitchCheck=pitch;})(window.VL);
       note.stop(end + release + .02);
     }
 
-    // 把麦克风的帧时间（performance.now）换算到音频时钟
-    const toCtx = (perfMs) => ctx.currentTime - (performance.now() - perfMs) / 1000;
-
     function onFrameAndDraw(f) {
-      // YIN 读的是过去一帧音频，按分析窗口中心对齐。
-      const t = toCtx(f.t) - 1024/ctx.sampleRate;
+      if(cur)scoring.recordRun(cur,ctx,f);
+      const t=Number.isFinite(f.audioTime)?f.audioTime:ctx.currentTime-(f.delay??(ctx.sampleRate?1024/ctx.sampleRate:0));
       const m = f.pitch && f.pitch.freq>0 ? P.freqToMidi(f.pitch.freq) : null;
       const seg=segs.find(s=>t>=s.t0 && t<s.t1);
       let shown=m, ok=null;
@@ -21247,7 +21398,6 @@ VL.pitchCheck=pitch;})(window.VL);
         if(seg.scored){
           const w=seg.window || (seg.window=scoring.windowFor(seg));
           if(t>=w.begin && t<w.end){
-            seg.hits.push({t,c:raw,rms:f.rms});
             ok=Math.abs(raw-shift)<=(mode==='glide'?45:OK_CENTS);
           }
         }
@@ -21258,7 +21408,7 @@ VL.pitchCheck=pitch;})(window.VL);
     }
     function finishRep(rep){
       if(!scoringNow || ctx.currentTime<rep.segs[rep.segs.length-1].t1) return;
-      const result=scoring.evaluate(rep.segs,mode,false); // 独立音阶训练保留原有分遍评分。
+      const result=scoring.assess(rep,ctx,mode);
       if(!result.valid){repEl.textContent=result.hint;return;}
       reps.push(result);
       repEl.textContent=P.midiToName(rep.base)+' 起 · '+scoring.report(result);
@@ -21312,12 +21462,8 @@ VL.pitchCheck=pitch;})(window.VL);
       now.textContent='';
       holdControls(false);
       if(scoringNow && reps.length){
-        const avg=key=>reps.reduce((a,r)=>a+r[key],0)/reps.length;
-        const score=Math.round(avg('score'));
-        const weakest=reps.reduce((a,r)=>r.score<a.score?r:a);
-        const summary={version:2,ex:exId||'',score,acc:avg('pitchAcc'),reps:reps.length,mode,
-          cover:avg('cover'),bias:avg('bias'),speed:runSpeed,level:S.state.level||1,
-          feedback:weakest.hint || weakest.detail};
+        const summary=scoring.summary(reps,exId,mode,runSpeed,S.state.level||1);
+        const score=summary.score,weakest=reps.reduce((a,r)=>r.score<a.score?r:a);
         S.addResult('sing',summary);
         repEl.textContent=(reps.length>1 ? '共 '+reps.length+' 遍有效，平均 '+score+' 分。最低一遍 ' : '本次 ')+
           scoring.report(weakest);
@@ -21338,7 +21484,7 @@ VL.pitchCheck=pitch;})(window.VL);
       btn.textContent='■ 停止';
       if(scoreBox.checked){
         const user=scoreMic=new AbortController();
-        const ready=await VL.micOr(repEl,user);
+        const ready=await VL.micOr(repEl,user,scoring.micFloor(+$("#acc-start").value+bounds.low));
         if(run!==generation) return;
         if(!ready){stop();return;}
         user.signal.addEventListener('abort',()=>{if(scoreMic===user)stop();},{once:true});
@@ -21348,7 +21494,7 @@ VL.pitchCheck=pitch;})(window.VL);
       master=ctx.createGain(); master.connect(ctx.destination);
       const sp=+$('#acc-speed').value,lo=+$('#acc-start').value;
       runSpeed=sp;
-      const hi=top ? lo+4 : Math.max(lo+3,r?r.hi-2-span:lo+8);
+      const hi=bounds.ceiling(lo);
       const silent=scoringNow && !phones.checked;
       // 开始计时前只解码本轮升降调范围内会用到的琴键，外放打分只需起始音。
       const offsets = silent || pattern.glide ? [0] : [0, ...pattern.notes];
@@ -21381,7 +21527,7 @@ VL.pitchCheck=pitch;})(window.VL);
         now.textContent = `当前：${P.midiToName(base)} 起`;
         const wait = (t - ctx.currentTime + 0.9) * 1000;
         if (base + dir > hi || base + dir < lo) dir = -dir;
-        base += dir;
+        if(hi>lo)base += dir;
         to = setTimeout(rep, wait);
       };
       rep();
@@ -21438,39 +21584,39 @@ VL.pitchCheck=pitch;})(window.VL);
   function snapshot(){
     const map=new Map(all.map(ex=>[ex.id,{ex,dates:new Set(),days:new Map(),last:null,old:false}]));
     for(const s of VL.store.state.sessions.concat(Desk.prior('sessions'))){
-      if(!s || !map.has(s.ex) || !Number.isFinite(s.at))continue;
+      if(!s || s.period || (map.get(s.ex)?.ex.gate&&!s.guidedComplete) || !map.has(s.ex) || !Number.isFinite(s.at))continue;
       map.get(s.ex).dates.add(new Date(s.at).toDateString());
     }
     for(const r of VL.store.state.results.concat(Desk.prior('results'))){
       if(!r || r.type!=='sing' || !map.has(r.ex) || !Number.isFinite(r.at))continue;
       const p=map.get(r.ex);
-      if(r.version!==2){p.old=true;continue;}
+      if(r.version!==3&&r.version!==2){p.old=true;continue;}
       if(!(Number.isFinite(r.score)&&r.score>=0&&r.score<=100&&r.reps>=1))continue;
       const date=new Date(r.at).toDateString();
       p.dates.add(date);
       if(!p.last || p.last.at<=r.at)p.last=r;
       if(r.period)continue;
       const d=p.days.get(date)||{at:r.at,sum:0,n:0};
-      d.sum+=r.score*r.reps; d.n+=r.reps;
+      d.sum+=(r.version===3&&Number.isFinite(r.sum)?r.sum:r.score*r.reps); d.n+=r.reps;
       p.days.set(date,d);
     }
     for(const p of map.values()){
       const daily=Array.from(p.days.values()).sort((a,b)=>b.at-a.at).slice(0,3).map(d=>d.sum/d.n);
       p.good=daily.filter(x=>x>=80).length;
       p.review=daily.length>0 && daily[0]<80;
-      p.ready=p.ex.pattern ? p.good>=2 && !p.review : p.dates.size>=2;
+      p.ready=p.ex.pattern ? p.good>=2 && !p.review : p.dates.size>=(p.ex.gate?.need||2);
       p.summary=p.dates.size?'练过 '+p.dates.size+' 天':'未练习';
       if(p.ex.pattern){
         if(p.last)p.summary='上次 '+p.last.score+' 分'+(p.last.period?'（经期）':'');
-        else if(p.old)p.summary='有旧版记录';
-        p.summary+=' · '+(p.ready?'达到复练目标':p.review?'建议复练':p.good?'达标 1 天':'待跟唱评估');
-      }else p.summary+=' · '+(p.ready?'完成复习，体感自查':'按天记录');
+        else if(p.old)p.summary='保留原版准确率，请用统一评分再练一次';
+        p.summary+=' · '+(p.ready?'已巩固':p.review?'建议复练':p.good?'跟唱达标 1 天':'待跟唱评估');
+      }else p.summary+=' · '+(p.ready?(p.ex.gate?'已记录引导，进阶另行核对':'已自评完成，未评音准'):'按天记录');
     }
     return map;
   }
   function prior(p,map){
     if(pitchFirst.has(p.ex.id)){
-      const r=VL.store.history('pitch').filter(x=>!x.period && Number.isFinite(x.avgAbs)).pop();
+      const r=VL.store.history('pitch').filter(x=>!x.period && x.version>=2 && x.validNotes>=3 && Number.isFinite(x.avgAbs)).pop();
       if(!r || r.avgAbs>=30)return {id:'pitch',name:'音准自检（平均偏差低于 30 音分）'};
     }
     const first=(before[p.ex.id]||[]).map(id=>map.get(id)).find(x=>x&&!x.ready);
@@ -21542,7 +21688,7 @@ VL.pitchCheck=pitch;})(window.VL);
     }else text='当前筛选下没有待练目标，可从下方选择复习。';
     node.innerHTML=`<div class="flex flex-wrap justify-between gap-2"><strong class="text-ink">Lv${lv} · 阶段目标 ${done} / ${items.length}</strong><span>${text}</span></div>
       <div class="flex flex-wrap gap-1.5 my-2">${items.map(p=>`<button type="button" class="px-2 py-1 rounded-xl ${p.ready?'bg-sageSoft text-sage':'bg-apricot text-ink'}" ${suitable(p.ex)?`onclick="VL.progress.open('${p.ex.id}')"`:'disabled style="opacity:.55"'}>${p.ready?'✓ ':''}${esc(p.ex.name.split('（')[0])} · ${p.ready?'已达标':p.review?'复练':p.good+'/2 天'}</button>`).join('')}</div>
-      <details class="text-muted"><summary class="cursor-pointer">如何计算进阶？</summary>每个目标看最近 3 个有效练习日，至少 2 天均分 ≥80 且最近一次日均达标。按有效遍数加权，同日多练只算一天。经期和旧版成绩保留，不计入达标天数。无伴奏动作按 2 个练习日记录。等级可手动切换，不自动升级。建议结合每项的前提与体感判断。</details>`;
+      <details class="text-muted"><summary class="cursor-pointer">如何计算进阶？</summary>每个目标看最近 3 个有效练习日，至少 2 天均分 ≥80 且最近一次日均达标。按有效遍数加权，同日多练只算一天。经期和未按统一标准评分的旧版记录保留，不计入达标天数。无伴奏动作按 2 个练习日自评。分阶段动作只计完整引导，升级需次日另行核对。等级可手动切换，不自动升级。建议结合每项的前提与体感判断。</details>`;
   }
   VL.progress={snapshot,panel,refresh,open,prior,goals};
 })(window.VL);
@@ -21605,7 +21751,7 @@ function arrange(x){
   if(s==='slur'&&i%2)word='—';
   if(s==='mix'&&i&&!after)word='—';
   const short=s==='short'||(s==='mix'&&after)||(s==='snap'&&!last);
-  events.push({short,i,t:tick,d,word,v,m:scale[v],glide,core:i>=x.p&&i<x.p+L.core.length});
+  events.push({short,vibratoTail:s==="vib"&&last,slide:glide,i,t:tick,d,word,v,m:scale[v],glide,core:i>=x.p&&i<x.p+L.core.length});
   tick+=d;
   if(sil)gap(sil);
  });
@@ -21646,15 +21792,16 @@ refreshLog();
 window.addEventListener('storage',e=>{
  if(e.key===key){refreshLog();if(selected>=0&&$('#vb-history'))showHistory();}
 });
-function save(i,value){
+function save(i,value,parts=null){
  const now=Date.now(),period=VL.periodActive();
  writePractice(()=>{
   refreshLog();
+  if(value==='learned'&&log[i])return;
   const item=log[i]||(log[i]={days:[]});
   item.at=now;item.period=period;
-  if(typeof value==='number'){item.score=value;item.scorePeriod=period;}
-  else {item.self=value;item.selfPeriod=period;}
-  if(!period){
+  if(typeof value==='number'){item.score=value;item.parts=parts;item.scorePeriod=period;}
+  else if(value!=="learned"){item.self=value;item.selfPeriod=period;}
+  if(!period&&value!=="learned"){
    const id=day(now);
    let d=item.days.find(x=>x.id===id);
    if(!d){d={id,sum:0,n:0};item.days.unshift(d);item.days.length=Math.min(3,item.days.length);}
@@ -21663,19 +21810,22 @@ function save(i,value){
   }
   if(i>=storedCount||volatile)volatile=true;
   else try{localStorage.setItem(key,JSON.stringify(log));}catch{volatile=true;}
-if(!volatile)Desk.event('answer',{index:i,at:now,value});
+if(!volatile&&value!=="learned")Desk.event('answer',{index:i,at:now,value});
   if(shared&&selected===i&&$('#vb-history'))showHistory();
  });
 }
 function progress(i){
  const r=log[i];
  if(!r)return {code:'new',title:'未练',at:0,days:0};
- const days=r.days||[], fail=d=>d.self==='again'||(d.n>0&&d.sum/d.n<80);
- const good=days.filter(d=>d.self==='yes'&&!fail(d)).length;
- const review=days.length>0&&fail(days[0]);
- const ready=!review&&good>=2&&days[0]?.self==='yes';
+ const days=(r.days||[]).slice(0,3),last=days[0];
+ const passed=d=>!!d&&d.n>0&&d.sum/d.n>=80;
+ const met=d=>passed(d)&&d.self==='yes';
+ const good=days.filter(met).length;
+ const review=last&&(last.self==='again'||last.n>0&&!passed(last));
+ const ready=good>=2&&met(last);
  const code=review?'review':ready?'ready':'doing';
- return {code,title:review?'待复习':ready?'已巩固':days[0]?.n&&!days[0]?.self?'待自评':good?'达标 1 天':'已练',at:r.at,days:good};
+ const title=review?'待复习':ready?'已巩固':passed(last)?'跟唱达标'+(last.self==='yes'?' · 1 天':' · 待自评'):last?.self==='yes'?'已自评完成':'已学习';
+ return {code,title,at:r.at,days:good,needsSelf:passed(last)&&!last.self};
 }
 // 题目的调内级数和半音音程各做一次去重。平移或把一个音重复几次都不算新题。
 function shapeOf(a){return a.slice(1).map((v,i)=>v-a[i]).filter(Boolean).join(',');}
@@ -21955,15 +22105,11 @@ function scheduleTone(run,m,start,dur,level,slide=0,arch=false){
 }
 function finishTake(segs,x){
  const L=lessons[x.l],mode=['short','snap'].includes(L.style)?'short':'notes';
- const result=VL.scoring.evaluate(segs,mode);
+ const result=VL.scoring.technique(VL.scoring.evaluate(segs,mode),segs,L.style);
  if(!result.valid)return result.hint;
  let info=VL.scoring.report(result);
  if(L.style==='up'||L.style==='down')info=info.replace(/第 (\d+) 个音/,(_,k)=>'谱上第 '+(segs.filter(s=>s.scored)[+k-1].i+1)+' 个音');
- if(L.style==='vib'||L.style==='bell'){
-  const extra=VL.scoring.evaluate([segs.at(-1)],L.style==='bell'?'messa':'vibrato');
-  info+=' 尾音观察（单独参考）'+(extra.valid?extra.detail:extra.hint);
- }
- save(selected,result.score);
+ save(selected,result.score,result.parts);
  showHistory();
  return info;
 }
@@ -22017,6 +22163,7 @@ async function listen(kind){
    if(t>=end+.12){
     const enough=!score||segs.some(s=>s.hits.length);
     stop();
+    if(kind==='all'&&!log[selected]){save(selected,'learned');showHistory();}
     status.textContent=score?(enough?finishTake(segs,x):'没听到有效声音，本遍未计分。'):'试听结束。可以分段再听，或跟着亮起的音格唱。';
     return;
    }
@@ -22083,7 +22230,7 @@ const tags=(i)=>{
 };
 const rules=`<details class="vb-small vb-stack"><summary>怎样选题与判断进度？</summary>
 <p>新题按当前等级、阶段检查点和近期薄弱项优先推荐，优先级接近的题随机排列。推荐过的题在本轮不重复，跳过不计成绩。每个主题有 20 道基础题，也可以在练习页按同一技巧生成新题。参考练声动作库的有效练习日与本题库最近六道的反馈。题库里练过的题只进入复习或巩固，不作为新题再次推荐。</p>
-<p>每题按最近三个有效练习日统计。当天自评“做到”，且有跟唱时当日均分达到 80，算达标一天。至少两天达标且最近一天达标，标记为已巩固。没有麦克风可以只自评。经期完成保留记录，不参与达标计算。</p>
+<p>完整听完示范记为「已学习」，不会增加达标天数。没有麦克风也能自评，标记为「已自评完成」。当天跟唱均分达到 80 为「跟唱达标」。最近三个有效练习日里，至少两天跟唱达标且自评做到，最近一天也同时满足，才标记「已巩固」。经期记录保留，不参与达标。音色、声区与咬字请对照示范自查。</p>
 <p>专项记录单独保存在本机浏览器。专项题与练声动作分别计进度。阶段仅作建议，可在声乐训练页顶端调整等级。</p></details>`;
 const sources=`<details class="vb-small vb-stack"><summary>练习边界与资料</summary>
 <p>选舒适音区和音量。声音疲劳、沙哑或出现疼痛时暂停。题中声区名用于描述听感，音准分无法确认发声机制。颤音、音色与力度以自然舒适为先。合成音只示范音高和时值。</p>
@@ -22126,7 +22273,7 @@ function home(){
  const fresh=ranked(list.filter(i=>!log[i]),stats);
  const pending=list.filter(i=>progress(i).code==='review').sort((a,b)=>log[b].at-log[a].at);
  const spaced=list.filter(i=>progress(i).code==='doing'&&!log[i].days.some(d=>d.id===day(Date.now()))).sort((a,b)=>log[a].at-log[b].at);
- const self=list.filter(i=>progress(i).title==='待自评');
+ const self=list.filter(i=>progress(i).needsSelf);
  const shownAgain=new Set([...pending.slice(0,2),...self.slice(0,2),...spaced.filter(i=>!self.includes(i)).slice(0,2)]);
  const saved=Object.keys(log).filter(i=>q[i]);
  const recent=saved.sort((a,b)=>log[b].at-log[a].at).map(Number).filter(i=>list.includes(i)&&!shownAgain.has(i));
@@ -22155,7 +22302,7 @@ function home(){
  <div class="vb-bar"><h3>本阶段检查点</h3>${btn('tab','完整路线 →','route')}</div>
  ${routeStep(stage)}
  <details class="vb-card vb-stack"><summary>各项表现 · 全部等级</summary>
- <p class="vb-muted">跟唱均分取最近练过的最多五道有分题的各自最近有效日，只反映音型。待复习统计最近六题。</p>
+ <p class="vb-muted">跟唱均分取最近练过的最多五道有分题的各自最近有效日，滑音、颤音与渐强渐弱计入专项表现。待复习统计最近六题。</p>
  ${stats.map((s,c)=>`<div class="vb-bar vb-line">${btn('category',s.cat,c)}<small>已练 ${s.count} · ${s.avg==null?'暂无分数':s.avg+' 分'} · 待复习 ${s.weak}</small></div>`).join('')}</details>
  ${block('最近练过',recent.slice(0,2))}
  <div class="vb-card vb-stack">${rules}${sources}</div>`;
@@ -22260,18 +22407,21 @@ if(Desk.block(ex.id)){lessonGuide.open(ex.id,'learn',-1,-2,Desk.block(ex.id));re
   ${ex.pattern&&!listening?'<section id="vb-accomp" class="vb-card"></section>':''}
  ${ex.pattern&&!listening?'<button type="button" class="j-launch" data-jam="exercise" aria-haspopup="dialog" >用鼓点练这个动作<span>选择示范乐器 →</span></button>':''}
   <section id="vl-ex-path" class="vb-card vb-green vb-small" role="status"></section>
-  <div class="vb-row">${ex.pattern?"":btn("record",listening?"记录本次听辨":"记一次完成",ex.id,"vb-main")}</div>${schoolV3.miniQuiz(ex.id)}<section class="vb-card vb-stack"><h3>配套练习</h3>${schoolV3.linked(ex.id)}</section>
+  <div class="vb-row">${ex.pattern||highAction(ex)?"":btn("record",listening?"记录本次听辨":"手动记录（未计时）",ex.id,"vb-main")}</div>${schoolV3.miniQuiz(ex.id)}<section class="vb-card vb-stack"><h3>配套练习</h3>${schoolV3.linked(ex.id)}</section>
   <div class="vb-row">${btn('back','返回列表')}</div>`;
  VL.progress.refresh(ex);
- if(ex.pattern&&!listening)stopAcc=VL.accomp.mount($('#vb-accomp'),ex.pattern,ex.start,ex.id);
+ if(ex.pattern&&!listening){
+   stopAcc=VL.accomp.mount($('#vb-accomp'),ex.pattern,ex.start,ex.id);
+   if(!$('#acc-start').options.length)$('[data-jam="exercise"]').disabled=true;
+ }
 }
 function recordPractice(id){
- if(vlActiveExObj?.id!==id||vlActiveExObj.pattern)return;
+ if(vlActiveExObj?.id!==id||vlActiveExObj.pattern||highAction(vlActiveExObj))return;
 const rec=$('[data-act="record"]'); if(!rec||rec.disabled||Desk.block(id))return;
  if(!lessonGuide.guard(id))return;
- VL.store.addSession({kind:'practice',source:'manual',ex:id,level:currentLevel(),seconds:(()=>{const t=lessonGuide.dose(id);return t?t[0]*t[1]:0})()});
+ VL.store.addSession({kind:'practice',source:'manual',ex:id,level:currentLevel(),seconds:0});
  VL.progress.refresh();
- const b=$('[data-act="record"]');b.disabled=true;b.textContent='已记录本次练习';
+ const b=$('[data-act="record"]');b.disabled=true;b.textContent='已手动记录（未计时）';
 }
 function openPitch(){
  drillHead('音准自检');
@@ -22279,7 +22429,7 @@ function openPitch(){
  body.innerHTML=`<section id="vb-pitch-box" class="vb-card vb-stack"><h2>音准自检</h2><p>${esc(VL.pitchCheck.intro)}</p>
   <p class="vb-muted">转音和部分装饰音练习的前置参考。中途返回不计成绩。</p>
   <div class="vb-row">${btn('probe','开始自检','','vb-main')}${btn('cancelProbe','停止','','','hidden')}</div>
-  <div id="vb-probe-status" class="vb-msg" role="status">${prev?'上次平均偏差 '+prev.avgAbs.toFixed(1)+' 音分':'点击开始后会请求麦克风权限。'}</div></section>`;
+  <div id="vb-probe-status" class="vb-msg" role="status">${prev?'上次平均偏差 '+prev.avgAbs.toFixed(1)+' 音分'+(prev.version>=2?'':'（旧版，仅参考，请重测）'):'点击开始后会请求麦克风权限。'}</div></section>`;
 }
 async function runPitch(){
  if(probe||!lessonGuide.guard(null))return;
@@ -22288,7 +22438,7 @@ async function runPitch(){
  start.disabled=true;cancel.hidden=false;msg.textContent='准备麦克风…';
  try{
   VL.audio.getCtx();
-  if(!await VL.micOr(msg,task)||signal.aborted)return;
+  if(!await VL.micOr(msg,task,VL.scoring.micFloor(VL.scoring.pitchBounds(VL.store.latest("range"))[0]))||signal.aborted)return;
   const ui={signal,guard:()=>signal.throwIfAborted(),status:t=>msg.textContent=t};
   const result=await VL.pitchCheck.run(ui);
   if(!signal.aborted)msg.innerHTML=result;
@@ -22308,8 +22458,9 @@ function showHistory(){
  <div class="vb-row">${btn('self','还要复习','again',r?.self==='again'?'vb-pick':'','data-lock')}${btn('self','做到了','yes',r?.self==='yes'?'vb-pick':'','data-lock')}</div>
  <p role="status" class="vb-small">${r?[
  Number.isFinite(r.score)?'上次跟唱 '+r.score+' 分'+(r.scorePeriod?'（经期）':''):'',
+  r.parts?'基础 '+r.parts.base+' 分 · '+r.parts.name+' '+r.parts.skill+' 分':'',
  r.self?'上次自评「'+(r.self==='yes'?'做到':'还要复习')+'」'+(r.selfPeriod?'（经期）':''):'',
- '最近有效日达标 '+p.days+' 天'].filter(Boolean).join(' · '):'只记录跟唱和自评。可以不打开麦克风。'}</p>
+ '跟唱和自评同时达标 '+p.days+' 天'].filter(Boolean).join(' · '):'只记录跟唱和自评。可以不打开麦克风。'}</p>
  ${volatile?'<p>浏览器无法保存，记录仅在本页有效。</p>':''}
  ${p.code==='review'?`<p class="vb-msg">下次先试　${L.fix}。${schoolV3.mini(q[i].l)}</p>`:''}${rules}`;
  schoolV3.reply();
@@ -22318,7 +22469,7 @@ function practice(i){
  const x=q[i],L=lessons[x.l],f=spotlight(x),events=arrange(x),tonic=suggestedKey(x),tempo=bpm(x),s=L.style;
  const notes=events.map((e,k)=>`<div data-note="${k}" class="${e.i<0?'vb-rest':e.i>=f.lo&&e.i<=f.hi?'vb-core':''}"><b>${e.i<0?'0':nName(e.v)+(e.glide>0?'↗':e.glide<0?'↘':'')}</b><div class="vb-small">${e.word||'休'}</div><small>${durations[e.d]}拍</small></div>`).join('');
  const helps=({
-  vib:'尾音额外观察起伏，直声也可完成基础音准练习。',bell:'尾音另看相对音量的先升后降。',up:'箭头处连续滑到下一音，只对稳定音格打分。',down:'箭头处连续滑到下一音，只对稳定音格打分。'
+  vib:'尾音单独检查起伏与规律。',bell:'尾音单独检查相对音量的先升后降。',up:'从箭头开始连续上滑到下一音。',down:'从箭头开始连续下滑到下一音。'
  })[s]||'';
  return schoolV3.practiceNav('T'+x.l)+`<div class="vb-bar"><span class="vb-title">${num(i)} / ${q.length}　${cats[L.cat]}</span><span class="vb-pill">Lv${L.level} · ${stageNames[L.stage]}</span></div>
  <h2>${schoolV3.linkedTitle(x.l)} · ${f.title}</h2>
@@ -22341,7 +22492,7 @@ function practice(i){
 <button type="button" class="j-launch" data-jam="question" aria-haspopup="dialog" data-lock>鼓点伴奏练唱<span>选择鼓点与乐器 →</span></button>
  <details class="vb-small vb-stack"><summary>读谱与跟唱说明</summary>
  <p>数字是旋律的高低。1 = F3 表示把钢琴的 F3 当作 1，BPM 是每分钟的拍数，数字越小越慢。1̇ 是高八度的 1。0 表示休止，横线表示沿用前一音的母音。末行是每格时长。空拍和休止不计入第几个音。弱起题的重点段保留开头的空拍。</p>
- <p>逐音检查音高、起音、时长和休止。漏唱、长音明显过短或休止时持续发声，本遍最高 79 分。可以整句低八度。${helps}音色、声区、表情和咬字靠自己听辨，伴奏只提供旋律和节拍。嘶哑、疲劳或疼痛时暂停。</p></details>
+ <p>逐音检查音高、起音、时长和休止。漏唱、长音明显过短或休止时持续发声，本遍最高 79 分。可以整句低八度。${helps?helps+"基础和专项分别显示，本遍取较低分。":""}发声覆盖率只表示检测到音高的时长比例。混声、气息控制、音色与咬字请回听后自评，伴奏只提供旋律和节拍。嘶哑、疲劳或疼痛时暂停。</p></details>
  </section>
  ${schoolV3.topicExtra(i)}
  <section class="vb-card vb-green vb-stack" id="vb-history"></section>
@@ -22371,7 +22522,7 @@ function next(){
  $('#vb-next-info').textContent='这一组暂时没有下一题。可以返回列表换个筛选条件，或复习之前的题。';
 }
 function route(){
- return schoolV3.calendar()+`<h2>学习路线</h2><p class="vb-small">每阶段列出三个检查点。每个主题任选一道，在不同日期完成两次达标即可点亮。紫色表示练过，绿色表示已巩固。未达标时先练前置技巧，再回到原题。灰色项目被当前轻练筛选隐藏。</p>
+ return schoolV3.calendar()+`<h2>学习路线</h2><p class="vb-small">每阶段列出三个检查点。每个主题任选一道，在最近三个有效练习日内完成两天跟唱与自评双达标，最近一天也需达标。紫色表示练过，绿色表示已巩固。未达标时先练前置技巧，再回到原题。灰色项目被当前轻练筛选隐藏。</p>
  <div class="vb-grid">${stageNames.slice(1).map((_,i)=>routeStep(i+1)).join('')}</div>
  <div class="vb-card vb-stack">${rules}${sources}</div>`;
 }
@@ -24065,6 +24216,12 @@ const restriction=Desk.block(id);if(restriction)return restriction;
   const {s,id,gap,main}=tally();
   if(!s?.until)return;
   if(activeSystem==='vocal')silence();else window.musicDesk?.stopGuideAudio?.();
+  if(main){
+    const spent=Math.max(0,Math.min(s.grant||0,Math.floor((Math.min(Date.now(),s.until)-s.started)/1000)))||0;
+    if(!spent||Date.now()<s.until||spent<s.grant)s.incomplete=true;
+    const totals=s.elapsed??={};
+    totals[id]=(totals[id]||0)+spent;
+  }
   s.until=0;s.confirm=true;
   if(main)stateG.rest=Date.now()+gap*1000;
   savePlan();
@@ -24075,11 +24232,20 @@ const restriction=Desk.block(id);if(restriction)return restriction;
   if(!old)return;
   silence();
   if(old.until&&isMain(old,current(old)))stateG.rest=Math.max(stateG.rest,Date.now()+tally().gap*1000);
-  stateG.last={at:Date.now(),goals:old.goals,status:finished?(old.partial?'提前收尾':'已完成'):'已中止'};
+  stateG.last={at:Date.now(),goals:old.goals,status:finished?(old.partial||old.incomplete?'提前收尾':'已完成'):'已中止'};
   stateG.session=null;savePlan();close();
-if(finished&&!old.partial)Desk.event('guide',{at:Date.now(),goals:old.goals.slice()});
+  if(finished&&!old.partial){
+    for(const id of old.goals){
+      if(!actions.has(id)||!high(id)||Desk.block(id))continue;
+      const seconds=old.elapsed?.[id]||0;
+      const [sets,duration]=dose(id);
+      if(seconds>0)VL.store.addSession({kind:'practice',source:'guide',ex:id,seconds,
+        guidedComplete:!old.incomplete&&seconds>=sets*duration,level:currentLevel()});
+    }
+    if(!old.incomplete)Desk.event('guide',{at:Date.now(),goals:old.goals.slice()});
+  }
   strip.hidden=false;
-  strip.innerHTML='<span role="status">'+(finished?(old.partial?'已完成冷却与复查，主练提前结束。':'本次引导已完成。'):'引导已中止，请休息。出现疼痛、沙哑或持续不适时停止发声，必要时咨询耳鼻喉科。')+'</span>'+button('dismiss','知道了');
+  strip.innerHTML='<span role="status">'+(finished?(old.partial||old.incomplete?'已完成冷却与复查，主练提前结束，不增加进阶天数。':'本次引导已完成。'):'引导已中止，请休息。出现疼痛、沙哑或持续不适时停止发声，必要时咨询耳鼻喉科。')+'</span>'+button('dismiss','知道了');
  }
  function command(a,v){
   if(a==='dismiss'){strip.hidden=true;return;}
@@ -24118,6 +24284,8 @@ if(finished&&!old.partial)Desk.event('guide',{at:Date.now(),goals:old.goals.slic
      if(heavy&&limits(id)){planView();message(limits(id));return;}
      const grant=heavy?Math.min(seconds,dayCap-stateG.used):seconds;
      if(heavy)stateG.used+=grant;
+     s.started=Date.now();s.grant=grant;
+     if(main&&grant<seconds)s.incomplete=true;
      s.until=Date.now()+grant*1000;
      savePlan();
      if(main&&id!=='cooldown')openPractice(id);else show('plan');
@@ -24793,7 +24961,7 @@ function question(i,fromPage=false){
  const base=fromPage?+$('#vb-key').value:suggestedKey(x);
  const tempo=fromPage?+$('#vb-bpm').value:bpm(x);
  const events=arrange(x).map(e=>({m:e.i<0?null:base+e.m,d:e.d/12,rest:e.i<0,
-  short:e.short,word:e.word||'休',label:e.i<0?'0':nName(e.v),slide:e.glide||0,scored:e.i>=0&&!e.glide}));
+  short:e.short,vibratoTail:e.vibratoTail,word:e.word||'休',label:e.i<0?'0':nName(e.v),slide:e.glide||0,scored:e.i>=0&&!e.glide}));
  return {kind:'question',id:i,title:'声乐 '+num(i)+' · '+L.name,text:(x.lyric?songTitle(x)+' '+x.lyric+'　':'')+rhythms[L.style]+' · '+L.goal,
   mode:['short','snap'].includes(L.style)?'short':'notes',beats:4,style:L.style,tempo,events};
 }
@@ -25078,7 +25246,7 @@ async function playBand(kind){
   if(ctx.state==='suspended')await ctx.resume();
   if(run!==job)return;
   if(kind==='sing'){
-   const lowest=Math.min(...segment().filter(s=>!s.rest).map(s=>s.m));
+   const lowest=Math.min(...segment().filter(s=>!s.rest).flatMap(s=>[s.m,s.m+(s.slide||s.glide||0)]));
    if(lowest<12){
     dispose(job);
     J('status').textContent='当前最低音低于跟唱检测范围 C0。请把整体移调提高至少 '+(12-lowest)+' 个半音再评分，仍可听示范。';
@@ -25118,10 +25286,10 @@ function mark(s,ok,hint){
 function storeGrade(r,job){
  if(isPersonal())return personal.logScore(r);
  if(source.kind==='question'){
-  save(source.id,r.score);
+  save(source.id,r.score,r.parts);
   if(selected===source.id&&$('#vb-history'))showHistory();
  }else if(source.kind==='exercise'){
-  VL.store.addResult('sing',{version:2,ex:source.id,score:r.score,acc:r.pitchAcc,reps:1,mode:source.mode,
+  VL.store.addResult('sing',{version:3,ex:source.id,score:r.score,acc:r.pitchAcc,reps:1,mode:source.mode,
    cover:r.cover,bias:r.bias,speed:source.tempo/job.p.tempo,level:currentLevel(),feedback:r.hint||r.detail});
   if(vlActiveExObj?.id===source.id)VL.progress.refresh();
  }else{
@@ -25145,12 +25313,9 @@ function storeGrade(r,job){
 function grade(job){
  const notes=job.segs.filter(s=>s.scored),r=VL.scoring.evaluate(job.segs,source.mode);
  if(!r.valid){J('status').textContent=r.hint;return;}
+ if(!windowRange&&source.kind==='question')VL.scoring.technique(r,job.segs,source.style);
  const report=VL.scoring.report(r).replace(/第 (\d+) 个音/,(_,k)=>'第 '+(notes[+k-1]?.number||k)+' 音');
- let extra='';
- if(!windowRange&&['bell','vib'].includes(source.style)){
-  const tail=VL.scoring.evaluate([job.segs.at(-1)],source.style==='bell'?'messa':'vibrato');
-  extra=' 尾音观察 · '+(tail.valid?tail.detail:tail.hint);
- }
+
  let worst=null,low=.8;
  notes.forEach((s,i)=>{
   const n=r.noteResults?.[i];
@@ -25166,9 +25331,10 @@ function grade(job){
   mark(s,value>=.8,n&&value<.8&&!/^偏[高低]/.test(n.reason)?n.reason:tip);
   if(value<low){low=value;worst=s.index;}
  });
+ if(r.focus){J('notes').children[r.focus.index].classList.remove('hit');mark(r.focus,false,'专项需复练');if(worst===null)worst=r.focus.index;}
  for(const s of r.badRests)mark(s,false,'休止时请留空');
  J('status').textContent=(windowRange?'片段练习，不写入整句。':storeGrade(r,job))+(worst!==null?' 点红色音符可单独练。':'');
- resultBox(report+extra,worst,'sing');
+ resultBox(report,worst,'sing');
 }
 function tap(){
  const job=run;
