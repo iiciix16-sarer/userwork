@@ -146,7 +146,7 @@ jobs:
                   if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
                       if (ch == null) {
-                          ch = new NotificationChannel(CHANNEL_ID, "系统级锁屏闹钟与喝水提醒", NotificationManager.IMPORTANCE_HIGH);
+                          ch = new NotificationChannel(CHANNEL_ID, "系统级锁屏闹钟", NotificationManager.IMPORTANCE_HIGH);
                           ch.setDescription("通过系统 AlarmClock 通道触发，支持锁屏亮屏提醒");
                           ch.enableVibration(true);
                           ch.setVibrationPattern(new long[]{0, 450, 220, 450});
@@ -513,6 +513,14 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(FocusGuardPlugin.class);
                   super.onCreate(savedInstanceState);
+                  if (android.os.Build.VERSION.SDK_INT >= 26) {
+                      android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+                      android.app.NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(AlarmReceiver.CHANNEL_ID);
+                      if (ch != null && "系统级锁屏闹钟与喝水提醒".contentEquals(ch.getName())) {
+                          ch.setName("系统级锁屏闹钟");
+                          nm.createNotificationChannel(ch);
+                      }
+                  }
               }
 
               @Override

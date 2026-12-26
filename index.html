@@ -668,8 +668,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
                 手动结束昨天·开新一天
               </button>
             </div>
-            <h2 id="hero-shift-title" class="text-lg sm:text-xl font-bold text-ink">两头班 · 23:30 强制睡</h2>
-            <p id="hero-shift-desc" class="text-xs text-muted leading-relaxed"></p>
           <div id="studio-today" class="uw-tools"></div>
           </div>
 
@@ -700,42 +698,27 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           </div>
         </div>
 
-        <!-- v5.5 智能喝水打卡 & 动态防打扰提醒（无动画极简版） -->
+        <!-- 手动喝水记录 -->
         <div class="lg:col-span-5 bg-card border border-line rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-3.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <h3 class="font-bold text-base text-ink flex items-center gap-1.5"><span>💧</span><span>智能喝水打卡</span></h3>
-              <p id="water-sub-hint" class="text-[11px] text-muted mt-0.5">勤快喝水不打扰，超间隔未喝自动提醒</p>
+              <h3 class="font-bold text-base text-ink flex items-center gap-1.5"><span>💧</span><span>喝水记录</span></h3>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="toggleWaterSettingsBox()" class="px-2.5 py-1 rounded-xl bg-apricot border border-line text-[11px] font-bold text-ink active:scale-95">⚙️ 目标/间隔</button>
+              <button type="button" onclick="toggleWaterSettingsBox()" class="px-2.5 py-1 rounded-xl bg-apricot border border-line text-[11px] font-bold text-ink active:scale-95">⚙️ 每日目标</button>
               <span id="water-pct-badge" class="px-2.5 py-1 rounded-xl bg-sageSoft text-sage font-bold text-xs tabular-nums">0%</span>
             </div>
           </div>
 
-          <!-- 可折叠设置面板：每日目标 / 提醒间隔 / 顺延门槛 / 开关 -->
           <div id="water-settings-box" class="hidden bg-oat border border-line rounded-2xl p-3 space-y-2.5 text-xs">
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-1 gap-2">
               <label class="space-y-1">
                 <span class="text-[11px] font-bold text-muted block">每日目标 (ml)</span>
                 <input id="water-set-goal" type="number" min="500" max="5000" step="100" value="2000" class="w-full px-2.5 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink tabular-nums" />
               </label>
-              <label class="space-y-1">
-                <span class="text-[11px] font-bold text-muted block">提醒间隔 (分)</span>
-                <input id="water-set-interval" type="number" min="20" max="240" step="10" value="90" class="w-full px-2.5 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink tabular-nums" />
-              </label>
-              <label class="space-y-1">
-                <span class="text-[11px] font-bold text-muted block">顺延门槛 (ml)</span>
-                <input id="water-set-threshold" type="number" min="10" max="500" step="10" value="100" class="w-full px-2.5 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink tabular-nums" />
-              </label>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink cursor-pointer">
-                <input id="water-set-enabled" type="checkbox" checked class="accent-terra" />
-                <span>开启智能提醒（自动跟随排班就寝免打扰）</span>
-              </label>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="sendNativeTestNotification()" class="px-2.5 py-1.5 rounded-xl bg-card border border-line text-[11px] font-bold text-ink active:scale-95">🧪 5秒测通知</button>
                 <button type="button" onclick="saveWaterSettings()" class="px-3 py-1.5 rounded-xl bg-terra text-white text-[11px] font-bold active:scale-95">保存设置</button>
               </div>
             </div>
@@ -756,15 +739,10 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
             <span id="water-cups-num" class="hidden">0</span>
           </div>
 
-          <!-- 上次喝水 & 下次提醒状态条 -->
           <div id="water-status-box" class="bg-apricot/55 border border-line rounded-2xl p-3 space-y-1 text-xs">
             <div class="flex items-center justify-between gap-2">
               <span class="text-muted">上次打卡</span>
               <span id="water-last-drink-text" class="font-bold text-ink tabular-nums">今日暂未打卡</span>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-muted">下次提醒</span>
-              <span id="water-next-remind-text" class="font-bold text-sage tabular-nums">计算中…</span>
             </div>
           </div>
 
@@ -887,7 +865,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                <span class="px-2.5 py-0.5 rounded-full bg-sageSoft text-sage text-[11px] font-bold">按完成天数推进 · 绝不逾期焦虑 · 倒班/低电量自动适配</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-sageSoft text-sage text-[11px] font-bold">按完成天数推进 · 绝不逾期焦虑 · 低电量自动适配</span>
                 <span id="plan-total-badge" class="px-2.5 py-0.5 rounded-full bg-amberSoft text-terra text-[11px] font-bold tabular-nums">已通关 0 / 28 天</span>
               </div>
               <h2 class="text-lg sm:text-xl font-bold text-ink">🗺️ 28 天声乐 & 全套乐理通关路线图</h2>
@@ -897,7 +875,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
             </div>
           </div>
 
-          <!-- 今日班次/电量/经期智能建议条 -->
+          <!-- 今日电量/经期智能建议条 -->
           <div id="plan-smart-banner" class="bg-plumSoft/65 border border-plum/30 rounded-2xl p-3.5 text-xs text-ink leading-relaxed"></div>
 
           <!-- 当前 Day 详细任务包 -->
@@ -1497,7 +1475,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           </div>
         </div>
 
-        <!-- 智能班次/电量适配提示条 -->
+        <!-- 智能电量适配提示条 -->
         <div id="gb-smart-banner" class="bg-plumSoft/65 border border-plum/30 rounded-2xl p-3.5 text-xs text-ink leading-relaxed"></div>
 
         <!-- 快捷提醒状态条 -->
@@ -2027,7 +2005,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
               <span class="px-2.5 py-0.5 rounded-full bg-amberSoft text-ink text-[11px] font-bold">64道养气血护嗓库 · 连吃两周不重样</span>
               <span class="px-2.5 py-0.5 rounded-full bg-terra/15 text-terra text-[11px] font-bold">🚫 永久锁定：0葱 · 0香菜 · 0辣椒</span>
             </div>
-            <h2 class="text-xl sm:text-2xl font-bold text-ink">每周不重样 · 好好吃饭排班表</h2>
+            <h2 class="text-xl sm:text-2xl font-bold text-ink">每周不重样 · 好好吃饭</h2>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="rerollCurrentDayMeals()" class="px-3.5 py-2 rounded-2xl bg-terra hover:bg-terraDark text-white text-xs font-bold shadow-glow active:scale-95">
@@ -2378,7 +2356,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           🌙 确认睡觉并定好明早闹钟
         </button>
         <button onclick="snoozeForcedSleep15()" class="w-full py-2 rounded-xl bg-apricot border border-line text-xs font-semibold text-muted hover:text-ink">
-          ⏳ 还没到家 / 临时加班，紧急延后 15 分钟
+          ⏳ 还没到家，紧急延后 15 分钟
         </button>
       </div>
     </div>
@@ -2394,7 +2372,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       <div class="text-4xl opacity-80">🌙</div>
       <div id="sleep-lock-clock" class="text-6xl font-bold tracking-wider tabular-nums text-[#E6DBD0]/85">--:--</div>
       <div id="sleep-lock-alarm-badge" class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs text-amber-200/85 font-semibold">
-        <span>⏰</span><span id="sleep-lock-alarm-text">明早 08:30 强制起床闹钟（两头班）</span>
+        <span>⏰</span><span id="sleep-lock-alarm-text">明早 08:30 强制起床闹钟</span>
       </div>
       <p class="text-xs text-white/40 max-w-xs mx-auto leading-relaxed">
         纯黑低电量深度蓄电中 · 请保持页面开启以便明早到点自动响铃叫醒<br/>
@@ -2426,7 +2404,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       </div>
       <div class="space-y-2">
         <div class="w-16 h-16 mx-auto rounded-3xl bg-terra text-white flex items-center justify-center text-3xl rec-pulse">☀️</div>
-        <h3 id="forced-wake-title" class="font-bold text-2xl text-ink">起床啦！今天是「两头班」</h3>
+        <h3 id="forced-wake-title" class="font-bold text-2xl text-ink">起床啦！</h3>
         <p class="text-xs text-muted leading-relaxed">昨晚睡前定好的起床点到了！绝不刷手机赖床，连点 3 下下方清醒按钮才能关掉闹钟！</p>
       </div>
       <div class="bg-apricot/75 border border-line rounded-2xl p-4 space-y-3">
@@ -2465,7 +2443,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         </div>
         <div>
           <label class="block text-xs font-bold text-muted mb-1">2. 手写具体说明（至少 6 个字，禁止粘贴）*</label>
-          <input id="mu-detail" type="text" autocomplete="off" onpaste="return false" oninput="validateMidnightUnlock()" placeholder="例如：给妈妈回复重要消息 / 查明天临时调班" class="w-full px-3 py-2.5 rounded-xl bg-apricot border border-line text-xs text-ink focus:outline-none focus:border-terra" />
+          <input id="mu-detail" type="text" autocomplete="off" onpaste="return false" oninput="validateMidnightUnlock()" placeholder="例如：给妈妈回复重要消息 / 查明天的行程" class="w-full px-3 py-2.5 rounded-xl bg-apricot border border-line text-xs text-ink focus:outline-none focus:border-terra" />
         </div>
         <div>
           <label class="block text-xs font-bold text-muted mb-1">3. 本次临时放行时长</label>
@@ -2639,16 +2617,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
               <option value="strict">🔥 毒舌霸道</option>
             </select>
           </div>
-          <div class="sm:col-span-3">
-            <select id="rem-input-shift" class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line text-xs font-bold text-ink" title="生效班次">
-              <option value="all">📅 全部班次生效</option>
-              <option value="nonStraight">🛡️ 非直落班生效（直落静默）</option>
-              <option value="rest">🛋️ 仅休息日生效</option>
-              <option value="earlySplit">☀️ 仅两头班生效</option>
-              <option value="evening">🌙 仅晚班生效</option>
-            </select>
-          </div>
-          <div class="sm:col-span-4"><input id="rem-input-msg" type="text" placeholder="自定义督促文案（留空自动生成）" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-xs text-ink" /></div>
+          <div class="sm:col-span-7"><input id="rem-input-msg" type="text" placeholder="自定义督促文案（留空自动生成）" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-xs text-ink" /></div>
           <div class="sm:col-span-3"><button type="submit" id="btn-rem-submit" class="w-full py-2 rounded-xl bg-terra text-white font-bold text-xs">保存提醒</button></div>
         </form>
       </div>
@@ -2780,7 +2749,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         <button onclick="closeBackupModal()" class="w-7 h-7 rounded-full bg-apricot text-xs text-muted">✕</button>
       </div>
       <p class="text-xs text-muted leading-relaxed">
-        文字进度（排班、库乐队 30 课进度、声乐曲线、采购、食谱、提醒等）体积极小，建议每周点一次<strong>「轻量备份」</strong>；需要迁移大文件时再勾选下方模块做完整备份。
+        文字进度（日程、库乐队 30 课进度、声乐曲线、采购、食谱、提醒等）体积极小，建议每周点一次<strong>「轻量备份」</strong>；需要迁移大文件时再勾选下方模块做完整备份。
       </p>
       <div id="studio-archive" class="uw-tools"></div>
       <div class="bg-apricot/60 border border-line rounded-2xl p-3.5 space-y-2 text-xs">
@@ -2852,8 +2821,8 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
   <!-- 微调入睡时间 / 修改步骤时间 / 添加私房菜 / 通用输入 / 大图 / 确认 -->
   <div id="bedtime-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-card text-ink border border-line rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-      <h3 class="font-bold text-base text-ink">🌙 微调当前班次强制睡觉时间</h3>
-      <p class="text-xs text-muted">默认：休息日 23:00 · 两头班/直落班 23:30 · 晚班 00:30</p>
+      <h3 class="font-bold text-base text-ink">🌙 微调强制睡觉时间</h3>
+      <p class="text-xs text-muted">默认 23:30，每天生效</p>
       <input id="bedtime-picker-input" type="time" value="23:30" class="w-full px-4 py-3 rounded-2xl bg-apricot border border-line text-lg font-bold text-center text-ink" />
       <div class="flex gap-2">
         <button onclick="closeBedtimeModal()" class="flex-1 py-2.5 rounded-xl bg-apricot text-xs font-semibold text-ink">取消</button>
@@ -3036,16 +3005,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <label class="block font-bold text-muted mb-1">⏰ 每日提醒时间</label>
           <input id="gb-rem-time" type="time" required value="15:45" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-sm font-bold text-ink" />
         </div>
-        <div>
-          <label class="block font-bold text-muted mb-1">🛡️ 生效班次（智能避开 12 小时直落班）</label>
-          <select id="gb-rem-shift" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line font-bold text-ink">
-            <option value="nonStraight" selected>🛡️ 非直落班生效（两头班/晚班/休息日提醒，直落班静默）</option>
-            <option value="all">📅 每天都提醒（全部班次）</option>
-            <option value="rest">🛋️ 仅休息日提醒</option>
-            <option value="earlySplit">☀️ 仅两头班提醒</option>
-            <option value="evening">🌙 仅晚班提醒</option>
-          </select>
-        </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block font-bold text-muted mb-1">🎵 绑定铃声</label>
@@ -3200,16 +3159,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <label class="block font-bold text-muted mb-1">⏰ 每日写词提醒时间</label>
           <input id="lr-time" type="time" required value="22:15" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-sm font-bold text-ink" />
         </div>
-        <div>
-          <label class="block font-bold text-muted mb-1">🛡️ 生效班次</label>
-          <select id="lr-shift" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line font-bold text-ink">
-            <option value="all" selected>📅 每天都提醒（低电量写1句就打卡）</option>
-            <option value="nonStraight">🛡️ 非直落班提醒（直落班自动静默）</option>
-            <option value="rest">🛋️ 仅休息日提醒</option>
-            <option value="earlySplit">☀️ 仅两头班提醒</option>
-            <option value="evening">🌙 仅晚班提醒</option>
-          </select>
-        </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block font-bold text-muted mb-1">🎵 绑定铃声</label>
@@ -3282,16 +3231,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <label class="block font-bold text-muted mb-1">⏰ 每日强制学习提醒时间</label>
           <input id="lang-rem-time" type="time" required value="14:55" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-sm font-bold text-ink" />
         </div>
-        <div>
-          <label class="block font-bold text-muted mb-1">🛡️ 生效班次</label>
-          <select id="lang-rem-shift" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line font-bold text-ink">
-            <option value="all" selected>📅 每天强制提醒（直落班自动推荐各3词保底）</option>
-            <option value="nonStraight">🛡️ 非直落班提醒（直落班自动静默）</option>
-            <option value="rest">🛋️ 仅休息日提醒</option>
-            <option value="earlySplit">☀️ 仅两头班提醒</option>
-            <option value="evening">🌙 仅晚班提醒</option>
-          </select>
-        </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block font-bold text-muted mb-1">🎵 绑定铃声</label>
@@ -3321,7 +3260,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
 
   <script>
     /**************************************************************************
-     * 1. 基础常量、4大班次（睡眠驱动）、64道 0葱0香菜0辣椒食谱、17个双区温和动作
+     * 1. 基础常量、日程（睡眠驱动）、64道 0葱0香菜0辣椒食谱、17个双区温和动作
      **************************************************************************/
     function getCalendarDateStr(d = new Date()) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -3332,67 +3271,16 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
-    const SHIFT_TEMPLATES = {
-      earlySplit: {
-        id: 'earlySplit', name: '两头班', subtitle: '11-14 / 17-22:30', badge: '23:30 强制睡', icon: '☀️',
-        wakeTime: '08:30', defaultSleepTime: '23:30',
-        desc: '严格守住 23:30 戴表入睡、08:30 起床睡足 9 小时养气血！下午 14:35–16:40 黄金窗口小睡回血 + 温和体能。',
-        tasks: [
-          { id: 'es-1', time: '08:30', cat: '作息', icon: '☀️', title: '准时起床（睡足9小时养气血）', desc: '睁眼拉开窗帘见光，绝不赖床刷手机耗清晨元气。', dur: { low: 120, med: 120, high: 120 } },
-          { id: 'es-2', time: '08:35', cat: '体能', icon: '💧', title: '喝第一杯温水 + 床边2分钟猫牛式', desc: '点首页小水壶喝满第一杯，慢做猫牛式打开胸椎。', lowTitle: '喝温水 + 床上深呼吸2分钟', lowDesc: '30%保底极简：小口喝完温水，舒展双肩即可。', dur: { low: 120, med: 180, high: 240 } },
+    const DAILY_TASKS = [
+          { id: 'es-1', time: '08:30', cat: '作息', icon: '☀️', title: '准时起床', desc: '睁眼拉开窗帘见光，绝不赖床刷手机耗清晨元气。', dur: { low: 120, med: 120, high: 120 } },
+          { id: 'es-2', time: '08:35', cat: '体能', icon: '🧘', title: '床边2分钟猫牛式', desc: '慢做猫牛式打开胸椎。', lowTitle: '床上深呼吸2分钟', lowDesc: '30%保底极简：舒展双肩即可。', dur: { low: 120, med: 180, high: 240 } },
           { id: 'es-3', time: '08:55', cat: '饮食', icon: '🍳', title: '吃温热早餐（绝不空腹出门）', desc: '去「🍲 食谱」吃今日不重样早餐，0葱0香菜0辣椒。', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'es-4', time: '11:00', cat: '护嗓', icon: '🫖', title: '早段班 11:00–14:00（工间温水润嗓）', desc: '每 45 分钟抿两口 40°C 温水，保持声带水润。', dur: { low: 180, med: 180, high: 180 } },
           { id: 'es-5', time: '14:35', cat: '回血', icon: '💤', title: '午间补能 + 20分钟闭目回血小睡', desc: '吃口温热午餐/加餐，闭眼小睡20分钟绝不超时。', dur: { low: 1200, med: 1200, high: 1200 } },
           { id: 'es-6', time: '15:15', cat: '体能', icon: '🧘‍♀️', title: '黄金窗口：10分钟体能 / 刷条吃灰视频', desc: '从体能库选 2 个动作，或去视频库盲盒抽一条跟练！', lowTitle: '保底体能：躺平90-90肋骨呼吸 3分钟', lowDesc: '30%护气血模式：今天绝不硬撑，躺着练3分钟呼吸就是胜利。', dur: { low: 180, med: 600, high: 780 } },
-          { id: 'es-8', time: '16:40', cat: '饮食', icon: '🍲', title: '吃温热晚餐再上晚段班', desc: '按今日不重样晚餐吃七八分饱，晚上站班不心慌。', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'es-9', time: '17:30', cat: '护嗓', icon: '💼', title: '晚段班 17:30–22:30（工间温水）', desc: '放松肩颈下颌，22:30 下班立刻回家！', dur: { low: 180, med: 180, high: 180 } },
-          { id: 'es-10', time: '22:45', cat: '作息', icon: '🛁', title: '回家热水洗漱/泡脚（严禁刷短视频）', desc: '热水卸掉疲惫，戴好睡眠手表准备 23:30 熄灯。', dur: { low: 900, med: 900, high: 900 } },
-          { id: 'es-11', time: '23:30', cat: '作息', icon: '🌙', title: '23:30 戴好睡眠手表强制熄灯', desc: '到点自动弹出强制睡觉窗口，戴表确认入睡！', dur: { low: 120, med: 120, high: 120 }, isSleep: true }
-        ]
-      },
-      straight: {
-        id: 'straight', name: '直落班', subtitle: '11:00–23:00 (4天/周)', badge: '23:30 极速睡', icon: '🔥',
-        wakeTime: '09:00', defaultSleepTime: '23:30',
-        desc: '12小时硬仗日！严格取消一切消耗型锻炼，只保底喝温水、吃够热饭，23:30 戴表极速入睡！',
-        tasks: [
-          { id: 'st-1', time: '09:00', cat: '作息', icon: '☀️', title: '09:00 准时起床', desc: '睡足养好底气，迎接 12 小时直落班。', dur: { low: 120, med: 120, high: 120 } },
-          { id: 'st-2', time: '09:05', cat: '呼吸', icon: '🌬️', title: '第一杯温水 + 轻量肋骨呼吸唤醒', desc: '不流汗不耗气，温和唤醒横膈膜支撑。', dur: { low: 180, med: 240, high: 300 } },
-          { id: 'st-3', time: '09:30', cat: '饮食', icon: '🥣', title: '扎实温热早午餐', desc: '低BMI千万别饿着上直落班，优质蛋白+温热碳水吃饱。', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'st-4', time: '11:00', cat: '护嗓', icon: '💧', title: '11:00–23:00 直落班（工间喝够温水）', desc: '今日取消消耗型运动，保护气血就是最高自律！', dur: { low: 180, med: 180, high: 180 } },
-          { id: 'st-5', time: '16:00', cat: '饮食', icon: '🍠', title: '下午茶补能', desc: '吃今日护嗓加餐防低血糖。', dur: { low: 180, med: 300, high: 300 } },
-          { id: 'st-6', time: '23:05', cat: '作息', icon: '🚿', title: '极速热水洗漱 + 靠墙抬腿3分钟', desc: '缓解久站腿酸，绝不碰短视频！', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'st-7', time: '23:30', cat: '作息', icon: '🌙', title: '23:30 戴好睡眠手表极速入睡', desc: '扛过12小时太棒了！戴表点击睡觉进入纯黑锁屏。', dur: { low: 120, med: 120, high: 120 }, isSleep: true }
-        ]
-      },
-      evening: {
-        id: 'evening', name: '晚班', subtitle: '14:00–23:30 固定', badge: '00:30 强制睡', icon: '🌙',
-        wakeTime: '09:30', defaultSleepTime: '00:30',
-        desc: '睡眠驱动换日彻底告别零点Bug！趁上午精力最好拿下体能，23:30 下班洗漱后 00:30 戴表入睡。',
-        tasks: [
-          { id: 'ev-1', time: '09:30', cat: '作息', icon: '☀️', title: '09:30 准时起床见光', desc: '晚班最黄金的清爽上午开始啦！', dur: { low: 120, med: 120, high: 120 } },
-          { id: 'ev-2', time: '09:40', cat: '饮食', icon: '🍳', title: '温水润嗓 + 吃营养早餐', desc: '喝完第一杯温水再吃今日不重样早餐。', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'ev-3', time: '10:45', cat: '体能', icon: '🧘‍♀️', title: '上午满血练：15分钟温和核心/体态舒展', desc: '微出汗不喘气，也可以去视频库抽一条跟练！', lowTitle: '保底体能：躺平90-90呼吸 3分钟', lowDesc: '30%保底：躺平3分钟肋骨呼吸即可。', dur: { low: 180, med: 900, high: 1080 } },
-          { id: 'ev-5', time: '12:30', cat: '饮食', icon: '🍲', title: '吃扎实午餐再出门', desc: '吃饱今日不重样午餐，带满大杯温水。', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'ev-6', time: '14:00', cat: '护嗓', icon: '💼', title: '14:00–23:30 晚班（18:30 记得吃晚饭/加餐）', desc: '绝不饿到半夜！工间定时补水打卡小水壶。', dur: { low: 300, med: 300, high: 300 } },
-          { id: 'ev-7', time: '23:55', cat: '作息', icon: '🛁', title: '回家热水洗漱放松（跨零点不会重置）', desc: '卸下疲惫远离屏幕，戴好睡眠手表。', dur: { low: 900, med: 900, high: 900 } },
-          { id: 'ev-8', time: '00:30', cat: '作息', icon: '🌙', title: '00:30 戴好睡眠手表强制入睡', desc: '点击确认睡觉，明天起床后再开启全新一天！', dur: { low: 120, med: 120, high: 120 }, isSleep: true }
-        ]
-      },
-      rest: {
-        id: 'rest', name: '休息日', subtitle: '充电回血 · 无罪恶躺平', badge: '23:00 早睡美容觉', icon: '🛋️',
-        wakeTime: '09:30', defaultSleepTime: '23:00',
-        desc: '珍贵的充电日！自然醒到 09:30 不焦虑，下午茶时段清吃灰视频，顺手核对采购和过期物品，23:00 提前入睡补满气血！',
-        tasks: [
-          { id: 'rs-1', time: '09:30', cat: '作息', icon: '☀️', title: '09:30 舒心自然醒 + 温水润嗓', desc: '睡饱起床晒晒太阳，喝第一杯温水唤醒身体。', dur: { low: 180, med: 180, high: 180 } },
-          { id: 'rs-2', time: '10:00', cat: '饮食', icon: '🥑', title: '慢享今日不重样早午餐', desc: '好好吃饭不赶时间，随手拍张照存打卡墙！', dur: { low: 600, med: 600, high: 600 } },
-          { id: 'rs-3', time: '11:30', cat: '生活', icon: '🛒', title: '5分钟轻杂事：核对采购清单 & 快过期倒数日', desc: '扫一眼「🛒 采购」和「⏳ 倒/顺数日」，把缺的东西补齐。', dur: { low: 300, med: 300, high: 300 } },
-          { id: 'rs-4', time: '15:00', cat: '视频', icon: '🎬', title: '下午茶：清 1–2 条吃灰视频', desc: '不搞突击补作业！打开视频库顺播。', lowTitle: '休息时看一条视频', lowDesc: '30%电量休息日彻底宠自己，6分钟完事就躺平！', dur: { low: 360, med: 1200, high: 1800 } },
-          { id: 'rs-5', time: '16:30', cat: '回血', icon: '🛋️', title: '无罪恶感彻底躺平放空时段', desc: '今天已经很棒啦，安心追剧、听歌、发呆充电！', dur: { low: 1800, med: 1800, high: 1800 } },
-          { id: 'rs-6', time: '22:30', cat: '作息', icon: '🧖‍♀️', title: '泡脚热敷肩颈 + 戴好睡眠手表', desc: '切到夜间柔光模式，准备 23:00 超前美容觉！', dur: { low: 900, med: 900, high: 900 } },
-          { id: 'rs-7', time: '23:00', cat: '作息', icon: '🌙', title: '23:00 戴好睡眠手表早睡美容觉', desc: '休息日 23:00 准时熄灯，把整周倒班透支的电量一口气充回 100%！', dur: { low: 120, med: 120, high: 120 }, isSleep: true }
-        ]
-      }
-    };
+          { id: 'es-8', time: '16:40', cat: '饮食', icon: '🍲', title: '吃温热晚餐', desc: '按今日不重样晚餐吃七八分饱。', dur: { low: 600, med: 600, high: 600 } },
+          { id: 'es-10', time: '22:45', cat: '作息', icon: '🛁', title: '回家热水洗漱/泡脚（严禁刷短视频）', desc: '热水卸掉疲惫，戴好睡眠手表准备熄灯。', dur: { low: 900, med: 900, high: 900 } },
+          { id: 'es-11', time: '23:30', cat: '作息', icon: '🌙', title: '戴好睡眠手表强制熄灯', desc: '到点自动弹出强制睡觉窗口，戴表确认入睡！', dur: { low: 120, med: 120, high: 120 }, isSleep: true }
+        ];
 
     const ENERGY_CONFIG = {
       low: { id: 'low', label: '30% 低电量', short: '🪫 30%', sub: '保底护气血', cls: 'border-terra bg-terra/15 text-terra' },
@@ -3453,7 +3341,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       makeRecipe('d03', 'dinner', '清蒸鸡胸肉配南瓜泥 + 娃娃菜', '⚡5分钟免开火', '10分钟', '嫩蒸鸡胸、贝贝南瓜、娃娃菜', '鸡胸肉与南瓜娃娃菜一锅蒸熟，淋少许生抽芝麻油，晚间零消化负担。', '轻食热碗点「温热鸡胸南瓜娃娃菜碗」。'),
       makeRecipe('d04', 'dinner', '白菜豆腐丸子清汤 + 软米饭', '🍜清淡汤面', '12分钟', '大白菜、嫩豆腐、猪肉/鸡肉丸、米饭', '白菜帮煮甜下嫩豆腐与肉丸煮6分钟，喝口热汤吃半碗饭暖融融。', '家常菜点「白菜豆腐丸子汤+小份米饭」。'),
       makeRecipe('d05', 'dinner', '虾仁菌菇蒸蛋 + 红薯', '🍲电饭煲一锅出', '12分钟', '鸡蛋、鲜虾仁、蟹味菇、蜜薯', '虾仁菌菇蒸蛋配半个热乎蒸蜜薯，优质碳水+蛋白，晚上不反酸。', '蒸菜馆点「虾仁菌菇蒸水蛋+蒸红薯」。'),
-      makeRecipe('d06', 'dinner', '清汤牛肉河粉（原味）', '🍜清淡汤面', '10分钟', '嫩牛肉片、河粉、生菜', '清骨汤煮开烫嫩牛肉与河粉生菜，顺滑好吞咽，上晚班前吃超稳。', '粤式粉面点「原味清汤牛肉河粉」，清汤原味。'),
+      makeRecipe('d06', 'dinner', '清汤牛肉河粉（原味）', '🍜清淡汤面', '10分钟', '嫩牛肉片、河粉、生菜', '清骨汤煮开烫嫩牛肉与河粉生菜，顺滑好吞咽。', '粤式粉面点「原味清汤牛肉河粉」，清汤原味。'),
       makeRecipe('d07', 'dinner', '山药木耳炒鸡片 + 小米饭', '🥡外卖零踩雷平替', '12分钟', '山药片、泡发黑木耳、鸡胸片、小米大米饭', '山药脆爽木耳润肺，与嫩鸡片少油快炒配金黄小米饭。', '家常菜点「山药木耳炒鸡片+米饭」。'),
       makeRecipe('d08', 'dinner', '番茄豆腐菌菇汤 + 鲜肉包', '🍜清淡汤面', '10分钟', '番茄、内酯豆腐、金针菇、鲜肉包子', '煮一碗酸甜嫩滑的番茄豆腐菌菇汤，配两个热乎乎的原味鲜肉包。', '包子粥铺点「番茄菌菇豆腐汤+原味鲜肉包」。'),
       makeRecipe('d09', 'dinner', '蒸鳕鱼块 + 白灼油麦菜 + 软饭', '🥡外卖零踩雷平替', '12分钟', '银鳕鱼块、油麦菜、蒸鱼豉油、米饭', '鳕鱼蒸7分钟鲜嫩如豆腐，配白灼油麦菜，顶级好吸收蛋白。', '日料/粤菜点「清蒸鳕鱼/烤青花鱼+烫青菜+米饭」。'),
@@ -3473,10 +3361,10 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       makeRecipe('s06', 'snack', '温热杏仁露', '⚡5分钟免开火', '2分钟', '纯杏仁露1罐', '累到不想动时隔水泡热喝掉，润肺止干零洗锅！', '常备无糖/低糖杏仁露，微波加热40秒。'),
       makeRecipe('s07', 'snack', '嫩豆腐菌菇清汤', '🍜清淡汤面', '6分钟', '内酯豆腐半盒、白玉菇', '菌菇煮开下嫩豆腐3分钟，高蛋白轻夜宵绝不压迫横膈膜。', '轻食/宵夜店点「菌菇嫩豆腐清汤」，少油清淡。'),
       makeRecipe('s08', 'snack', '山药排骨清汤（只喝汤吃山药）', '⚡5分钟免开火', '5分钟', '山药排骨清汤一小碗', '23点下班饿了喝半碗热山药汤，踏实暖胃不发胖不反酸。', '炖汤店点「山药排骨瓦罐汤」，撇油滚烫。'),
-      makeRecipe('s09', 'snack', '蒸南瓜块 + 水煮鹌鹑蛋', '⚡5分钟免开火', '5分钟', '蒸贝贝南瓜、水煮鹌鹑蛋5颗', '便携耐饿低敏护嗓，直落班工间吃超安心。', '便利店买「即食蒸南瓜/板栗仁+盐焗鹌鹑蛋」。'),
+      makeRecipe('s09', 'snack', '蒸南瓜块 + 水煮鹌鹑蛋', '⚡5分钟免开火', '5分钟', '蒸贝贝南瓜、水煮鹌鹑蛋5颗', '便携耐饿低敏护嗓，休息时吃超安心。', '便利店买「即食蒸南瓜/板栗仁+盐焗鹌鹑蛋」。'),
       makeRecipe('s10', 'snack', '热牛奶煮燕麦（小半碗）', '⚡5分钟免开火', '4分钟', '纯牛奶200ml、即食燕麦2勺', '天然色氨酸帮紧绷的大脑切入睡眠频道（练声前1小时内少喝奶）。', '便利店买纯牛奶回家微波1分钟泡即食燕麦。'),
       makeRecipe('s11', 'snack', '黑芝麻丸 + 温蜂蜜柠檬水', '⚡5分钟免开火', '2分钟', '低糖黑芝麻丸2颗、蜂蜜、鲜柠檬1片', '60°C以下温水冲蜂蜜柠檬，嚼两颗黑芝麻丸补足元气。', '工位常备独立黑芝麻丸与蜂蜜条，冲温水即饮。'),
-      makeRecipe('s12', 'snack', '照烧鸡肉小饭团 + 温白水', '⚡5分钟免开火', '3分钟', '鸡胸肉饭团1个、温白水', '直落班16点救星！微波加热30秒慢慢咀嚼，稳撑到下班。', '便利店买「鸡肉饭团」加热30秒配温水。'),
+      makeRecipe('s12', 'snack', '照烧鸡肉小饭团 + 温白水', '⚡5分钟免开火', '3分钟', '鸡胸肉饭团1个、温白水', '微波加热30秒慢慢咀嚼，稳撑到下班。', '便利店买「鸡肉饭团」加热30秒配温水。'),
       makeRecipe('s13', 'snack', '紫菜虾皮纯蛋花汤', '🍜清淡汤面', '5分钟', '头水紫菜、淡虾皮、鸡蛋1颗、香油', '水开下紫菜虾皮淋蛋液滴两滴香油，5分钟鲜甜暖胃。', '面馆单点「紫菜蛋花汤」，纯清淡原味。'),
       makeRecipe('s14', 'snack', '香蕉温燕麦奶昔', '⚡5分钟免开火', '4分钟', '香蕉半根、温燕麦奶、即食燕麦', '快速补钾缓解久站腿酸，温热顺滑不生痰。', '饮品店点「热燕麦奶/温香蕉燕麦饮」，热饮去冰。'),
       makeRecipe('s15', 'snack', '罗汉果雪梨温茶 + 原味核桃', '⚡5分钟免开火', '3分钟', '罗汉果1/4颗、雪梨干、原味核桃仁4颗', '用嗓过度时冲一杯罗汉果雪梨茶，配几颗核桃补优质脂肪。', '工位常备罗汉果干与每日坚果小包。'),
@@ -3497,7 +3385,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       { id: 'jawrelax', zone: 'vocal', group: '下颌放松', name: '下颌 / 咬肌画圈放松', vocalWhy: '松开紧咬的牙关与下巴，唱高音时嘴巴自然打开不再卡喉。', breathCue: '指腹轻揉耳垂前咬肌画小圈，嘴巴微张发出轻叹气「哈——」。', reps: { low: '1.5 分钟', med: '2 分钟', high: '3 分钟' }, dur: { low: 90, med: 120, high: 180 } },
       { id: 'deadbug', zone: 'vocal', group: '核心协同', name: '简化版死虫式 & 骨盆中立', vocalWhy: '躺着练深层核心与气息协同，后腰贴地保护腰椎不酸痛。', breathCue: '仰卧屈膝90°，吐气单脚缓慢点地同时发「嘶」保持腰不离地。', reps: { low: '交替 8 次', med: '交替 12 次 × 2', high: '手脚同步 12 次 × 2' }, dur: { low: 120, med: 210, high: 300 } },
       // 日常温和舒缓区 (6个)
-      { id: 'legsWall', zone: 'gentle', group: '下肢舒缓', name: '双腿靠墙抬高 (倒箭式)', vocalWhy: '直落班/晚班久站后的救命神技！促进下肢回流消水肿，躺着就能回血。', breathCue: '臀部尽量靠近墙面，双腿自然搭墙上，配合慢腹式呼吸放空。', reps: { low: '3 分钟', med: '5 分钟', high: '8 分钟' }, dur: { low: 180, med: 300, high: 480 } },
+      { id: 'legsWall', zone: 'gentle', group: '下肢舒缓', name: '双腿靠墙抬高 (倒箭式)', vocalWhy: '久站后的救命神技！促进下肢回流消水肿，躺着就能回血。', breathCue: '臀部尽量靠近墙面，双腿自然搭墙上，配合慢腹式呼吸放空。', reps: { low: '3 分钟', med: '5 分钟', high: '8 分钟' }, dur: { low: 180, med: 300, high: 480 } },
       { id: 'anklePump', zone: 'gentle', group: '下肢舒缓', name: '坐姿 / 躺姿踝泵练习', vocalWhy: '温和激活小腿「第二心脏」，改善久站腿沉与手脚冰凉，零消耗。', breathCue: '用力勾脚尖停3秒 → 慢绷脚尖停3秒，节奏均匀不憋气。', reps: { low: '15 次', med: '25 次 × 2 组', high: '30 次 × 2 组' }, dur: { low: 90, med: 150, high: 210 } },
       { id: 'calfStretch', zone: 'gentle', group: '下肢舒缓', name: '小腿轻柔推墙拉伸', vocalWhy: '拉开僵硬的小腿腓肠肌与跟腱，走路站立更轻盈不累脚。', breathCue: '前后弓步双手轻扶墙，后脚跟稳踩地面，呼气感受小腿温和拉长。', reps: { low: '每侧 30 秒', med: '每侧 45 秒', high: '每侧 60 秒' }, dur: { low: 90, med: 120, high: 180 } },
       { id: 'bdjSky', zone: 'gentle', group: '慢节奏唤醒', name: '八段锦 · 两手托天理三焦', vocalWhy: '节奏极慢的全身纵向拔伸，温和舒展胸腹气机，练完神清气爽不喘气。', breathCue: '吸气十指交叉掌心向上托天抬头看手背 → 吐气松肩缓缓下落。', reps: { low: '4 次', med: '6 次', high: '8 次' }, dur: { low: 120, med: 180, high: 240 } },
@@ -3543,9 +3431,87 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       data.voiceReminderCleanup = true;
       return removed;
     }
+    function waterNotice(title, message = '') {
+      const match = text => {
+        const t = String(text || '').replace(/\s/g, '');
+        return !/吃药|服药|用药|药物|买|缴费|预约|联系|取消|别喝|勿喝|禁止|不要喝|不喝|暂停|补水面膜|护肤|浇水|水费|喝水杯/.test(t) &&
+          /喝(?:点|口|几口|一口|两口|一杯|杯|够|完|满|第一杯|一小口|几杯|多点)?(?:\d+°?C?)?(?:温|温开|白开|热|凉白开)?水|饮水(?:打卡|提醒|时间|目标|$)|补充水分|补水(?:打卡|提醒|时间|润嗓|啦|了|$)|工间温水护嗓|小水壶打卡|饮水[啦了]|喝\d+(?:ml|毫升)水/i.test(t);
+      };
+      return match(title) || match(message);
+    }
+
+    // 只在读取旧记录时转换作息、打卡和提醒。保留已设好的次日起床闹钟。
+    function cleanLegacySchedule(data, source = data) {
+      let changed = clearOldVoiceReminders(data, source.voiceReminderCleanup !== true);
+      const day = data.currentDay;
+      const old = day.shift;
+      const first = source.waterReminderCleanup !== true || !!old;
+      if (old || 'shift' in day || 'tomorrowShift' in day || 'waterLastResetAt' in day || '_waterLastAlertTs' in day) {
+        const { shift, tomorrowShift, waterLastResetAt, _waterLastAlertTs, ...today } = day;
+        if (old) {
+          const prior = {
+            straight: ['23:30', '09:00', 'st', [1,2,3,0,0,10,11]],
+            evening: ['00:30', '09:30', 'ev', [1,3,6,0,5,0,10,11]],
+            rest: ['23:00', '09:30', 'rs', [1,3,0,6,0,10,11]]
+          };
+          const [bed, wake, prefix, ids] = Object.hasOwn(prior, old) ? prior[old] : ['23:30', '08:30', 'es', []];
+          data.bedtime = Object.hasOwn(source.customBedtimes || {}, old) ? source.customBedtimes[old] : bed;
+          data.wakeTime = wake;
+          const times = { ...data.customTaskTimes };
+          const aliases = new Map();
+          ids.forEach((to, i) => {
+            if (!to) return;
+            const from = prefix + '-' + (i + 1), id = 'es-' + to;
+            aliases.set(from, id);
+            if (times[from]) times[id] = times[from];
+          });
+          data.customTaskTimes = times;
+          today.completedTaskIds = [...new Set((day.completedTaskIds || []).map(id => aliases.get(id) || id))];
+        }
+        data.currentDay = today;
+        changed = true;
+      }
+      for (const key of ['customBedtimes', 'waterMuted']) {
+        if (key in data) { delete data[key]; changed = true; }
+      }
+      const cfg = data.waterSettings;
+      if (cfg && typeof cfg === 'object' && ('intervalMin' in cfg || 'minResetMl' in cfg || 'enabled' in cfg)) {
+        data.waterSettings = { goalMl: cfg.goalMl };
+        changed = true;
+      }
+      if (data.historyArchive?.some(h => h && 'shiftName' in h)) {
+        data.historyArchive = data.historyArchive.map(({ shiftName, ...record }) => record);
+        changed = true;
+      }
+      if (first && Array.isArray(data.quickNotes)) {
+        data.quickNotes = data.quickNotes.map(note => {
+          if (!(note?.remindTomorrow || note?.remindAt) || !waterNotice(note.text)) return note;
+          changed = true;
+          return { ...note, remindTomorrow: false, remindAt: null };
+        });
+      }
+      if (Array.isArray(data.reminders)) {
+        data.reminders = data.reminders.filter(r => {
+          if (r.id !== 'r-water' && !(first && !/^r-/.test(r.id) && waterNotice(r.title, r.message))) return true;
+          changed = true;
+          return false;
+        }).map(r => {
+          const { shiftScope, ...item } = r;
+          if ('shiftScope' in r) changed = true;
+          if (r.id === 'r-dinner') {
+            const dinner = DEFAULT_REMINDERS.find(d => d.id === r.id);
+            if (r.title === '吃温热晚餐再去晚段班') { item.title = dinner.title; changed = true; }
+            if (r.message === '16:40 啦！快去食谱挑今日热乎晚餐，绝不饿着上班 🍲') { item.message = dinner.message; changed = true; }
+          }
+          return item;
+        });
+      }
+      data.waterReminderCleanup = true;
+      return first || changed;
+    }
+
     const DEFAULT_REMINDERS = [
-      { id: 'r-water', time: '10:30', title: '工间温水护嗓提醒', ringtoneId: 'builtin_chime', tone: 'gentle', message: '轻轻提醒你：点一下小水壶，喝几口 40°C 温水润润声带 💧', enabled: true },
-      { id: 'r-dinner', time: '16:40', title: '吃温热晚餐再去晚段班', ringtoneId: 'builtin_musicbox', tone: 'gentle', message: '16:40 啦！快去食谱挑今日热乎晚餐，绝不饿着上班 🍲', enabled: true },
+      { id: 'r-dinner', time: '16:40', title: '吃温热晚餐', ringtoneId: 'builtin_musicbox', tone: 'gentle', message: '16:40 啦！快去食谱挑今日热乎晚餐 🍲', enabled: true },
       { id: 'r-wash', time: '22:45', title: '放下手机热水洗漱 + 戴睡眠手表', ringtoneId: 'builtin_chime', tone: 'strict', message: '严禁回家往床上一躺刷短视频！快去洗漱并戴好睡眠手表准备熄灯！', enabled: true }
     ];
 
@@ -3569,10 +3535,10 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     function diffDays(fromStr, toStr) {
       return Math.round((new Date(toStr + 'T00:00:00') - new Date(fromStr + 'T00:00:00')) / 86400000);
     }
-    function createInitialCurrentDay(shift = 'earlySplit', energy = 'med') {
+    function createInitialCurrentDay(energy = 'med') {
       return {
         dayKey: getCalendarDateStr(), weekdayIdx: getWeekdayIdx(), startedAt: Date.now(),
-        shift, energy, sleepState: 'awake', sleepStartedAt: null,
+        energy, sleepState: 'awake', sleepStartedAt: null,
         forcedSleepTriggered: false, forcedSleepSnoozeUntil: 0,
         completedTaskIds: [], waterCups: 0, midnightUnlockLogs: []
       };
@@ -3580,9 +3546,9 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
 
     function loadAppState() {
       const defaults = {
-        nightMode: false, waterMuted: false, periodMode: false, minimalMode: false, vl: { level: 1, micGate: 2.5, results: [], sessions: [] },
-        currentDay: createInitialCurrentDay('earlySplit', 'med'),
-        customBedtimes: {}, customTaskTimes: {}, historyArchive: [],
+        nightMode: false, periodMode: false, minimalMode: false, vl: { level: 1, micGate: 2.5, results: [], sessions: [] },
+        currentDay: createInitialCurrentDay(),
+        bedtime: '23:30', wakeTime: '08:30', customTaskTimes: {}, historyArchive: [],
         quickNotes: [], notesReviewSnoozeUntil: 0,
         selectedWeekday: getWeekdayIdx(), mealLazyFilter: '全部',
         blockedRecipeIds: [], favoriteRecipeIds: [], customDishes: [], weeklyMealPlan: null,
@@ -3604,7 +3570,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       };
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { ...defaults, voiceReminderCleanup: true };
+        if (!raw) return { ...defaults, voiceReminderCleanup: true, waterReminderCleanup: true };
         const merged = { ...defaults, ...JSON.parse(raw) };
         if (!merged.currentDay) merged.currentDay = createInitialCurrentDay();
         if (!merged.vl) merged.vl = { level: 1, micGate: 2.5, results: [], sessions: [] };
@@ -3672,7 +3638,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       Object.assign(state, merged);
       savedSnapshot = savedRaw = raw;
       ensureTodayWaterLogs();
-      return clearOldVoiceReminders(state) || !!fork;
+      return cleanLegacySchedule(state) || !!fork;
     }
     function noteSaveFailure() {
       stateSaveFailed = true;
@@ -3793,13 +3759,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       const ctx = getAudioCtx(); if (!ctx) return;
       try {
         const now = ctx.currentTime;
-        if (type === 'water') {
-          if (state.waterMuted) return;
-          const osc = ctx.createOscillator(), g = ctx.createGain();
-          osc.type = 'sine'; osc.frequency.setValueAtTime(380, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.11);
-          g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(0.16 * getVolGain(), now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
-          osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + 0.21); return;
-        }
         const notes = type === 'ding' ? [783.99, 1046.5] : type === 'breath' ? [392.0] : [523.25, 659.25, 783.99];
         notes.forEach((freq, i) => {
           const osc = ctx.createOscillator(), g = ctx.createGain();
@@ -4034,9 +3993,8 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     /**************************************************************************
      * 5. 模块一：睡眠驱动换日、强制戴表入睡、纯黑锁屏与深夜破戒审批
      **************************************************************************/
-    function getActiveShift() { return SHIFT_TEMPLATES[state.currentDay.shift] || SHIFT_TEMPLATES.earlySplit; }
-    function getCurrentBedtime() { const sh = getActiveShift(); return state.customBedtimes[sh.id] || sh.defaultSleepTime; }
-    function getTaskTime(task) { return task.isSleep ? (state.customTaskTimes[task.id] || getCurrentBedtime()) : (state.customTaskTimes[task.id] || task.time); }
+    function getCurrentBedtime() { return state.bedtime || '23:30'; }
+    function getTaskTime(task) { return state.customTaskTimes[task.id] || (task.isSleep ? getCurrentBedtime() : task.id === 'es-1' ? state.wakeTime : task.time); }
 
     function localDueAt(day, hhmm) {
       return new Date(day + 'T' + hhmm + ':00').getTime();
@@ -4048,19 +4006,19 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     function bedtimeDueAt(day) {
       const bed = getCurrentBedtime();
-      return localDueAt(bed < getActiveShift().wakeTime ? addDaysStr(day, 1) : day, bed);
+      return localDueAt(bed < state.wakeTime ? addDaysStr(day, 1) : day, bed);
     }
     let lastCalendarPaint = '', dayChanging = false, retryDayAt = 0;
     function paintLocalDate(now = new Date()) {
       const today = getCalendarDateStr(now);
       const carrying = state.currentDay.dayKey < today;
       const header = document.getElementById('header-day-badge');
-      header.textContent = `${today.slice(5)} · ${getActiveShift().name}`;
+      header.textContent = today.slice(5);
       document.getElementById('hero-date-pill').textContent = `${today} ${WEEKDAY_LABELS[getWeekdayIdx(now)]}`;
       const manual = document.querySelector('[onclick="openManualNewDayConfirm()"]');
       if (manual) {
         manual.hidden = !carrying;
-        manual.textContent = carrying ? `结束 ${state.currentDay.dayKey.slice(5)} 班次，进入今天` : '手动结束昨天·开新一天';
+        manual.textContent = carrying ? `结束 ${state.currentDay.dayKey.slice(5)}，进入今天` : '手动结束昨天·开新一天';
       }
       lastCalendarPaint = today;
       window.UserworkStudio?.calendar();
@@ -4070,7 +4028,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       if (lastCalendarPaint !== today) paintLocalDate(now);
       if (dayChanging || state.currentDay.dayKey >= today || state.currentDay.sleepState === 'sleeping' || now.getTime() < retryDayAt) return;
       const day = state.currentDay;
-      // 零点后才就寝的班次保留至预定就寝时间，睡眠锁或正在延后的提醒继续按原班次处理。
+      // 跨零点就寝时，保留当日的睡眠锁和延后状态。
       const bedtime = bedtimeDueAt(day.dayKey);
       if (day.forcedSleepSnoozeUntil > now.getTime()) return;
       if (getCalendarDateStr(new Date(bedtime)) === today &&
@@ -4114,7 +4072,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         }
       } else if (day.sleepState === 'sleeping' && day.tomorrowWakeTime) {
         const snooze = Number(day.wakeAlarmSnoozeUntil) || 0;
-        // 旧存档只有班次日期和起床时分。
+        // 旧存档只有日期和起床时分。
         const due = Number(day.wakeDueAt) || localDueAt(addDaysStr(day.dayKey, 1), day.tomorrowWakeTime);
         if ((snooze > 0 && ts >= snooze) || (!snooze && !day.wakeAlarmFired && ts >= due)) {
           day.wakeAlarmSnoozeUntil = 0;
@@ -4144,7 +4102,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       stopForcedSleepRing();
       document.getElementById('forced-sleep-time-label').textContent = getCurrentBedtime();
       document.getElementById('sleep-watch-checkbox').checked = false;
-      document.getElementById('sleep-tomorrow-wake-time').value = state.currentDay.tomorrowWakeTime || getActiveShift().wakeTime;
+      document.getElementById('sleep-tomorrow-wake-time').value = state.currentDay.tomorrowWakeTime || state.wakeTime;
       const rSel = document.getElementById('sleep-tomorrow-wake-ringtone');
       if (rSel) rSel.innerHTML = buildRingtoneOptionsHTML(state.currentDay.tomorrowWakeRingtone || 'builtin_bossy');
       updateSleepConfirmBtn();
@@ -4171,7 +4129,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     function enterSleepLockScreen() {
       stopAllRingtonePreview(); document.getElementById('forced-sleep-modal').classList.add('hidden');
-      const wakeTime = document.getElementById('sleep-tomorrow-wake-time').value || getActiveShift().wakeTime;
+      const wakeTime = document.getElementById('sleep-tomorrow-wake-time').value || state.wakeTime;
       const wakeRing = document.getElementById('sleep-tomorrow-wake-ringtone')?.value || 'builtin_bossy';
       state.currentDay.sleepState = 'sleeping';
       state.currentDay.tomorrowWakeTime = wakeTime;
@@ -4186,10 +4144,9 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     function showSleepLockOverlay() {
       document.getElementById('sleep-lock-since').textContent = `入睡时间 ${state.currentDay.sleepStartedAt || '--:--'}`;
-      const tShift = SHIFT_TEMPLATES[state.currentDay.tomorrowShift] || getActiveShift();
-      const tWake = state.currentDay.tomorrowWakeTime || tShift.wakeTime;
+      const tWake = state.currentDay.tomorrowWakeTime || state.wakeTime;
       const alarmTxt = document.getElementById('sleep-lock-alarm-text');
-      if (alarmTxt) alarmTxt.textContent = `明早 ${tWake} 强制起床闹钟（${tShift.icon} ${tShift.name}）`;
+      if (alarmTxt) alarmTxt.textContent = `明早 ${tWake} 强制起床闹钟`;
       document.getElementById('sleep-lock-screen').classList.remove('hidden');
       acquireWakeLock('sleep-lock');
       try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -4199,10 +4156,9 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     function triggerForcedWakeAlarm(isTest = false) {
       window.UserworkStudio?.pause();
       wakeTapCount = 0;
-      const tShift = SHIFT_TEMPLATES[state.currentDay.tomorrowShift] || getActiveShift();
-      const tWake = state.currentDay.tomorrowWakeTime || tShift.wakeTime;
+      const tWake = state.currentDay.tomorrowWakeTime || state.wakeTime;
       document.getElementById('forced-wake-time-badge').textContent = tWake;
-      document.getElementById('forced-wake-title').textContent = `起床啦！今天是「${tShift.icon} ${tShift.name}」`;
+      document.getElementById('forced-wake-title').textContent = `起床啦！`;
       const tapBtn = document.getElementById('btn-wake-tap-awake');
       tapBtn.textContent = '👋 拍拍脸清醒一下（点满 3 下解锁：0 / 3）';
       tapBtn.className = 'w-full py-3.5 rounded-2xl bg-amberSoft border-2 border-terra text-terra font-bold text-sm active:scale-95 transition-all';
@@ -4210,7 +4166,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       document.getElementById('forced-wake-modal').classList.remove('hidden');
       playRingtoneById(state.currentDay.tomorrowWakeRingtone || 'builtin_bossy', true);
       if (!isTest) {
-        try { if ('Notification' in window && Notification.permission === 'granted') new Notification(`⏰ ${tWake} 强制起床！`, { body: `今天是${tShift.name}，快清醒开启新的一天！` }); } catch (e) {}
+        try { if ('Notification' in window && Notification.permission === 'granted') new Notification(`⏰ ${tWake} 强制起床！`, { body: `快清醒开启新的一天！` }); } catch (e) {}
       }
     }
     function tapWakeAwakeCheck() {
@@ -4271,11 +4227,11 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
 
     function archiveCurrentDay() {
-      const sh = getActiveShift(), total = sh.tasks.length;
-      const done = sh.tasks.filter(t => state.currentDay.completedTaskIds.includes(t.id)).length;
+      const total = DAILY_TASKS.length;
+      const done = DAILY_TASKS.filter(t => state.currentDay.completedTaskIds.includes(t.id)).length;
       if (state.historyArchive.some(h => h.dayKey === state.currentDay.dayKey)) return;
       state.historyArchive.unshift({
-        dayKey: state.currentDay.dayKey, shiftName: `${sh.icon} ${sh.name}`,
+        dayKey: state.currentDay.dayKey,
         completionPct: total ? Math.round((done / total) * 100) : 0, doneCount: done, totalCount: total,
         waterCups: state.currentDay.waterCups || 0, sleepStartedAt: state.currentDay.sleepStartedAt || '未打卡',
         midnightUnlockLogs: state.currentDay.midnightUnlockLogs || []
@@ -4306,21 +4262,20 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       const oldState = state;
       try {
         state = { ...oldState, historyArchive: oldState.historyArchive.slice() };
-        const plannedShift = prev.tomorrowShift || prev.shift;
         if (prev.dayKey < today) {
           archiveCurrentDay();
           state.quickNotes = (state.quickNotes || []).map(n => n.remindTomorrow ?
             { ...n, status: 'pending', remindTomorrow: false } : n);
-          state.currentDay = createInitialCurrentDay(plannedShift, 'med');
+          state.currentDay = createInitialCurrentDay();
           state.selectedWeekday = getWeekdayIdx();
           if (state.langStudy && state.langStudy.todayKey !== today) {
             state.langStudy = { ...state.langStudy, todayKey: today, todayDone: { en: [], ja: [], ko: [] } };
           }
         } else {
           // 当天凌晨才入睡或临时起床时，只解锁，不清空当天任务。
-          const { tomorrowShift, tomorrowWakeTime, tomorrowWakeRingtone, wakeDueAt, wakeAlarmFired,
+          const { tomorrowWakeTime, tomorrowWakeRingtone, wakeDueAt, wakeAlarmFired,
             wakeAlarmSnoozeUntil, ...rest } = prev;
-          state.currentDay = { ...rest, shift: plannedShift, sleepState:'awake', sleepStartedAt:null };
+          state.currentDay = { ...rest, sleepState:'awake', sleepStartedAt:null };
         }
         if (!saveState()) {
           state = oldState;
@@ -4343,7 +4298,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           activeCardPos = 0; cardFlipped = false; renderLangTab();
         }
         if (currentTab === 'vocal' && activeVocalSubTab === 'plan') renderStudyPlanSubTab();
-        if (typeof scheduleDynamicWaterNotification === 'function') scheduleDynamicWaterNotification(false);
         if (!automatic && prev.dayKey < today) {
           bootPickedEnergy = 'med';
           const unlocks = (prev.midnightUnlockLogs || []).length;
@@ -4357,7 +4311,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     function openManualNewDayConfirm() {
       if (state.currentDay.dayKey >= getCalendarDateStr()) { showToast('已是今天，保留现有进度。'); return; }
-      openConfirmModal('结束上一班次，开启今天？', '归档上一天的日程和喝水记录。采购清单、倒数日和视频库都会保留。', () => wakeUpAndStartNewDay());
+      openConfirmModal('结束上一天，开启今天？', '归档上一天的日程和喝水记录。采购清单、倒数日和视频库都会保留。', () => wakeUpAndStartNewDay());
     }
 
     function renderMorningBootModal() {
@@ -4561,17 +4515,14 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
      **************************************************************************/
     const WATER_SKINS = ['plant'];
     function getActiveWaterSkin() { return 'plant'; }
-    function getTodayPlant() { return { icon: '💧', name: '智能喝水' }; }
-    // ---- v5.5 智能喝水打卡 & 动态防打扰提醒引擎（门槛顺延 + 跟随排班就寝免打扰）----
+    function getTodayPlant() { return { icon: '💧', name: '喝水记录' }; }
+    // 手动记录和每日目标
     function getWaterSettings() {
       if (!state.waterSettings || typeof state.waterSettings !== 'object') {
-        state.waterSettings = { goalMl: 2000, intervalMin: 90, minResetMl: 100, enabled: true };
+        state.waterSettings = { goalMl: 2000 };
       }
       const s = state.waterSettings;
       if (!s.goalMl || s.goalMl < 300) s.goalMl = 2000;
-      if (!s.intervalMin || s.intervalMin < 15) s.intervalMin = 90;
-      if (!s.minResetMl || s.minResetMl < 10) s.minResetMl = 100;
-      if (typeof s.enabled !== 'boolean') s.enabled = true;
       return s;
     }
 
@@ -4580,7 +4531,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         state.currentDay.waterLogs = [];
         const oldCups = Number(state.currentDay.waterCups || 0);
         if (oldCups > 0 && !state.currentDay.waterMl) {
-          state.currentDay.waterLogs.push({ id: 'legacy_' + Date.now(), ml: oldCups * 250, at: Date.now(), qualified: true });
+          state.currentDay.waterLogs.push({ id: 'legacy_' + Date.now(), ml: oldCups * 250, at: Date.now() });
         }
       }
       const total = state.currentDay.waterLogs.reduce((acc, x) => acc + (Number(x.ml) || 0), 0);
@@ -4589,123 +4540,22 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       return state.currentDay.waterLogs;
     }
 
-    function _getBedtimeQuietWindow() {
-      const bedStr = (typeof getCurrentBedtime === 'function') ? getCurrentBedtime() : '23:30';
-      const [bh, bm] = bedStr.split(':').map(n => parseInt(n, 10) || 0);
-      const now = new Date();
-      const bedToday = new Date(now);
-      bedToday.setHours(bh, bm, 0, 0);
-      let bedTs = bedToday.getTime();
-      const bedYesterday = bedTs - 86400000;
-      if (now.getTime() >= bedYesterday - 45 * 60000 && now.getTime() <= bedYesterday + 8 * 3600000) {
-        return { bedStr, inQuietNow: true, quietStartTs: bedYesterday - 45 * 60000 };
-      }
-      if (bedTs < now.getTime() - 8 * 3600000) bedTs += 86400000;
-      const quietStartTs = bedTs - 45 * 60000;
-      const inQuietNow = (state.currentDay.sleepState === 'sleeping') || (now.getTime() >= quietStartTs && now.getTime() <= bedTs + 8 * 3600000);
-      return { bedStr, inQuietNow, quietStartTs };
-    }
-
-    function computeNextWaterRemindInfo() {
-      const cfg = getWaterSettings();
-      const logs = ensureTodayWaterLogs();
-      const totalMl = state.currentDay.waterMl || 0;
-      const bedInfo = _getBedtimeQuietWindow();
-      if (!cfg.enabled) return { state: 'disabled', text: '提醒已关闭', nextTs: null };
-      if (totalMl >= cfg.goalMl) return { state: 'done', text: '✅ 今日已达标，停止提醒', nextTs: null };
-      if (bedInfo.inQuietNow) return { state: 'quiet', text: `🌙 跟随排班免打扰（就寝 ${bedInfo.bedStr}）`, nextTs: null };
-
-      const qualLogs = logs.filter(x => x && x.qualified);
-      let baseTs = qualLogs.length ? qualLogs[qualLogs.length - 1].at : (state.currentDay.waterLastResetAt || null);
-      if (!baseTs) {
-        baseTs = Date.now();
-        state.currentDay.waterLastResetAt = baseTs;
-      }
-      const nextTs = baseTs + cfg.intervalMin * 60000;
-      if (nextTs >= bedInfo.quietStartTs) {
-        return { state: 'quiet_later', text: `🌙 临近排班就寝（${bedInfo.bedStr}），今日不再提醒`, nextTs: null };
-      }
-      const now = Date.now();
-      const dt = new Date(nextTs);
-      const hhmm = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
-      if (now >= nextTs) {
-        const overMin = Math.max(1, Math.floor((now - nextTs) / 60000));
-        return { state: 'overdue', text: `🔔 已超时 ${overMin} 分钟（原定 ${hhmm}），快喝口水！`, nextTs };
-      }
-      const leftMin = Math.max(1, Math.ceil((nextTs - now) / 60000));
-      return { state: 'scheduled', text: `⏰ ${hhmm}（${leftMin} 分钟后 · 满${cfg.minResetMl}ml自动顺延）`, nextTs };
-    }
-
-    async function scheduleDynamicWaterNotification(interactive = false) {
-      const plugins = (typeof _getCapPlugins === 'function') ? _getCapPlugins() : null;
-      const info = computeNextWaterRemindInfo();
-      const cfg = getWaterSettings();
-      // 优先走 v5.5 原生系统级 AlarmClock 闹钟通道（可穿透 iQOO/OriginOS 锁屏并亮屏响铃）
-      if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.scheduleAlarmClock === 'function') {
-        try {
-          await plugins.FocusGuard.cancelAlarmClock({ id: 8801 }).catch(() => {});
-          if (info.state !== 'scheduled' || !info.nextTs || info.nextTs <= Date.now() + 5000) return;
-          const res = await plugins.FocusGuard.scheduleAlarmClock({
-            id: 8801,
-            triggerAtMs: info.nextTs,
-            title: '💧 该喝水润嗓啦',
-            body: `距上次喝水已过 ${cfg.intervalMin} 分钟，今日已喝 ${state.currentDay.waterMl || 0}/${cfg.goalMl} ml，来喝一口吧！`,
-            repeatDaily: false
-          });
-          if (interactive && res && !res.ok && res.error) {
-            showToast('⚠️ 系统闹钟预约失败：' + res.error, 'warn');
-          }
-          return;
-        } catch (e) {}
-      }
-      // 兼容旧壳子降级走 LocalNotifications
-      if (typeof ensureAndroidNotifReady !== 'function') return;
-      const ready = await ensureAndroidNotifReady(interactive);
-      if (!ready.ok) {
-        if (interactive && ready.reason) showToast('⚠️ ' + ready.reason, 'warn');
-        return;
-      }
-      const LN = ready.LN;
-      try {
-        await LN.cancel({ notifications: [{ id: 8801 }] }).catch(() => {});
-        if (info.state !== 'scheduled' || !info.nextTs || info.nextTs <= Date.now() + 5000) return;
-        const res = await safeScheduleAndroidNotif(LN, [{
-          id: 8801,
-          title: '💧 该喝水润嗓啦',
-          body: `距上次喝水已过 ${cfg.intervalMin} 分钟，今日已喝 ${state.currentDay.waterMl || 0}/${cfg.goalMl} ml，来喝一口吧！`,
-          channelId: 'vocal_guardian_alarms',
-          schedule: { at: new Date(info.nextTs), allowWhileIdle: true }
-        }]);
-        if (!res.ok && interactive) showToast('⚠️ 喝水通知预约失败：' + res.error, 'warn');
-      } catch (e) {}
-    }
-
     function toggleWaterSettingsBox() {
       const box = document.getElementById('water-settings-box');
       if (!box) return;
       const cfg = getWaterSettings();
       const g = document.getElementById('water-set-goal'); if (g) g.value = cfg.goalMl;
-      const iv = document.getElementById('water-set-interval'); if (iv) iv.value = cfg.intervalMin;
-      const th = document.getElementById('water-set-threshold'); if (th) th.value = cfg.minResetMl;
-      const en = document.getElementById('water-set-enabled'); if (en) en.checked = cfg.enabled;
       box.classList.toggle('hidden');
     }
 
     function saveWaterSettings() {
       const cfg = getWaterSettings();
       const g = parseInt(document.getElementById('water-set-goal')?.value, 10);
-      const iv = parseInt(document.getElementById('water-set-interval')?.value, 10);
-      const th = parseInt(document.getElementById('water-set-threshold')?.value, 10);
-      const en = !!document.getElementById('water-set-enabled')?.checked;
       if (g >= 300 && g <= 6000) cfg.goalMl = g;
-      if (iv >= 15 && iv <= 300) cfg.intervalMin = iv;
-      if (th >= 10 && th <= 1000) cfg.minResetMl = th;
-      cfg.enabled = en;
       saveState();
       document.getElementById('water-settings-box')?.classList.add('hidden');
       renderWaterKettle();
-      scheduleDynamicWaterNotification(true);
-      showToast(`💧 已保存：目标 ${cfg.goalMl}ml · 间隔 ${cfg.intervalMin}分 · 门槛 ${cfg.minResetMl}ml`, 'success');
+      showToast(`💧 每日目标已保存 ${cfg.goalMl}ml`, 'success');
     }
 
     function logCustomWaterInput() {
@@ -4725,36 +4575,25 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       if (!amt) return;
       const cfg = getWaterSettings();
       const logs = ensureTodayWaterLogs();
-      const qualified = amt >= cfg.minResetMl;
       const now = Date.now();
-      logs.push({ id: 'w_' + now + '_' + Math.random().toString(36).slice(2, 5), ml: amt, at: now, qualified });
-      if (qualified) {
-        state.currentDay.waterLastResetAt = now;
-        state.currentDay._waterLastAlertTs = 0;
-      }
+      logs.push({ id: 'w_' + now + '_' + Math.random().toString(36).slice(2, 5), ml: amt, at: now });
       ensureTodayWaterLogs();
       if (!saveState()) { renderWaterKettle(); return; }
       renderWaterKettle();
-      scheduleDynamicWaterNotification(true);
       const total = state.currentDay.waterMl || 0;
       if (total >= cfg.goalMl) {
-        showToast(`🎉 +${amt}ml！今日 ${total}/${cfg.goalMl}ml 已达标，后续提醒已自动停止`, 'success');
-      } else if (qualified) {
-        showToast(`💧 +${amt}ml 已打卡！下次提醒已顺延 ${cfg.intervalMin} 分钟`, 'success');
+        showToast(`🎉 +${amt}ml！今日 ${total}/${cfg.goalMl}ml 已达标`, 'success');
       } else {
-        showToast(`💧 +${amt}ml 已计入总量（低于顺延门槛 ${cfg.minResetMl}ml，下次提醒时间不变）`);
+        showToast(`💧 +${amt}ml 已记录`, 'success');
       }
     }
 
     function deleteWaterLogItem(logId) {
       const logs = ensureTodayWaterLogs();
       state.currentDay.waterLogs = logs.filter(x => x.id !== logId);
-      const qual = state.currentDay.waterLogs.filter(x => x.qualified);
-      state.currentDay.waterLastResetAt = qual.length ? qual[qual.length - 1].at : Date.now();
       ensureTodayWaterLogs();
       saveState();
       renderWaterKettle();
-      scheduleDynamicWaterNotification();
       showToast('已撤销该笔喝水记录');
     }
 
@@ -4795,15 +4634,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         }
       }
 
-      const nextInfo = computeNextWaterRemindInfo();
-      const nextEl = document.getElementById('water-next-remind-text');
-      if (nextEl) {
-        nextEl.textContent = nextInfo.text;
-        nextEl.className = nextInfo.state === 'overdue'
-          ? 'font-bold text-terra tabular-nums'
-          : (nextInfo.state === 'done' ? 'font-bold text-sage tabular-nums' : 'font-bold text-ink tabular-nums');
-      }
-
       const lblEl = document.getElementById('water-logs-toggle-label');
       if (lblEl) lblEl.textContent = `📋 今日喝水记录（${logs.length} 笔）`;
       const listEl = document.getElementById('water-logs-list');
@@ -4815,7 +4645,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
             const dt = new Date(it.at);
             const hhmm = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
             return `<div class="flex items-center justify-between gap-2 bg-oat rounded-xl px-2.5 py-1.5 border border-line/60">
-              <span class="tabular-nums text-ink font-semibold">${hhmm} · +${it.ml}ml ${it.qualified ? '<span class="text-sage text-[10px]">已顺延</span>' : '<span class="text-muted text-[10px]">未达顺延门槛</span>'}</span>
+              <span class="tabular-nums text-ink font-semibold">${hhmm} · +${it.ml}ml</span>
               <button type="button" onclick="deleteWaterLogItem('${it.id}')" class="text-terra font-bold text-[10px]">撤销</button>
             </div>`;
           }).join('');
@@ -4830,20 +4660,10 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     function cycleWaterSkin() {}
     function setWaterSkin() {}
-    function toggleWaterMute() {}
 
     setInterval(() => {
       try {
         renderWaterKettle();
-        const info = computeNextWaterRemindInfo();
-        if (info.state === 'overdue') {
-          const lastAlert = state.currentDay._waterLastAlertTs || 0;
-          if (Date.now() - lastAlert > 20 * 60000) {
-            state.currentDay._waterLastAlertTs = Date.now();
-            const cfg = getWaterSettings();
-            showToast(`💧 距上次喝水已超 ${cfg.intervalMin} 分钟，喝一口润润嗓子吧！`, 'warn');
-          }
-        }
       } catch (e) {}
     }, 60000);
 
@@ -4877,7 +4697,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     function confirmResetTodayTimeline() { openConfirmModal('重置今日勾选？', '仅清空今天的行动打勾，不会影响小水壶、采购清单、视频库和打卡墙。', () => { state.currentDay.completedTaskIds = []; saveState(); renderScheduleTab(); }); }
     function openBedtimeModal() { document.getElementById('bedtime-picker-input').value = getCurrentBedtime(); document.getElementById('bedtime-modal').classList.remove('hidden'); }
     function closeBedtimeModal() { document.getElementById('bedtime-modal').classList.add('hidden'); }
-    function saveCustomBedtime() { const v = document.getElementById('bedtime-picker-input').value; if (!v) return; state.customBedtimes[state.currentDay.shift] = v; state.currentDay.forcedSleepTriggered = false; saveState(); closeBedtimeModal(); renderScheduleTab(); updateClockAndBedtime(); showToast(`🌙 已改为 ${v}`, 'success'); }
+    function saveCustomBedtime() { const v = document.getElementById('bedtime-picker-input').value; if (!v) return; state.bedtime = v; state.currentDay.forcedSleepTriggered = false; saveState(); closeBedtimeModal(); renderScheduleTab(); updateClockAndBedtime(); showToast(`🌙 已改为 ${v}`, 'success'); }
 
     let editingTaskId = null;
     function openTaskTimeModal(id, title, cur) { editingTaskId = id; document.getElementById('task-time-modal-title').textContent = title; document.getElementById('task-time-modal-input').value = cur; document.getElementById('task-time-modal').classList.remove('hidden'); }
@@ -4885,16 +4705,14 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     function saveEditedTaskTime() { const v = document.getElementById('task-time-modal-input').value; if (!editingTaskId || !v) return; state.customTaskTimes[editingTaskId] = v; saveState(); closeTaskTimeModal(); renderScheduleTab(); }
 
     function renderScheduleTab() {
-      const sh = getActiveShift(), done = state.currentDay.completedTaskIds || [];
+      const done = state.currentDay.completedTaskIds || [];
       paintLocalDate();
       document.getElementById('top-energy-pills').innerHTML = Object.values(ENERGY_CONFIG).map(e => `<button onclick="selectEnergy('${e.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${state.currentDay.energy === e.id ? 'bg-card text-terra shadow-sm' : 'text-muted'}">${e.short}</button>`).join('');
       document.getElementById('hero-streak-pill').textContent = `🔥 护航第 ${state.historyArchive.length + 1} 天`;
       document.getElementById('hero-low-energy-notice').classList.toggle('hidden', state.currentDay.energy !== 'low');
-      document.getElementById('hero-shift-title').textContent = `${sh.icon} ${sh.name} · ${sh.badge}`;
-      document.getElementById('hero-shift-desc').textContent = sh.desc;
       document.getElementById('card-sleep-time').textContent = getCurrentBedtime();
 
-      const total = sh.tasks.length, doneCnt = sh.tasks.filter(t => done.includes(t.id)).length, pct = total ? Math.round((doneCnt / total) * 100) : 0;
+      const total = DAILY_TASKS.length, doneCnt = DAILY_TASKS.filter(t => done.includes(t.id)).length, pct = total ? Math.round((doneCnt / total) * 100) : 0;
       document.getElementById('progress-ring-bar').style.strokeDashoffset = 163.36 * (1 - pct / 100);
       document.getElementById('progress-pct-text').textContent = `${pct}%`;
       document.getElementById('progress-count-text').textContent = `${doneCnt} / ${total} 项`;
@@ -4903,8 +4721,8 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
 
       renderHomeMiniStrip(); renderWaterKettle(false);
 
-      document.getElementById('schedule-timeline-list').innerHTML = sh.tasks.map((task, idx) => {
-        const isDone = done.includes(task.id), isNext = !isDone && sh.tasks.slice(0, idx).every(p => done.includes(p.id));
+      document.getElementById('schedule-timeline-list').innerHTML = DAILY_TASKS.map((task, idx) => {
+        const isDone = done.includes(task.id), isNext = !isDone && DAILY_TASKS.slice(0, idx).every(p => done.includes(p.id));
         const isLow = state.currentDay.energy === 'low' && task.lowTitle;
         const dTitle = isLow ? task.lowTitle : task.title, dDesc = isLow ? task.lowDesc : task.desc, tTime = getTaskTime(task);
         return `
@@ -4941,8 +4759,8 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     // ---- 专注锁定逻辑 ----
     let lockState = { active: false, taskId: null, videoId: null, videoUrl: null, title: '', desc: '', cat: '练声', total: 180, left: 180, running: false, proof: false, videoDone: false, handle: null };
     function openLockMode(taskId = null) {
-      const sh = getActiveShift(), done = state.currentDay.completedTaskIds || [];
-      const task = taskId ? sh.tasks.find(t => t.id === taskId) : (sh.tasks.find(t => !done.includes(t.id)) || sh.tasks[0]);
+      const done = state.currentDay.completedTaskIds || [];
+      const task = taskId ? DAILY_TASKS.find(t => t.id === taskId) : (DAILY_TASKS.find(t => !done.includes(t.id)) || DAILY_TASKS[0]);
       if (!task) return; if (task.isSleep) { openForcedSleepModal(true); return; }
       const isLow = state.currentDay.energy === 'low' && task.lowTitle;
       launchCustomLock({ taskId: task.id, title: `${task.icon} ${isLow ? task.lowTitle : task.title}`, desc: isLow ? task.lowDesc : task.desc, dur: task.dur[state.currentDay.energy] || 180, cat: task.cat });
@@ -5723,7 +5541,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         <div class="bg-card border ${r.enabled ? 'border-line' : 'opacity-60 border-line/50'} rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-start gap-2.5">
             <div class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-center shrink-0"><div class="text-sm font-bold tabular-nums text-ink">${r.time}</div><div class="text-[10px] font-bold ${r.tone === 'strict' ? 'text-terra' : 'text-sage'}">${r.tone === 'strict' ? '🔥毒舌' : '🌸温柔'}</div></div>
-            <div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-xs sm:text-sm text-ink">${escapeHtml(r.title)}</span><span class="px-1.5 py-0.5 rounded-md bg-plumSoft text-plum text-[10px] font-bold">${formatReminderShiftBadge(r.shiftScope)}</span></div><p class="text-[11px] text-muted mt-0.5">${escapeHtml(r.message)}</p><select onchange="changeReminderRingtone('${r.id}', this.value)" class="mt-1.5 px-2 py-0.5 rounded-lg bg-apricot border border-line text-[11px] font-bold text-ink max-w-[190px]">${buildRingtoneOptionsHTML(r.ringtoneId)}</select></div>
+            <div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-xs sm:text-sm text-ink">${escapeHtml(r.title)}</span></div><p class="text-[11px] text-muted mt-0.5">${escapeHtml(r.message)}</p><select onchange="changeReminderRingtone('${r.id}', this.value)" class="mt-1.5 px-2 py-0.5 rounded-lg bg-apricot border border-line text-[11px] font-bold text-ink max-w-[190px]">${buildRingtoneOptionsHTML(r.ringtoneId)}</select></div>
           </div>
           <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
             <button onclick="triggerAlarmModal('${r.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft text-[11px] font-bold text-ink">🔔 测试</button>
@@ -5735,22 +5553,10 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     async function deleteCustomRingtone(id) { stopAllRingtonePreview(); await idbDelete(STORE_RINGTONES, id); await refreshCustomRingtonesCache(); state.reminders.forEach(r => { if (r.ringtoneId === id) r.ringtoneId = 'builtin_chime'; }); saveState(); renderRemindersModal(); }
     function changeReminderRingtone(remId, ringId) { const r = state.reminders.find(x => x.id === remId); if (r) { r.ringtoneId = ringId; saveState(); showToast(`🎵 已绑定：${getRingtoneName(ringId)}`, 'success'); } }
-    function formatReminderShiftBadge(scope) {
-      if (!scope || scope === 'all') return '全部班次';
-      if (scope === 'nonStraight') return '非直落班';
-      return SHIFT_TEMPLATES[scope]?.name || '全部班次';
-    }
-    function isReminderActiveForCurrentShift(r) {
-      const sc = r.shiftScope || 'all';
-      if (sc === 'all') return true;
-      if (sc === 'nonStraight') return state.currentDay.shift !== 'straight';
-      return state.currentDay.shift === sc;
-    }
     function saveReminderForm(e) {
       e.preventDefault(); const time = document.getElementById('rem-input-time').value, title = document.getElementById('rem-input-title').value.trim(), ringtoneId = document.getElementById('rem-input-ringtone').value, tone = document.getElementById('rem-input-tone').value;
-      const shiftScope = document.getElementById('rem-input-shift')?.value || 'all';
       const msg = document.getElementById('rem-input-msg').value.trim() || (tone === 'strict' ? `到点了！快把「${title}」做完再躺！` : `温柔提醒你做「${title}」🌸`);
-      state.reminders.push({ id: `rem_${Date.now()}`, time, title, ringtoneId, tone, shiftScope, message: msg, enabled: true });
+      state.reminders.push({ id: `rem_${Date.now()}`, time, title, ringtoneId, tone, message: msg, enabled: true });
       saveState(); syncNativeAndroidAlarms(false); resetReminderForm(); renderRemindersModal(); if (currentTab === 'garageband') renderGarageBandTab(); showToast('⏰ 提醒已保存！', 'success');
     }
     function resetReminderForm() { document.getElementById('rem-edit-id').value = ''; document.getElementById('rem-input-title').value = ''; document.getElementById('rem-input-msg').value = ''; }
@@ -5771,7 +5577,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       while (reminderQueue.length) {
         const id = reminderQueue.shift();
         const r = state.reminders.find(v => v.id === id);
-        if (!r?.enabled || !isReminderActiveForCurrentShift(r)) continue;
+        if (!r?.enabled) continue;
         r.lastFiredKey = getCalendarDateStr() + '_' + r.time;
         if (noteReminderTime(r)) r.enabled = false;
         saveState();
@@ -5798,7 +5604,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     function checkDueReminders() {
       const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, key = `${getCalendarDateStr()}_${hhmm}`;
       for (const r of state.reminders) {
-        if (!r?.enabled || r.lastFiredKey === key || !isReminderActiveForCurrentShift(r) || reminderQueue.includes(r.id)) continue;
+        if (!r?.enabled || r.lastFiredKey === key || reminderQueue.includes(r.id)) continue;
         const once = noteReminderTime(r);
         if (once ? (now.getTime() < once || getCalendarDateStr(new Date(once)) !== getCalendarDateStr(now)) : r.time !== hhmm) continue;
         reminderQueue.push(r.id);
@@ -5816,7 +5622,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       if (!state.historyArchive.length) box.innerHTML = `<div class="text-center text-xs text-muted py-8">还没有历史归档，今晚点睡觉、明早点「我起床了」就会自动封存第一份战绩啦！</div>`;
       else box.innerHTML = state.historyArchive.map(h => `
         <div class="p-4 rounded-2xl bg-apricot/60 border border-line space-y-2">
-          <div class="flex items-center justify-between"><span class="font-bold text-sm text-ink">${h.dayKey} · ${escapeHtml(h.shiftName)}</span><span class="px-2 py-0.5 rounded-full bg-sageSoft text-sage text-xs font-bold">完成 ${h.completionPct}%</span></div>
+          <div class="flex items-center justify-between"><span class="font-bold text-sm text-ink">${h.dayKey}</span><span class="px-2 py-0.5 rounded-full bg-sageSoft text-sage text-xs font-bold">完成 ${h.completionPct}%</span></div>
           <div class="flex flex-wrap gap-3 text-xs text-muted"><span>💧 喝水：${h.waterCups}/8 杯</span><span>🌙 入睡：${h.sleepStartedAt}</span><span>✅ 行动：${h.doneCount}/${h.totalCount} 项</span></div>
           ${h.midnightUnlockLogs?.length ? `<div class="bg-terra/10 border border-terra/30 rounded-xl p-2.5 text-[11px] space-y-1"><div class="font-bold text-terra">🚨 深夜破戒账本（${h.midnightUnlockLogs.length}次）：</div>${h.midnightUnlockLogs.map(u => `<div>· ${u.time} [${escapeHtml(u.reason)}] ${escapeHtml(u.detail)} (${u.durMin}分钟)</div>`).join('')}</div>` : `<div class="text-[11px] text-sage font-semibold">✨ 一夜安睡零深夜解锁！</div>`}
         </div>
@@ -5869,12 +5675,11 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       const fail = msg => { throw new Error(msg || '备份格式无效或记录不完整'); };
       const array = (v, check = plainRecord) => Array.isArray(v) && v.every(check);
       if (!plainRecord(data) || !plainRecord(day) || !validDate(day.dayKey) ||
-          !Object.hasOwn(SHIFT_TEMPLATES, day.shift) || !Object.hasOwn(ENERGY_CONFIG, day.energy) ||
+          !Object.hasOwn(ENERGY_CONFIG, day.energy) ||
           !array(day.completedTaskIds, v => typeof v === 'string') ||
           !['awake', 'sleeping'].includes(day.sleepState) ||
           (day.waterLogs != null && !array(day.waterLogs, v => plainRecord(v) && Number.isFinite(v.ml) && Number.isFinite(v.at))) ||
           (day.midnightUnlockLogs != null && !array(day.midnightUnlockLogs))) fail();
-      if (day.tomorrowShift && !Object.hasOwn(SHIFT_TEMPLATES, day.tomorrowShift)) fail();
       if (day.sleepState === 'sleeping' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(day.tomorrowWakeTime)) fail();
       const { _earMistakes, _idb, _backupVersion, ...rest } = data;
       const next = { ...state, ...rest, _writeLine: [newWriteId()] };
@@ -5885,7 +5690,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           !array(next.videoCategories, v => typeof v === 'string') ||
           !Array.isArray(next.blockedRecipeIds) || !Array.isArray(next.favoriteRecipeIds) ||
           !Number.isInteger(next.selectedWeekday) || next.selectedWeekday < 0 || next.selectedWeekday > 6 ||
-          !plainRecord(next.customBedtimes) || !Object.values(next.customBedtimes).every(clock) ||
+          !clock(next.bedtime) || !clock(next.wakeTime) || ('customBedtimes' in next && (!plainRecord(next.customBedtimes) || !Object.values(next.customBedtimes).every(clock))) ||
           !plainRecord(next.customTaskTimes) || !Object.values(next.customTaskTimes).every(clock)) fail();
       if (next.weeklyMealPlan && !Array.from({length:7},(_,i)=>next.weeklyMealPlan[i]).every(plainRecord)) fail();
       for (const key of ['studyPlan','langStudy','lyricStudio','garageband','vl']) {
@@ -5933,7 +5738,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         }
         if (ids.size) stores.push(name);
       }
-      clearOldVoiceReminders(next, rest.voiceReminderCleanup !== true);
+      cleanLegacySchedule(next, rest);
       return { next, mistakes: _earMistakes, writes, stores };
     }
     async function restoreBackupData(parsed) {
@@ -10864,10 +10669,8 @@ let owner = null, pending = false, disposed = false, scoring = false;
     });
 
     function autoCompleteTodayVocalTask(sourceName) {
-      const sh = getActiveShift();
-      if (!sh || !Array.isArray(sh.tasks)) return;
       const done = state.currentDay.completedTaskIds || [];
-      const target = sh.tasks.find(t => !done.includes(t.id) && (t.cat === '练声' || (t.title && t.title.includes('哼鸣'))));
+      const target = DAILY_TASKS.find(t => !done.includes(t.id) && (t.cat === '练声' || (t.title && t.title.includes('哼鸣'))));
       if (!target) return;
       done.push(target.id);
       state.currentDay.completedTaskIds = done;
@@ -12152,16 +11955,16 @@ let owner = null, pending = false, disposed = false, scoring = false;
       document.getElementById('plan-total-badge').textContent = `已通关 ${doneSet.size} / 28 天`;
 
       // 智能强度建议条
-      const sh = state.currentDay.shift, en = state.currentDay.energy, per = !!state.periodMode;
+      const en = state.currentDay.energy, per = !!state.periodMode;
       const smartEl = document.getElementById('plan-smart-banner');
       if (per) {
         smartEl.innerHTML = `🌸 <strong>经期温柔课表：</strong>今天建议只点开<strong>「听乐理」</strong>和<strong>「刷 5 题练耳」</strong>，练声点击会自动为你切到轻量 3 分钟保底，绝不伤声带。`;
-      } else if (sh === 'straight' || en === 'low') {
-        smartEl.innerHTML = `🪫 <strong>直落班 / 30% 低电量保底课表（3–5 分钟）：</strong>今天绝不硬撑！躺着点开 1 课乐理听一遍，或者点「3 分钟一键救场」，做完就算今天大胜利！`;
-      } else if (sh === 'rest') {
-        smartEl.innerHTML = `🛋️ <strong>休息日舒缓进阶（约 20 分钟）：</strong>今天精力充裕，可以把当天 3 个小任务（乐理 + 伴奏练声 + 练耳/自检）完整走完，顺手在打卡墙录条小样~`;
+      } else if (en === 'low') {
+        smartEl.innerHTML = `🪫 <strong>30% 低电量保底课表（3–5 分钟）：</strong>今天绝不硬撑！躺着点开 1 课乐理听一遍，或者点「3 分钟一键救场」，做完就算今天大胜利！`;
+      } else if (en === 'high') {
+        smartEl.innerHTML = `🛋️ <strong>高电量进阶（约 20 分钟）：</strong>今天精力充裕，可以把当天 3 个小任务（乐理 + 伴奏练声 + 练耳/自检）完整走完，顺手在打卡墙录条小样~`;
       } else {
-        smartEl.innerHTML = `⚡ <strong>${SHIFT_TEMPLATES[sh]?.name || '常规'}标准微学习（10–15 分钟）：</strong>趁黄金窗口按顺序点开下面 3 个小块，不需要自己动脑挑内容！`;
+        smartEl.innerHTML = `⚡ <strong>标准微学习（10–15 分钟）：</strong>趁黄金窗口按顺序点开下面 3 个小块，不需要自己动脑挑内容！`;
       }
 
       const item = STUDY_PLAN_28[viewingStudyDay - 1] || STUDY_PLAN_28[0];
@@ -13299,7 +13102,7 @@ function renderLessonFeedback(st) {
 
     function launchGbLessonLock(day) {
       const item = GB_CURRICULUM_30[day - 1]; if (!item) return;
-      const isLow = state.currentDay.energy === 'low' || state.currentDay.shift === 'straight';
+      const isLow = state.currentDay.energy === 'low';
       const dur = isLow ? 180 : (item.mins || 12) * 60;
       const desc = isLow
         ? `${item.lowAction}（iOS路径：${item.path}）`
@@ -13310,7 +13113,6 @@ function renderLessonFeedback(st) {
     function openGbReminderQuickSetup(prefillLessonDay = null) {
       const existing = (state.reminders || []).find(r => r.id === 'r-garageband' || (r.title && r.title.includes('库乐队')));
       document.getElementById('gb-rem-time').value = existing?.time || '15:45';
-      document.getElementById('gb-rem-shift').value = existing?.shiftScope || 'nonStraight';
       document.getElementById('gb-rem-tone').value = existing?.tone || 'gentle';
       const rSel = document.getElementById('gb-rem-ringtone');
       if (rSel) rSel.innerHTML = buildRingtoneOptionsHTML(existing?.ringtoneId || 'builtin_piano');
@@ -13328,7 +13130,6 @@ function renderLessonFeedback(st) {
     function saveGbQuickReminder(e) {
       e.preventDefault();
       const time = document.getElementById('gb-rem-time').value;
-      const shiftScope = document.getElementById('gb-rem-shift').value || 'nonStraight';
       const ringtoneId = document.getElementById('gb-rem-ringtone').value || 'builtin_piano';
       const tone = document.getElementById('gb-rem-tone').value || 'gentle';
       const curLesson = GB_CURRICULUM_30[getNextGbDayNum() - 1];
@@ -13336,19 +13137,19 @@ function renderLessonFeedback(st) {
         || `打开 iOS 库乐队推进第 ${curLesson.day} 课「${curLesson.title}」🎹（低电量就做 3 分钟保底）`;
       const existing = state.reminders.find(r => r.id === 'r-garageband');
       if (existing) {
-        existing.time = time; existing.shiftScope = shiftScope; existing.ringtoneId = ringtoneId;
+        existing.time = time; existing.ringtoneId = ringtoneId;
         existing.tone = tone; existing.message = msg; existing.enabled = true;
       } else {
         state.reminders.push({
           id: 'r-garageband', time, title: '🎹 iOS 库乐队编曲练习提醒',
-          ringtoneId, tone, shiftScope, message: msg, enabled: true
+          ringtoneId, tone, message: msg, enabled: true
         });
       }
       saveState();
       closeGbReminderModal();
       renderGarageBandTab();
       playQuickFeedbackChime('success');
-      showToast(`🔔 已设好库乐队提醒：${time}（${formatReminderShiftBadge(shiftScope)}）`, 'success');
+      showToast(`🔔 已设好库乐队提醒：${time}`, 'success');
     }
 
     function addGbProject(e) {
@@ -13387,22 +13188,22 @@ function renderLessonFeedback(st) {
       const doneSet = new Set(gb.completedDays);
       document.getElementById('gb-progress-badge').textContent = `已通关 ${doneSet.size} / 30 课`;
 
-      // 智能班次/电量提示条
-      const sh = state.currentDay.shift, en = state.currentDay.energy;
+      // 智能电量提示条
+      const en = state.currentDay.energy;
       const smartEl = document.getElementById('gb-smart-banner');
-      if (sh === 'straight' || en === 'low') {
-        smartEl.innerHTML = `🪫 <strong>当前为${sh === 'straight' ? '直落班' : '30%低电量'}护航模式：</strong>今天绝不逼自己做复杂大工程！直接照着下面黄色框里的<strong>「3 分钟低电量保底动作」</strong>操作一遍就算打卡通关！`;
-      } else if (sh === 'rest') {
-        smartEl.innerHTML = `🛋️ <strong>休息日黄金创作窗口：</strong>精力充沛！推荐完整走完当前课的 3 步实操，并把写好的歌词/参数存进「📂 文档库」留底。`;
+      if (en === 'low') {
+        smartEl.innerHTML = `🪫 <strong>当前为30%低电量护航模式：</strong>今天绝不逼自己做复杂大工程！直接照着下面黄色框里的<strong>「3 分钟低电量保底动作」</strong>操作一遍就算打卡通关！`;
+      } else if (en === 'high') {
+        smartEl.innerHTML = `🛋️ <strong>高电量创作时间：</strong>精力充沛！推荐完整走完当前课的 3 步实操，并把写好的歌词/参数存进「📂 文档库」留底。`;
       } else {
-        smartEl.innerHTML = `⚡ <strong>${SHIFT_TEMPLATES[sh]?.name || '常规'}微练习模式（10–15 分钟）：</strong>打开 iPhone/iPad 库乐队，对照下面蓝框里的精确按钮路径做完 3 步实操，立刻打卡推进！`;
+        smartEl.innerHTML = `⚡ <strong>微练习模式（10–15 分钟）：</strong>打开 iPhone/iPad 库乐队，对照下面蓝框里的精确按钮路径做完 3 步实操，立刻打卡推进！`;
       }
 
       // 提醒状态条
       const gbRem = (state.reminders || []).find(r => r.id === 'r-garageband' || (r.title && r.title.includes('库乐队')));
       document.getElementById('gb-reminder-status-bar').innerHTML = gbRem
-        ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${gbRem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${gbRem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${gbRem.time} · ${formatReminderShiftBadge(gbRem.shiftScope)}</span><span class="text-muted">（铃声：${escapeHtml(getRingtoneName(gbRem.ringtoneId))}）</span></div><div class="flex gap-1.5"><button onclick="openGbReminderQuickSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink hover:border-terra">修改提醒</button><button onclick="triggerAlarmModal('${gbRem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
-        : `<span class="text-muted">⏰ 还没设置库乐队专属定时提醒（支持设置直落班自动静默，只在有空班次叫你练）</span><button onclick="openGbReminderQuickSetup()" class="px-3 py-1 rounded-xl bg-terra text-white font-bold">➕ 一键设好提醒</button>`;
+        ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${gbRem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${gbRem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${gbRem.time}</span><span class="text-muted">（铃声：${escapeHtml(getRingtoneName(gbRem.ringtoneId))}）</span></div><div class="flex gap-1.5"><button onclick="openGbReminderQuickSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink hover:border-terra">修改提醒</button><button onclick="triggerAlarmModal('${gbRem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
+        : `<span class="text-muted">⏰ 还没设置库乐队专属定时提醒</span><button onclick="openGbReminderQuickSetup()" class="px-3 py-1 rounded-xl bg-terra text-white font-bold">➕ 一键设好提醒</button>`;
 
       // 阶段筛选胶囊
       document.getElementById('gb-stage-pills').innerHTML = GB_STAGES.map(st => `
@@ -13460,7 +13261,7 @@ function renderLessonFeedback(st) {
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div class="bg-amberSoft/85 border border-terra/35 rounded-2xl p-3.5 leading-relaxed">
-            <div class="font-bold text-terra mb-1">🪫 30% 低电量 / 直落班保底方案</div>
+            <div class="font-bold text-terra mb-1">🪫 30% 低电量保底方案</div>
             <div class="text-ink/90">${escapeHtml(cur.lowAction)}</div>
           </div>
           <div class="bg-sageSoft/75 border border-sage/35 rounded-2xl p-3.5 leading-relaxed">
@@ -14511,7 +14312,6 @@ function renderLessonFeedback(st) {
     function openLyricReminderSetup() {
       const ex = (state.reminders || []).find(r => r.id === 'r-daily-lyric');
       document.getElementById('lr-time').value = ex?.time || '22:15';
-      document.getElementById('lr-shift').value = ex?.shiftScope || 'all';
       document.getElementById('lr-tone').value = ex?.tone || 'gentle';
       document.getElementById('lr-msg').value = ex?.message || '';
       const rSel = document.getElementById('lr-ringtone');
@@ -14522,15 +14322,14 @@ function renderLessonFeedback(st) {
     function saveLyricReminder(e) {
       e.preventDefault();
       const time = document.getElementById('lr-time').value;
-      const shiftScope = document.getElementById('lr-shift').value || 'all';
       const ringtoneId = document.getElementById('lr-ringtone').value || 'builtin_musicbox';
       const tone = document.getElementById('lr-tone').value || 'gentle';
       const msg = document.getElementById('lr-msg').value.trim() || '📝 每日写词时间到！就算低电量，写一句今天看到的画面就打卡成功~';
       const ex = state.reminders.find(r => r.id === 'r-daily-lyric');
       if (ex) {
-        ex.time = time; ex.shiftScope = shiftScope; ex.ringtoneId = ringtoneId; ex.tone = tone; ex.message = msg; ex.enabled = true;
+        ex.time = time; ex.ringtoneId = ringtoneId; ex.tone = tone; ex.message = msg; ex.enabled = true;
       } else {
-        state.reminders.push({ id: 'r-daily-lyric', time, title: '📝 每日写词与灵感记录', ringtoneId, tone, shiftScope, message: msg, enabled: true });
+        state.reminders.push({ id: 'r-daily-lyric', time, title: '📝 每日写词与灵感记录', ringtoneId, tone, message: msg, enabled: true });
       }
       saveState();
       closeLyricReminderModal();
@@ -14564,7 +14363,7 @@ function renderLessonFeedback(st) {
       const remBar = document.getElementById('lyric-rem-status-bar');
       if (remBar) {
         remBar.innerHTML = lRem
-          ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${lRem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${lRem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${lRem.time} 写词提醒 · ${formatReminderShiftBadge(lRem.shiftScope)}</span></div><div class="flex gap-1.5"><button onclick="openLyricReminderSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">修改</button><button onclick="triggerAlarmModal('${lRem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
+          ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${lRem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${lRem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${lRem.time} 写词提醒</span></div><div class="flex gap-1.5"><button onclick="openLyricReminderSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">修改</button><button onclick="triggerAlarmModal('${lRem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
           : `<span class="text-muted">⏰ 还没开启「每日写词」提醒（可以定在晚上睡前或下午空闲，每天提醒写 1 句）</span><button onclick="openLyricReminderSetup()" class="px-3 py-1 rounded-xl bg-plum text-white font-bold">➕ 一键开启提醒</button>`;
       }
 
@@ -15470,7 +15269,6 @@ function renderLessonFeedback(st) {
     function openLangReminderSetup() {
       const ex = (state.reminders || []).find(r => r.id === 'r-trilingual');
       document.getElementById('lang-rem-time').value = ex?.time || '14:55';
-      document.getElementById('lang-rem-shift').value = ex?.shiftScope || 'all';
       document.getElementById('lang-rem-tone').value = ex?.tone || 'strict';
       document.getElementById('lang-rem-msg').value = ex?.message || '';
       const rSel = document.getElementById('lang-rem-ringtone');
@@ -15480,12 +15278,12 @@ function renderLessonFeedback(st) {
     function closeLangReminderModal() { document.getElementById('lang-reminder-modal').classList.add('hidden'); }
     function saveLangReminder(e) {
       e.preventDefault();
-      const time = document.getElementById('lang-rem-time').value, shiftScope = document.getElementById('lang-rem-shift').value;
+      const time = document.getElementById('lang-rem-time').value;
       const ringtoneId = document.getElementById('lang-rem-ringtone').value, tone = document.getElementById('lang-rem-tone').value;
       const msg = document.getElementById('lang-rem-msg').value.trim() || '🌍 英/日/韩强制学习时间到！点开三语闪卡听读并考完今日新词！';
       const ex = state.reminders.find(r => r.id === 'r-trilingual');
-      if (ex) { ex.time = time; ex.shiftScope = shiftScope; ex.ringtoneId = ringtoneId; ex.tone = tone; ex.message = msg; ex.enabled = true; }
-      else state.reminders.push({ id: 'r-trilingual', time, title: '🌍 英/日/韩三语强制学习', ringtoneId, tone, shiftScope, message: msg, enabled: true });
+      if (ex) { ex.time = time; ex.ringtoneId = ringtoneId; ex.tone = tone; ex.message = msg; ex.enabled = true; }
+      else state.reminders.push({ id: 'r-trilingual', time, title: '🌍 英/日/韩三语强制学习', ringtoneId, tone, message: msg, enabled: true });
       saveState(); closeLangReminderModal(); renderLangTab(); playQuickFeedbackChime('success');
       showToast(`🔔 已设好三语提醒：${time}`, 'success');
     }
@@ -15531,14 +15329,14 @@ function renderLessonFeedback(st) {
 
       const rem = (state.reminders || []).find(r => r.id === 'r-trilingual');
       document.getElementById('lang-rem-status-bar').innerHTML = rem
-        ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${rem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${rem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${rem.time} 三语强制提醒 · ${formatReminderShiftBadge(rem.shiftScope)}</span></div><div class="flex gap-1.5"><button onclick="openLangReminderSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">修改</button><button onclick="triggerAlarmModal('${rem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
+        ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${rem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${rem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${rem.time} 三语强制提醒</span></div><div class="flex gap-1.5"><button onclick="openLangReminderSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">修改</button><button onclick="triggerAlarmModal('${rem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
         : `<span class="text-muted">⏰ 还没开启三语强制学习提醒（到点响铃催你背完今日勾选的新词）</span><button onclick="openLangReminderSetup()" class="px-3 py-1 rounded-xl bg-terra text-white font-bold">➕ 一键设好提醒</button>`;
 
       switchLangSubTab(activeLangSubTab);
     }
 
     async function startUserwork() {
-      if (clearOldVoiceReminders(state)) saveState();
+      if (cleanLegacySchedule(state)) saveState();
       applyTheme(); await initIndexedDB(); await refreshCustomRingtonesCache(); await refreshPracticeVideosCache(); await refreshDocsVaultCache();
       _isRestoringNav = true;
       syncCalendarDay();
@@ -15632,7 +15430,7 @@ function renderLessonFeedback(st) {
             await LN.createChannel({
               id: 'vocal_guardian_alarms',
               name: '日常提醒',
-              description: '每日喝水、三语、库乐队与起床闹钟提醒',
+              description: '每日三语、库乐队与起床闹钟提醒',
               importance: 5,
               visibility: 1,
               vibration: true,
@@ -15694,6 +15492,20 @@ function renderLessonFeedback(st) {
         return;
       }
       const plugins = _getCapPlugins();
+    // 旧版动态饮水闹钟使用独立槽位，两种通知通道都需要撤销。
+    try { await plugins?.FocusGuard?.cancelAlarmClock?.({ id: 8801 }); } catch {}
+    try { await plugins?.LocalNotifications?.cancel?.({ notifications: [{ id: 8801 }] }); } catch {}
+      // 在检查通知权限前，取消旧通道里残留的练声和饮水通知。
+      const legacy = plugins?.LocalNotifications;
+      if (legacy?.getPending && legacy.cancel) {
+        try {
+          const { notifications = [] } = await legacy.getPending();
+          const stale = notifications.filter(n => n.id >= 1000 && n.id < 2000 &&
+            (voicePracticeNotice(n.title, n.body) || waterNotice(n.title, n.body)) && !state.reminders.some(r =>
+              r.enabled && r.title && n.title?.endsWith(r.title)));
+          if (stale.length) await legacy.cancel({ notifications: stale.map(n => ({id:n.id})) });
+        } catch {}
+      }
       // 1. 优先使用 v5.5 原生 AlarmManager.setAlarmClock 通道（锁屏/杀后台穿透）
       if (plugins && plugins.FocusGuard && typeof plugins.FocusGuard.scheduleAlarmClock === 'function') {
         try {
@@ -15702,17 +15514,6 @@ function renderLessonFeedback(st) {
             if (p.display !== 'granted' && interactive) {
               await plugins.LocalNotifications.requestPermissions().catch(() => {});
             }
-          }
-          // 从旧通知通道切换到系统闹钟时，取消旧通道里残留的练声通知。
-          const legacy = plugins.LocalNotifications;
-          if (legacy?.getPending && legacy.cancel) {
-            try {
-              const { notifications = [] } = await legacy.getPending();
-              const stale = notifications.filter(n => n.id >= 1000 && n.id < 2000 &&
-                voicePracticeNotice(n.title, n.body) && !state.reminders.some(r =>
-                  r.enabled && r.title && n.title?.endsWith(r.title)));
-              if (stale.length) await legacy.cancel({ notifications: stale.map(n => ({id:n.id})) });
-            } catch {}
           }
           // 清理旧的 1000..1030 每日闹钟槽位
           for (let i = 0; i < 30; i++) {
@@ -15735,9 +15536,6 @@ function renderLessonFeedback(st) {
               minute
             });
             if (res && res.ok) okCount++;
-          }
-          if (typeof scheduleDynamicWaterNotification === 'function') {
-            await scheduleDynamicWaterNotification(false);
           }
           if (interactive) {
             showToast(`✅ 已写入 ${okCount} 个系统级锁屏闹钟（AlarmClock 通道）！`, 'success');
@@ -15774,7 +15572,6 @@ function renderLessonFeedback(st) {
           };
         });
         if (toSchedule.length) await safeScheduleAndroidNotif(LN, toSchedule);
-        if (typeof scheduleDynamicWaterNotification === 'function') await scheduleDynamicWaterNotification(false);
         if (interactive) showToast(`已同步 ${toSchedule.length} 条通知（升级 v5.5 APK 可开启锁屏亮屏闹钟）`, 'success');
         refreshNativePermUI();
       } catch (err) {
@@ -15803,7 +15600,7 @@ function renderLessonFeedback(st) {
             id: 9999,
             triggerAtMs: Date.now() + 5000,
             title: '🔔 系统级锁屏闹钟测试成功',
-            body: '已通过 AlarmClock 通道穿透锁屏！喝水和起床提醒都能锁屏响铃了。',
+            body: '已通过 AlarmClock 通道穿透锁屏！日常提醒和起床闹钟都能锁屏响铃了。',
             repeatDaily: false
           });
           if (res && res.ok) {
@@ -15897,7 +15694,6 @@ function renderLessonFeedback(st) {
       setTimeout(() => {
         if (_isNativeAndroidApp()) {
           syncNativeAndroidAlarms(false);
-          if (typeof scheduleDynamicWaterNotification === 'function') scheduleDynamicWaterNotification();
           refreshNativePermUI();
         }
       }, 1500);
@@ -16231,7 +16027,7 @@ function action(ex,block,inChain){
   }
   function credit(){
     const day=state.currentDay;
-    const tasks=getActiveShift().tasks.filter(t=>t.cat==='练声'||t.title?.includes('哼鸣'));
+    const tasks=DAILY_TASKS.filter(t=>t.cat==='练声'||t.title?.includes('哼鸣'));
     if(!tasks.length||tasks.some(t=>day.completedTaskIds.includes(t.id)))return;
     if(day.dayKey!==getCalendarDateStr()&&day.sleepState==='sleeping')return;
     autoCompleteTodayVocalTask('音乐练习');
