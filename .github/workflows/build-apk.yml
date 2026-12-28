@@ -26,7 +26,8 @@ jobs:
       - name: Prepare www directory and auto-configure GitHub Pages hot-update URL
         run: |
           mkdir -p www
-          cp index.html www/index.html
+          cp index.html app.webmanifest www/
+          cp -R icons www/
           python3 - << 'PY'
           import os, json
           repo_full = os.environ.get('GITHUB_REPOSITORY', '')
@@ -54,6 +55,31 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+
+      - name: Package violet launcher icons
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+          from shutil import copyfile
+          res = Path('android/app/src/main/res')
+          icons = Path('icons')
+          for density, size in [('mdpi',48), ('hdpi',72), ('xhdpi',96), ('xxhdpi',144), ('xxxhdpi',192)]:
+              folder = res / ('mipmap-' + density)
+              folder.mkdir(exist_ok=True)
+              for name in ['ic_launcher.png', 'ic_launcher_round.png']:
+                  copyfile(icons / f'violet-{size}.png', folder / name)
+          drawable = res / 'drawable-nodpi'
+          drawable.mkdir(exist_ok=True)
+          copyfile(icons / 'violet-adaptive.png', drawable / 'violet_launcher.png')
+          folder = res / 'mipmap-anydpi-v26'
+          folder.mkdir(exist_ok=True)
+          xml = '''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@android:color/white" />
+              <foreground android:drawable="@drawable/violet_launcher" />
+          </adaptive-icon>'''
+          for name in ['ic_launcher.xml', 'ic_launcher_round.xml']:
+              (folder / name).write_text(xml, encoding='utf-8')
+          PY
 
       - name: Configure Android permissions, AlarmReceiver (setAlarmClock), and FocusGuard native plugin
         run: |
@@ -605,12 +631,12 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          sed -i -E 's/versionCode [0-9]+/versionCode 50606/; s/versionName "[^"]+"/versionName "5.6.6"/' app/build.gradle
+          sed -i -E 's/versionCode [0-9]+/versionCode 50607/; s/versionName "[^"]+"/versionName "5.6.7"/' app/build.gradle
           ./gradlew assembleDebug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vocal-guardian-android-apk-v5.6.6
+          name: vocal-guardian-android-apk-v5.6.7
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
