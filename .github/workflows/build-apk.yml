@@ -88,7 +88,7 @@ jobs:
           if 'android:usesCleartextTraffic' not in xml:
               xml = xml.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
           if 'AlarmReceiver' not in xml:
-              receiver_xml = '        <receiver android:name=".AlarmReceiver" android:enabled="true" android:exported="false" />\n    </application>'
+              receiver_xml = '        <activity android:name=".AlarmScreen" android:excludeFromRecents="true" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" /><receiver android:name=".AlarmReceiver" android:enabled="true" android:exported="false" />\n    </application>'
               xml = xml.replace('</application>', receiver_xml, 1)
           with open(manifest_path, 'w', encoding='utf-8') as f:
               f.write(xml)
@@ -106,16 +106,13 @@ jobs:
           import android.content.BroadcastReceiver;
           import android.content.Context;
           import android.content.Intent;
-          import android.media.AudioAttributes;
-          import android.media.RingtoneManager;
-          import android.net.Uri;
           import android.os.Build;
           import android.os.PowerManager;
           import androidx.core.app.NotificationCompat;
           import java.util.Calendar;
 
           public class AlarmReceiver extends BroadcastReceiver {
-              public static final String CHANNEL_ID = "vocal_alarm_clock_v2";
+              public static final String CHANNEL_ID = "vocal_alarm_vibrate_565";
 
               @Override
               public void onReceive(Context context, Intent intent) {
@@ -141,25 +138,17 @@ jobs:
                       }
                   } catch (Exception ignored) {}
 
-                  // 2. 创建最高优先级闹钟通知频道（带系统响铃与震动）
+                  // 2. 创建最高优先级闹钟通知频道（只振动）
                   NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                   if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
                       if (ch == null) {
-                          ch = new NotificationChannel(CHANNEL_ID, "系统级锁屏闹钟", NotificationManager.IMPORTANCE_HIGH);
+                          ch = new NotificationChannel(CHANNEL_ID, "锁屏闹钟（只振动）", NotificationManager.IMPORTANCE_HIGH);
                           ch.setDescription("通过系统 AlarmClock 通道触发，支持锁屏亮屏提醒");
                           ch.enableVibration(true);
                           ch.setVibrationPattern(new long[]{0, 450, 220, 450});
                           ch.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-                          ch.setBypassDnd(true);
-                          Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-                          if (soundUri != null) {
-                              AudioAttributes attrs = new AudioAttributes.Builder()
-                                  .setUsage(AudioAttributes.USAGE_ALARM)
-                                  .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                  .build();
-                              ch.setSound(soundUri, attrs);
-                          }
+                          ch.setSound(null, null);
                           nm.createNotificationChannel(ch);
                       }
                   }
@@ -179,12 +168,17 @@ jobs:
                       .setCategory(NotificationCompat.CATEGORY_ALARM)
                       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                       .setAutoCancel(true)
-                      .setDefaults(NotificationCompat.DEFAULT_ALL)
+                      .setDefaults(0)
+                      .setSound(null)
+                      .setVibrate(new long[]{0, 450, 220, 450})
                       .setContentIntent(contentPi)
-                      .setFullScreenIntent(contentPi, true);
+                      .setFullScreenIntent(PendingIntent.getActivity(context, id,
+                          new Intent(context, AlarmScreen.class).putExtra("alarm_id", id)
+                              .putExtra("title", title).putExtra("body", body)
+                              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), piFlags), true);
 
                   if (nm != null) {
-                      nm.notify(id, builder.build());
+                      try { nm.notify(id, builder.build()); } catch (SecurityException ignored) {}
                   }
 
                   // 4. 若为每日循环提醒，自动为明天同一时间续约下一场 AlarmClock
@@ -249,6 +243,59 @@ jobs:
           """
           with open(os.path.join(pkg_dir, 'AlarmReceiver.java'), 'w', encoding='utf-8') as f:
               f.write(receiver_java)
+
+          # 仅展示当前闹钟，锁屏时不暴露主页面或解锁设备。
+          screen_java = """package com.vocalguardian.app;
+
+          import android.app.Activity;
+          import android.app.NotificationManager;
+          import android.content.Intent;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.view.WindowManager;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+
+          public class AlarmScreen extends Activity {
+              @Override protected void onCreate(Bundle saved) {
+                  super.onCreate(saved);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+                      WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON | WindowManager.LayoutParams.FLAG_SECURE);
+                  LinearLayout layout = new LinearLayout(this);
+                  layout.setOrientation(LinearLayout.VERTICAL);
+                  layout.setGravity(Gravity.CENTER);
+                  layout.setBackgroundColor(0xfffaf6f0);
+                  int pad = (int)(24 * getResources().getDisplayMetrics().density);
+                  layout.setPadding(pad,pad,pad,pad);
+                  TextView title = new TextView(this);
+                  title.setTextSize(24);
+                  title.setTextColor(0xff302c28);
+                  title.setText(getIntent().getStringExtra("title"));
+                  layout.addView(title);
+                  ScrollView scroll = new ScrollView(this);
+                  TextView body = new TextView(this);
+                  body.setTextSize(18);
+                  body.setPadding(0,pad,0,pad);
+                  body.setText(getIntent().getStringExtra("body"));
+                  scroll.addView(body);
+                  layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                  Button open = new Button(this);
+                  open.setText("打开应用确认");
+                  open.setOnClickListener(v -> {
+                      NotificationManager nm = (NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+                      if (nm != null) nm.cancel(getIntent().getIntExtra("alarm_id",9001));
+                      startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                      finish();
+                  });
+                  layout.addView(open);
+                  setContentView(layout);
+              }
+          }
+          """
+          with open(os.path.join(pkg_dir, 'AlarmScreen.java'), 'w', encoding='utf-8') as f:
+              f.write(screen_java)
 
           # 3. Create FocusGuardPlugin.java (setAlarmClock + Native TTS + Screen Pinning + Permission Settings)
           plugin_java = """package com.vocalguardian.app;
@@ -328,6 +375,27 @@ jobs:
               }
 
               @PluginMethod
+              public void openFullScreenSettings(PluginCall call) {
+                  try {
+                      Context ctx = getContext();
+                      Intent i = new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",
+                          Uri.parse("package:" + ctx.getPackageName()));
+                      ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                      call.resolve();
+                  } catch (Exception e) { call.reject("Settings unavailable"); }
+              }
+
+              @PluginMethod
+              public void alarmPulse(PluginCall call) {
+                  android.os.Vibrator v = (android.os.Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+                  if (v != null && v.hasVibrator()) {
+                      if (Boolean.TRUE.equals(call.getBoolean("stop", false))) v.cancel();
+                      else v.vibrate(new long[]{0, 450, 220, 450}, -1);
+                  }
+                  call.resolve();
+              }
+
+              @PluginMethod
               public void speak(PluginCall call) {
                   String text = call.getString("text", "");
                   String lang = call.getString("lang", "en-US");
@@ -381,6 +449,9 @@ jobs:
                   res.put("exactAlarm", exactAlarmOk);
                   res.put("overlay", overlayOk);
                   res.put("ignoringBattery", batteryOk);
+                  res.put("silentAlarms", true);
+                  android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                  res.put("fullScreen", Build.VERSION.SDK_INT < 34 || (nm != null && nm.canUseFullScreenIntent()));
                   call.resolve(res);
               }
 
@@ -513,14 +584,6 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(FocusGuardPlugin.class);
                   super.onCreate(savedInstanceState);
-                  if (android.os.Build.VERSION.SDK_INT >= 26) {
-                      android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
-                      android.app.NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(AlarmReceiver.CHANNEL_ID);
-                      if (ch != null && "系统级锁屏闹钟与喝水提醒".contentEquals(ch.getName())) {
-                          ch.setName("系统级锁屏闹钟");
-                          nm.createNotificationChannel(ch);
-                      }
-                  }
               }
 
               @Override
@@ -542,12 +605,12 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          sed -i -E 's/versionCode [0-9]+/versionCode 50604/; s/versionName "[^"]+"/versionName "5.6.4"/' app/build.gradle
+          sed -i -E 's/versionCode [0-9]+/versionCode 50605/; s/versionName "[^"]+"/versionName "5.6.5"/' app/build.gradle
           ./gradlew assembleDebug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vocal-guardian-android-apk-v5.6.4
+          name: vocal-guardian-android-apk-v5.6.5
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30

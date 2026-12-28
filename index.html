@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <meta name="uw-version" content="5.6.4" />
-  <title>低电量声乐养成所 v5.6.4</title>
+  <meta name="uw-version" content="5.6.5" />
+  <title>低电量声乐养成所 v5.6.5</title>
   <script>
 /* Tailwind CSS v3.4.17 · https://cdn.tailwindcss.com/3.4.17
 MIT License
@@ -544,7 +544,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.4 · 检查更新</button>
+              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.5 · 检查更新</button>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -609,10 +609,15 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     </div>
   </header>
 
+  <div id="alarm-legacy-tip" hidden class="bg-amberSoft border-b border-line p-3 text-xs text-ink text-center">
+    旧版安卓锁屏闹钟仍可能响铃。请在「系统级锁屏闹钟」中将声音设为无，保留振动和弹窗。
+    <button type="button" class="py-2 px-3 rounded-xl bg-card font-bold" onclick="openNativePermSetting('notif')">通知设置</button>
+    <button type="button" class="py-2 px-3 font-bold" onclick="this.parentElement.hidden=true;localStorage.setItem('uw.alarm.muted','1')">已设静音</button>
+  </div>
   <!-- 声音权限提示条 -->
   <div id="audio-unlock-banner" class="bg-amberSoft border-b border-line px-4 py-1.5 text-center">
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-2 text-xs text-ink">
-      <span>🔊 轻点一下开启页面声音权限，确保到点自动响铃、水滴音效与钢琴正常发声：</span>
+      <span>🔊 轻点一下开启页面声音权限，确保水滴音效与钢琴正常发声：</span>
       <button onclick="unlockAudioPermission()" class="px-3 py-0.5 rounded-full bg-terra text-white font-bold text-[11px] hover:bg-terraDark active:scale-95 transition-all">
         点击开启声音
       </button>
@@ -2086,6 +2091,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <button id="btn-sub-countup" onclick="switchDatesSubTab('countup')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all">🌱 顺数日（变化/纪念）</button>
         </div>
       </div>
+      <div class="bg-card border border-line rounded-2xl p-4 text-xs space-y-2"><div class="flex flex-wrap items-center gap-2 justify-between"><strong>日期提醒 · 强制弹窗，只振动</strong><button type="button" class="rounded-xl bg-apricot text-ink px-3 py-2 font-bold" onclick="syncNativeAndroidAlarms(true)">开启 / 同步提醒</button></div><p id="date-notice-status" role="status" class="text-muted leading-relaxed"></p><div id="date-notice-today" class="text-sage font-bold break-words"></div></div>
 
       <div id="sub-panel-countdown" class="space-y-5">
         <form onsubmit="addCountdownItem(event)" class="bg-card border border-line rounded-3xl p-5 shadow-soft space-y-3">
@@ -2113,6 +2119,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
               <input id="cd-end-date" type="date" required class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line text-xs font-bold text-ink" />
             </div>
           </div>
+          <div id="cd-notice"></div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -2163,6 +2170,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
               </button>
             </div>
           </div>
+          <div id="cu-notice"></div>
         </form>
         <div id="countup-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </div>
@@ -2294,19 +2302,19 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         <div class="w-11 h-11 rounded-2xl bg-plum text-white flex items-center justify-center text-2xl rec-pulse shrink-0">⌚</div>
         <div>
           <h3 class="font-bold text-lg sm:text-xl text-ink">确认起床闹钟</h3>
-          <p class="text-xs text-muted mt-0.5">可以直接调整起床时间和铃声。</p>
+          <p class="text-xs text-muted mt-0.5">可以直接调整起床时间，到点弹窗并振动。</p>
         </div>
       </div>
 
-      <!-- 起床闹钟时间与铃声 -->
+      <!-- 起床闹钟时间与振动 -->
       <div class="bg-apricot/70 border border-line rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between gap-2 text-xs">
           <span class="font-bold text-ink">⏰ 明早强制起床闹钟：</span>
           <input id="sleep-tomorrow-wake-time" type="time" value="08:30" onchange="updateSleepConfirmBtn()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-terra tabular-nums" />
         </div>
         <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="font-semibold text-muted shrink-0">🔔 叫醒铃声：</span>
-          <select id="sleep-tomorrow-wake-ringtone" class="flex-1 px-2.5 py-1 rounded-xl bg-card border border-line text-xs font-bold text-ink"></select>
+          <span class="font-semibold text-muted shrink-0">📳 强制弹窗 · 只振动</span>
+          <select hidden style="display:none" id="sleep-tomorrow-wake-ringtone" class="flex-1 px-2.5 py-1 rounded-xl bg-card border border-line text-xs font-bold text-ink"></select>
         </div>
       </div>
 
@@ -2343,7 +2351,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         <span>⏰</span><span id="sleep-lock-alarm-text">明早 08:30 强制起床闹钟</span>
       </div>
       <p class="text-xs text-white/40 max-w-xs mx-auto leading-relaxed">
-        纯黑低电量深度蓄电中 · 请保持页面开启以便明早到点自动响铃叫醒<br/>
+        纯黑低电量深度蓄电中 · 请保持页面开启以便明早到点弹窗振动叫醒<br/>
         iPhone 用户可连按三下电源键开启「引导式访问」锁屏助眠
       </p>
       <div class="pt-3 flex flex-col items-center gap-2.5">
@@ -2364,10 +2372,10 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
   </div>
 
   <!-- 强制起床闹钟拦截全屏弹窗（防闭眼滑掉继续睡回笼觉） -->
-  <div id="forced-wake-modal" class="hidden fixed inset-0 z-[78] bg-[#1A130F]/95 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="forced-wake-modal" role="alertdialog" aria-modal="true" style="overflow:auto" class="hidden fixed inset-0 z-[102] bg-[#1A130F]/95 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-card text-ink border-2 border-terra rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl text-center">
       <div class="flex items-center justify-between">
-        <span class="px-3 py-1 rounded-full bg-terra/15 text-terra text-xs font-bold">⏰ 强制起床闹钟响铃中！</span>
+        <span class="px-3 py-1 rounded-full bg-terra/15 text-terra text-xs font-bold">⏰ 起床闹钟 · 只振动</span>
         <span id="forced-wake-time-badge" class="text-sm font-bold tabular-nums text-terra">08:30</span>
       </div>
       <div class="space-y-2">
@@ -2503,7 +2511,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
   <div id="reminders-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-oat text-ink border border-line rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between sticky top-0 bg-oat/95 backdrop-blur py-1 z-10 border-b border-line">
-        <h2 class="font-bold text-lg text-ink">🔔 自定义铃声与每日提醒中心</h2>
+        <h2 class="font-bold text-lg text-ink">📳 每日提醒 · 强制弹窗，只振动</h2>
         <button onclick="closeRemindersModal()" class="px-3 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink">✕ 关闭</button>
       </div>
 
@@ -2511,7 +2519,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="font-bold text-sm text-ink">📱 安卓 App 原生闹钟与防切屏权限</h3>
-            <p class="text-[11px] text-muted mt-0.5">开启后，即使划掉 App 或锁屏，每日提醒也能准时弹窗响铃；专注时还能调用系统「屏幕固定」防手滑切出。</p>
+            <p id="alarm-mode-tip" class="text-[11px] text-muted mt-0.5">网页打开时弹窗，振动需设备支持。安卓锁屏提醒需要系统通知、精确闹钟和全屏通知权限。</p>
           </div>
           <span id="native-env-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-card border border-line text-muted">检测环境中…</span>
         </div>
@@ -2523,17 +2531,18 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="syncNativeAndroidAlarms(true)" class="px-3.5 py-2 rounded-xl bg-terra text-white text-xs font-bold shadow-sm active:scale-95 transition">🔔 一键授权并同步系统闹钟</button>
-          <button type="button" onclick="sendNativeTestNotification()" class="px-3 py-2 rounded-xl bg-card border border-line text-xs font-bold text-ink active:scale-95 transition">🧪 3秒测试推送</button>
+          <button type="button" onclick="sendNativeTestNotification()" class="px-3 py-2 rounded-xl bg-card border border-line text-xs font-bold text-ink active:scale-95 transition">🧪 5 秒测试振动</button>
           <button type="button" onclick="openNativePermSetting('alarm')" class="px-2.5 py-2 rounded-xl bg-card border border-line text-[11px] font-bold text-ink">⏰ 精确闹钟设置</button>
           <button type="button" onclick="openNativePermSetting('battery')" class="px-2.5 py-2 rounded-xl bg-card border border-line text-[11px] font-bold text-ink">🔋 忽略电池优化</button>
           <button type="button" onclick="openNativePermSetting('overlay')" class="px-2.5 py-2 rounded-xl bg-card border border-line text-[11px] font-bold text-ink">🛡️ 悬浮窗设置</button>
           <button type="button" onclick="openNativePermSetting('notif')" class="px-2.5 py-2 rounded-xl bg-card border border-line text-[11px] font-bold text-ink">🔔 通知设置</button>
+          <button hidden id="alarm-full-settings" type="button" onclick="openNativePermSetting('full')" class="px-3 py-2 rounded-xl bg-card border border-line text-xs">全屏通知设置</button>
         </div>
       </div>
 
       <div class="bg-card border border-line rounded-3xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-bold text-sm text-ink">🎵 铃声库（上传音频 / 麦克风现录 / 5款内置合成）</h3>
+          <h3 class="font-bold text-sm text-ink">🎵 音频库（仅手动试听）</h3>
           <div class="flex items-center gap-2 bg-apricot border border-line rounded-xl px-3 py-1.5">
             <span class="text-xs font-bold">🔊</span>
             <input id="ringtone-volume-slider" type="range" min="10" max="100" value="80" oninput="updateRingtoneVolume(this.value)" class="w-20 accent-terra" />
@@ -2578,7 +2587,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <input type="hidden" id="rem-edit-id" value="" />
           <div class="sm:col-span-3"><input id="rem-input-time" type="time" required value="15:15" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-xs font-bold text-ink" /></div>
           <div class="sm:col-span-5"><input id="rem-input-title" type="text" required placeholder="提醒标题（如：23:30 准时睡觉）" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-xs text-ink" /></div>
-          <div class="sm:col-span-4"><select id="rem-input-ringtone" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-xs font-bold text-ink"></select></div>
+          <div class="sm:col-span-4"><select hidden style="display:none" id="rem-input-ringtone" class="w-full px-3 py-2 rounded-xl bg-apricot border border-line text-xs font-bold text-ink"></select><span class="text-xs text-sage">📳 强制弹窗 · 只振动</span></div>
           <div class="sm:col-span-2">
             <select id="rem-input-tone" class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line text-xs font-bold text-ink">
               <option value="gentle">🌸 温柔哄劝</option>
@@ -2674,21 +2683,21 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     </div>
   </div>
 
-  <!-- 循环响铃提醒弹窗 -->
-  <div id="alarm-modal" class="hidden fixed inset-0 z-[66] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+  <!-- 只振动提醒弹窗 -->
+  <div id="alarm-modal" role="alertdialog" aria-modal="true" style="overflow:auto" class="hidden fixed inset-0 z-[101] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-card text-ink border-2 border-terra rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <span id="alarm-tone-badge" class="px-3 py-1 rounded-full bg-terra/15 text-terra text-xs font-bold">🔔 霸道督促响铃中</span>
+        <span id="alarm-tone-badge" class="px-3 py-1 rounded-full bg-terra/15 text-terra text-xs font-bold">📳 强制提醒</span>
         <span id="alarm-time-badge" class="text-sm font-bold tabular-nums text-muted">--:--</span>
       </div>
       <div class="flex items-center gap-3">
         <div class="w-12 h-12 rounded-2xl bg-terra text-white flex items-center justify-center text-2xl rec-pulse shrink-0">🔔</div>
         <div>
-          <h3 id="alarm-title" class="font-bold text-lg text-ink">提醒标题</h3>
-          <div id="alarm-ringtone-name" class="text-[11px] text-sage font-semibold mt-0.5">🎵 正在循环播放...</div>
+          <h3 id="alarm-title" style="overflow:auto;max-height:15vh;overflow-wrap:anywhere" class="font-bold text-lg text-ink">提醒标题</h3>
+          <div id="alarm-ringtone-name" class="text-[11px] text-sage font-semibold mt-0.5">📳 只振动 · 无铃声</div>
         </div>
       </div>
-      <p id="alarm-message" class="text-sm text-ink/90 bg-apricot/80 border border-line rounded-2xl p-4 leading-relaxed"></p>
+      <p id="alarm-message" style="overflow:auto;max-height:35vh;overflow-wrap:anywhere" class="text-sm text-ink/90 bg-apricot/80 border border-line rounded-2xl p-4 leading-relaxed"></p>
       <div class="flex gap-2.5">
         <button onclick="dismissAlarmModal(false)" class="flex-1 py-3 rounded-xl bg-apricot border border-line text-ink font-bold text-sm">收到，马上去做</button>
         <button onclick="dismissAlarmModal(true)" class="flex-1 py-3 rounded-xl bg-terra text-white font-bold text-sm shadow-glow">🔒 直接锁屏干活</button>
@@ -2963,8 +2972,8 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-bold text-muted mb-1">🎵 绑定铃声</label>
-            <select id="gb-rem-ringtone" class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line font-bold text-ink"></select>
+            <label class="block font-bold text-muted mb-1">📳 强制弹窗 · 只振动</label>
+            <select hidden style="display:none" id="gb-rem-ringtone" class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line font-bold text-ink"></select>
           </div>
           <div>
             <label class="block font-bold text-muted mb-1">💬 督促风格</label>
@@ -3117,8 +3126,8 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-bold text-muted mb-1">🎵 绑定铃声</label>
-            <select id="lr-ringtone" class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line font-bold text-ink"></select>
+            <label class="block font-bold text-muted mb-1">📳 强制弹窗 · 只振动</label>
+            <select hidden style="display:none" id="lr-ringtone" class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line font-bold text-ink"></select>
           </div>
           <div>
             <label class="block font-bold text-muted mb-1">💬 督促风格</label>
@@ -3189,8 +3198,8 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-bold text-muted mb-1">🎵 绑定铃声</label>
-            <select id="lang-rem-ringtone" class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line font-bold text-ink"></select>
+            <label class="block font-bold text-muted mb-1">📳 强制弹窗 · 只振动</label>
+            <select hidden style="display:none" id="lang-rem-ringtone" class="w-full px-2.5 py-2 rounded-xl bg-apricot border border-line font-bold text-ink"></select>
           </div>
           <div>
             <label class="block font-bold text-muted mb-1">💬 督促风格</label>
@@ -3391,10 +3400,10 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     function retiredReminder(r, migrate) {
       if (!r) return false;
-      if (['r-water','r-shift','r-shift-select','r-shift-reminder'].includes(r.id)) return true;
+      if (['r-wash','r-water','r-shift','r-shift-select','r-shift-reminder'].includes(r.id)) return true;
       if (r.id === 'r-dinner' && (shiftNotice(r.title,r.message) ||
           (r.time === '16:40' && r.title === '吃温热晚餐'))) return true;
-      if (!migrate || /^r-(?:wash|trilingual|daily-lyric|garageband)$/.test(r.id)) return false;
+      if (!migrate || /^r-(?:trilingual|daily-lyric|garageband)$/.test(r.id)) return false;
       return shiftNotice(r.title,r.message) || waterNotice(r.title,r.message) ||
         /距上次喝水|喝一口润润嗓子/.test(String(r.title || '') + (r.message || ''));
     }
@@ -3404,6 +3413,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       if (!(id >= 1000 && id < 2000)) return false;
       const name = String(n.title || '').replace(/^[🌸🔥]\s*/u,'');
       if (state.reminders.some(r=>r.enabled && r.title === name && (!r.message || r.message === n.body))) return false;
+      if (name === '放下手机热水洗漱 + 戴睡眠手表' || name === '洗漱') return true;
       return name === '吃温热晚餐' || shiftNotice(name,n.body) || waterNotice(name,n.body) ||
         /距上次喝水|喝一口润润嗓子/.test(name + (n.body || '')) || voicePracticeNotice(name,n.body);
     }
@@ -3473,9 +3483,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       return first || changed;
     }
 
-    const DEFAULT_REMINDERS = [
-      { id: 'r-wash', time: '22:45', title: '放下手机热水洗漱 + 戴睡眠手表', ringtoneId: 'builtin_chime', tone: 'strict', message: '严禁回家往床上一躺刷短视频！快去洗漱并戴好睡眠手表准备熄灯！', enabled: true }
-    ];
+    const DEFAULT_REMINDERS = [];
 
     const DEFAULT_VIDEO_CATS = ['声乐开嗓', '气息与发声', '肩颈体态', '温和拉伸', '睡前放松', '其他吃灰'];
     const DEFAULT_QUICK_CAPSULES = [
@@ -3648,6 +3656,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         if (wasSleeping && state.currentDay.sleepState !== 'sleeping') hideSleepOverlays();
         if (currentTab === 'schedule') renderScheduleTab();
         else if (currentTab === 'meals') renderMealsTab();
+        if (currentTab === 'dates') renderDatesTab(); else DateNotices.refresh();
         updateFabNoteBadge();
         window.UserworkStudio?.calendar();
         if (window.VL?.audio) VL.audio.setSensitivity(Number(state.vl?.micGate) || 2.5);
@@ -4043,7 +4052,44 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       }
     }
 
+    const legacySoundTip='旧版安卓可能有系统提示音。请点「通知设置」，在「系统级锁屏闹钟」中把声音设为无，保留振动和弹窗。';
+    function clearSystemCard(id) {
+      const ln=_getCapPlugins()?.LocalNotifications;
+      if (ln?.removeDeliveredNotifications) ln.removeDeliveredNotifications({notifications:[{id}]}).catch(()=>{});
+    }
+    // 同时有多个弹窗时，确认一个不能中断其余闹钟。
+    const alarmBuzz=(()=>{
+      const active=new Set();
+      let timer=0;
+      function pulse(stop=false) {
+        try {
+          if (_isNativeAndroidApp() && window.Capacitor?.PluginHeaders?.some(p=>p.name==='FocusGuard' && p.methods?.some(m=>m.name==='alarmPulse'))) {
+            _getCapPlugins().FocusGuard.alarmPulse({stop}).catch(()=>{});
+          } else navigator.vibrate?.(stop?0:[450,220,450]);
+        } catch {}
+      }
+      function resume() {
+        clearInterval(timer); timer=0;
+        if (!active.size || document.hidden) return;
+        pulse();
+        timer=setInterval(()=>pulse(),4000);
+      }
+      document.addEventListener('visibilitychange',resume);
+      return {
+        start(key) { stopAllRingtonePreview(); active.add(key); resume(); },
+        stop(key) { if (active.delete(key) && !active.size) { clearInterval(timer); timer=0; pulse(true); } }
+      };
+    })();
+    async function silentWebAlert(title,body) {
+      if (_isNativeAndroidApp() || window.Notification?.permission!=='granted') return;
+      try {
+        const reg=await navigator.serviceWorker?.getRegistration();
+        if (reg?.active) await reg.showNotification(title,{body,silent:true});
+        else new Notification(title,{body,silent:true});
+      } catch {}
+    }
     function stopForcedSleepRing() {
+      alarmBuzz.stop('sleep');
       try { if (typeof stopAllRingtonePreview === 'function') stopAllRingtonePreview(); } catch (e) {}
       try { if (typeof stopActiveAlarmAudio === 'function') stopActiveAlarmAudio(); } catch (e) {}
       if (typeof activeAudioElement !== 'undefined' && activeAudioElement) {
@@ -4067,10 +4113,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       if (rSel) rSel.innerHTML = buildRingtoneOptionsHTML(state.currentDay.tomorrowWakeRingtone || 'builtin_bossy');
       updateSleepConfirmBtn();
       document.getElementById('forced-sleep-modal').classList.remove('hidden');
-      // 仅自动到点时响一声柔和提醒（不再无限循环吵闹），点弹窗内任何选项自动静音
-      if (!manual) {
-        try { playQuickFeedbackChime('ding'); } catch (e) {}
-      }
+      if (!manual) alarmBuzz.start('sleep');
     }
     function updateSleepConfirmBtn() {
       const watchOk = document.getElementById('sleep-watch-checkbox').checked;
@@ -4083,11 +4126,13 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         : (!timeVal ? '请设置起床时间' : '请勾选「我已戴好睡眠手表」');
     }
     function snoozeForcedSleep15() {
+      alarmBuzz.stop('sleep');
       stopAllRingtonePreview(); document.getElementById('forced-sleep-modal').classList.add('hidden');
       state.currentDay.forcedSleepSnoozeUntil = Date.now() + 15 * 60 * 1000; saveState();
       showToast('⏳ 已紧急延后 15 分钟，到点再次强制弹窗！', 'warn');
     }
     function enterSleepLockScreen() {
+      alarmBuzz.stop('sleep');
       stopAllRingtonePreview(); document.getElementById('forced-sleep-modal').classList.add('hidden');
       const wakeTime = document.getElementById('sleep-tomorrow-wake-time').value || state.wakeTime;
       const wakeRing = document.getElementById('sleep-tomorrow-wake-ringtone')?.value || 'builtin_bossy';
@@ -4124,14 +4169,11 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       tapBtn.className = 'w-full py-3.5 rounded-2xl bg-amberSoft border-2 border-terra text-terra font-bold text-sm active:scale-95 transition-all';
       document.getElementById('btn-confirm-wake-stop').disabled = true;
       document.getElementById('forced-wake-modal').classList.remove('hidden');
-      playRingtoneById(state.currentDay.tomorrowWakeRingtone || 'builtin_bossy', true);
-      if (!isTest) {
-        try { if ('Notification' in window && Notification.permission === 'granted') new Notification(`⏰ ${tWake} 强制起床！`, { body: `快清醒开启新的一天！` }); } catch (e) {}
-      }
+      alarmBuzz.start('wake');
+      if (!isTest) silentWebAlert('⏰ '+tWake+' 强制起床！','快清醒开启新的一天！');
     }
     function tapWakeAwakeCheck() {
       wakeTapCount = Math.min(3, wakeTapCount + 1);
-      playQuickFeedbackChime('ding');
       const tapBtn = document.getElementById('btn-wake-tap-awake');
       if (wakeTapCount < 3) {
         tapBtn.textContent = `👋 拍拍脸清醒一下（点满 3 下解锁：${wakeTapCount} / 3）`;
@@ -4142,14 +4184,15 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
       }
     }
     function snoozeForcedWake5() {
-      stopAllRingtonePreview();
+      alarmBuzz.stop('wake'); clearSystemCard(8802);
       document.getElementById('forced-wake-modal').classList.add('hidden');
       state.currentDay.wakeAlarmSnoozeUntil = Date.now() + 5 * 60 * 1000;
+      scheduleNativeWakeupAlarm(state.currentDay.tomorrowWakeTime || state.wakeTime, state.currentDay.wakeAlarmSnoozeUntil);
       saveState();
-      showToast('⏳ 仅限 5 分钟后再次强制响铃叫醒！', 'warn');
+      showToast('⏳ 仅限 5 分钟后再次强制振动叫醒！', 'warn');
     }
     function confirmForcedWakeUp() {
-      stopAllRingtonePreview();
+      alarmBuzz.stop('wake'); clearSystemCard(8802);
       document.getElementById('forced-wake-modal').classList.add('hidden');
       wakeUpAndStartNewDay();
     }
@@ -4202,6 +4245,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     let bootPickedEnergy = 'med';
     function hideSleepOverlays() {
       clearInterval(tempUnlockTimerHandle);
+      alarmBuzz.stop('sleep'); alarmBuzz.stop('wake');
       for (const id of ['temp-unlock-banner','sleep-lock-screen','forced-wake-modal','forced-sleep-modal'])
         document.getElementById(id)?.classList.add('hidden');
       releaseWakeLock('sleep-lock');
@@ -4431,7 +4475,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
                 <div class="flex items-center gap-2 pt-1 border-t border-line/70">
                   <span class="text-[11px] text-muted shrink-0">⏰ 具体时间：</span>
                   <input id="note-time-${n.id}" type="time" value="16:00" class="px-2 py-1 rounded-lg bg-apricot border border-line text-xs font-bold text-ink" />
-                  <button onclick="setNoteActionExactTime('${n.id}')" class="px-3 py-1 rounded-lg bg-terra text-white font-bold text-[11px]">定好响铃</button>
+                  <button onclick="setNoteActionExactTime('${n.id}')" class="px-3 py-1 rounded-lg bg-terra text-white font-bold text-[11px]">定好振动</button>
                 </div>
               </div>
             ` : ''}
@@ -4459,7 +4503,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         message: `你刚才标记这条有用，现在提醒你：${noteObj.text}`, enabled: true });
       if (!saveState()) return;
       syncNativeAndroidAlarms(false); updateFabNoteBadge(); renderNotesReviewList();
-      showToast(`⏰ 已设定${date === today ? '今日' : date} ${hhmm} 响铃！`, 'success');
+      showToast(`⏰ 已设定${date === today ? '今日' : date} ${hhmm} 振动！`, 'success');
     }
     function setNoteActionLaterMins(id, mins) {
       const n = state.quickNotes.find(x => x.id === id); if (!n) return;
@@ -5195,6 +5239,196 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     /**************************************************************************
      * 12. 模块五B：时光管家（倒数日保质更换 + 顺数日变化时间轴）
      **************************************************************************/
+
+    // 只保存每张卡的配置。系统排程和已确认记录属于当前设备，不跟随备份迁移。
+    const DateNotices = (() => {
+      const clock = /^([01]\d|2[0-3]):[0-5]\d$/, scheduledKey='uw.date.schedule.1', ackKey='uw.date.ack.1';
+      const el = id=>document.getElementById(id);
+      const list = up => (up ? state.countups : state.countdowns) || [];
+      function config(item,up) {
+        const s=item?.dateNotice;
+        return {
+          on:s?.on ?? !['cu-init-1','cd-init-1'].includes(item?.id),
+          time:clock.test(s?.time) ? s.time : '09:00',
+          days:Array.isArray(s?.days) ? [...new Set(s.days.filter(d=>Number.isInteger(d)&&d>=Number(up)&&d<=99999))] : up?[30,100]:[7,3,1,0],
+          yearly:up && (s?.yearly ?? true)
+        };
+      }
+      function editor(item,up) {
+        const c=config(item,up);
+        const days=up ? (c.days.length?'第 '+c.days.join('、')+' 天':'') :
+          [c.days.some(Boolean)?'提前 '+c.days.filter(Boolean).join('、')+' 天':'',c.days.includes(0)?'当天':''].filter(Boolean).join('和');
+        const summary=c.on?[days,c.yearly?'每周年':'',c.time].filter(Boolean).join(' · '):'已关闭';
+        return `<details class="border border-line rounded-xl p-3 text-xs space-y-2" data-up="${Number(up)}" data-key="${escapeHtml(item?.id)}">
+          <summary class="cursor-pointer text-sage font-bold break-words">${up?'纪念':'到期'}提醒 · ${summary}</summary>
+          <div class="flex flex-wrap items-center gap-3"><label><input type="checkbox" data-on ${c.on?'checked':''}> 提醒我</label>
+          <label>时间 <input type="time" class="bg-apricot rounded-xl p-2" data-time value="${c.time}"></label></div>
+          <label class="block">${up?'第几天（起始日为第 1 天）':'提前几天（0 表示到期当天）'}，多个用逗号隔开
+            <input type="text" class="w-full mt-1 bg-apricot rounded-xl p-2" data-days value="${c.days.join(', ')}"></label>
+          ${up?`<label class="block"><input type="checkbox" data-year ${c.yearly?'checked':''}> 每年周年当天（2 月 29 日逢平年用 2 月 28 日）</label>`:''}
+          ${item?'<button type="button" class="px-3 py-2 rounded-xl bg-sage text-white font-bold" onclick="DateNotices.update(this)">保存提醒</button>':'<p class="text-muted">随新增记录一起保存</p>'}
+        </details>`;
+      }
+      function read(root,up) {
+        const on=root.querySelector('[data-on]').checked, time=root.querySelector('[data-time]').value;
+        const yearly=up && root.querySelector('[data-year]').checked;
+        const tokens=root.querySelector('[data-days]').value.split(/[,，、\s]+/).filter(Boolean);
+        if (!clock.test(time) || (on && !yearly && !tokens.length) ||
+            tokens.some(t=>!/^\d{1,5}$/.test(t) || +t<Number(up))) {
+          showToast('请填写时间和'+(up?'第 1 至 99999 天的整数，或只勾选周年':'0 至 99999 的整数天数')+'，用逗号隔开','warn');
+          return null;
+        }
+        return {on,time,days:[...new Set(tokens.map(Number))].sort((a,b)=>up?a-b:b-a),yearly};
+      }
+      function update(btn) {
+        const root=btn.closest('details'), up=root.dataset.up==='1';
+        const item=list(up).find(v=>String(v.id)===root.dataset.key), c=read(root,up);
+        if (!c || !item) return;
+        const prev=item.dateNotice;
+        item.dateNotice=c;
+        if (!saveState()) { item.dateNotice=prev; return; }
+        renderDatesTab();
+        showToast(c.on?'日期提醒已保存':'这条日期提醒已关闭','success');
+      }
+      function plan(today) {
+        const groups=new Map();
+        for (const up of [false,true]) for (const item of list(up)) {
+          const c=config(item,up), base=up?item.startDate:item.endDate;
+          if (!c.on || !/^\d{4}-\d\d-\d\d$/.test(base) || !Number.isFinite(localDueAt(base,c.time))) continue;
+          function add(day,text) {
+            const at=localDueAt(day,c.time);
+            if (day<today || !Number.isFinite(at)) return;
+            if (!groups.has(at)) groups.set(at,{at,day,time:c.time,entries:new Map()});
+            const entries=groups.get(at).entries, key=JSON.stringify([up,item.id,base,at]);
+            if (!entries.has(key)) entries.set(key,{key,name:up?item.title:item.name,reasons:[]});
+            entries.get(key).reasons.push(text);
+          }
+          for (const d of c.days) {
+            const action=item.cat==='日用耗材'?'更换':'到期';
+            add(addDaysStr(base,up?d-1:-d),up?'第 '+d+' 天':(d?'还有 '+d+' 天':'今天')+action);
+          }
+          if (c.yearly) {
+            const start=+base.slice(0,4), first=Math.max(start+1,+today.slice(0,4));
+            for (let y=first;y<first+5;y++) {
+              let day=y+base.slice(4);
+              if (base.endsWith('-02-29') && new Date(day+'T12:00:00').getMonth()!==1) day=y+'-02-28';
+              add(day,(y-start)+' 周年');
+            }
+          }
+        }
+        // 每分钟一个独立系统编号，同一时刻合并，避免多项相互遮盖。
+        const used=new Set();
+        return [...groups.values()].sort((a,b)=>a.at-b.at).map(g=>{
+          let id=400000000+Math.floor(g.at/60000)%100000000;
+          while (used.has(id)) id++;
+          used.add(id);
+          const rows=[...g.entries.values()].map(e=>({key:e.key,line:e.name+' · '+e.reasons.join(' / ')}));
+          return {day:g.day,time:g.time,at:g.at,id,rows,body:rows.map(e=>e.line).join('；')};
+        });
+      }
+      const status=text=>{ el('date-notice-status').textContent=text; };
+      function stored(key) {
+        try { const a=JSON.parse(localStorage.getItem(key)); if (Array.isArray(a)) return a; } catch {}
+        return [];
+      }
+      let events=[], today='', pending=null, started=false, active=null, zone;
+      const acknowledged=new Set();
+      function next() {
+        if (!started || document.hidden || active) return;
+        if (!events.length || events[0].at>Date.now()) return;
+        const seen=new Set([...stored(ackKey),...acknowledged]);
+        for (const e of events) {
+          if (e.at>Date.now()) break;
+          if (e.day!==getCalendarDateStr()) continue;
+          const rows=e.rows.filter(r=>!seen.has(r.key));
+          if (!rows.length) continue;
+          active={id:e.id,keys:rows.map(r=>r.key)};
+          presentAlarm({title:'到期与纪念提醒',tone:'date',time:e.time,message:rows.map(r=>r.line).join('；')});
+          break;
+        }
+      }
+      function acknowledge() {
+        if (!active) return;
+        active.keys.forEach(k=>acknowledged.add(k));
+        const seen=new Set([...stored(ackKey),...acknowledged]);
+        try { localStorage.setItem(ackKey,JSON.stringify(events.filter(e=>e.day===today).flatMap(e=>e.rows.map(r=>r.key)).filter(k=>seen.has(k)))); } catch {}
+        clearSystemCard(active.id);
+        active=null;
+      }
+      async function schedule(force) {
+        const fg=_getCapPlugins()?.FocusGuard;
+        if (!_isNativeAndroidApp() || !fg?.scheduleAlarmClock) {
+          status('网页运行时强制弹窗。振动需设备支持，锁屏提醒需安卓 App。');
+          return;
+        }
+        const now=Date.now(), future=events.filter(e=>e.at>now);
+        const room=Math.max(0,Math.min(350,450-state.reminders.filter(nativeReminderEnabled).length));
+        const planned=future.slice(0,room);
+        const ids=new Set(planned.map(e=>e.id));
+        const old=stored(scheduledKey).filter(n=>Number.isInteger(n.id)&&n.id>=400000000&&n.id<500000000);
+        const previous=new Map(old.map(n=>[n.id,n]));
+        const tasks=planned.map(e=>({id:e.id,at:e.at,body:e.body}));
+        // 写入前登记需要管理的编号，中断后重新打开也能撤销。绝不批量取消个人闹钟。
+        const stale=old.filter(n=>!ids.has(n.id));
+        localStorage.setItem(scheduledKey,JSON.stringify([...tasks,...stale]));
+        for (const n of stale) {
+          await fg.cancelAlarmClock({id:n.id});
+          if (!events.some(e=>e.id===n.id)) clearSystemCard(n.id);
+        }
+        for (const e of tasks) {
+          const prev=previous.get(e.id);
+          if (!force && prev?.at===e.at && prev.body===e.body) continue;
+          if (e.at<=Date.now()) continue;
+          const result=await fg.scheduleAlarmClock({id:e.id,triggerAtMs:e.at,title:'到期与纪念提醒',body:e.body,repeatDaily:false});
+          if (!result?.ok) throw Error('schedule');
+        }
+        localStorage.setItem(scheduledKey,JSON.stringify(tasks));
+        const s=await fg.getPermissionStatus?.();
+        const tips=[];
+        if (!s?.silentAlarms) tips.push(legacySoundTip);
+        if (s?.notifications===false || s?.exactAlarm===false) tips.push('请开启通知和精确闹钟权限。');
+        if (s?.fullScreen===false) tips.push('锁屏弹窗需开启全屏通知权限。');
+        if (future.length>planned.length) tips.push('已排入最近 '+planned.length+' 个时刻，后续打开会补排。');
+        status(tips.join(' ') || '已同步手机锁屏闹钟，同一时刻合并弹出。');
+      }
+      function refresh(force=false) {
+        if (!started) return;
+        today=getCalendarDateStr();
+        zone=new Date().getTimezoneOffset();
+        events=plan(today);
+        el('date-notice-today').textContent=events.filter(e=>e.day===today).map(e=>'今天 '+e.time+' · '+e.body).join('　');
+        if (active && !active.keys.every(k=>events.some(e=>e.rows.some(r=>r.key===k)))) {
+          active=null;
+          dismissAlarmModal(false);
+        }
+        playNextReminder();
+        const job=(pending||Promise.resolve()).then(()=>schedule(force)).catch(()=>{
+          status('日期闹钟同步未完成，请检查手机权限后重新同步。');
+        });
+        pending=job;
+        job.then(()=>{ if (pending===job) pending=null; });
+        return job;
+      }
+      function render() {
+        for (const up of [false,true]) {
+          const host=el(up?'cu-notice':'cd-notice');
+          if (!host.firstElementChild) host.innerHTML=editor(null,up);
+        }
+        refresh();
+      }
+      function start() {
+        started=true;
+        document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refresh(true); });
+        window.addEventListener('pageshow',()=>refresh(true));
+        refresh(true);
+      }
+      function tick() {
+        if (today!==getCalendarDateStr() || zone!==new Date().getTimezoneOffset()) refresh(true);
+      }
+      return {render,editor,read,update,start,tick,refresh,next,acknowledge,async idle(){while (pending) await pending;}};
+    })();
+
+
     let activeDatesSubTab = 'countdown', pendingCdPhotoDataUrl = '';
     function switchDatesSubTab(sub) {
       activeDatesSubTab = sub;
@@ -5221,7 +5455,9 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     }
     function addCountdownItem(e) {
       e.preventDefault(); const name = document.getElementById('cd-item-name').value.trim(), endDate = document.getElementById('cd-end-date').value; if (!name || !endDate) return;
-      state.countdowns.push({ id: `cd_${Date.now()}`, name, cat: document.getElementById('cd-item-cat').value, startDate: document.getElementById('cd-start-date').value || getCalendarDateStr(), endDate, photoDataUrl: pendingCdPhotoDataUrl || '' });
+      const dateNotice = DateNotices.read(document.getElementById('cd-notice'), false); if (!dateNotice) return;
+      state.countdowns.push({ dateNotice, id: `cd_${Date.now()}`, name, cat: document.getElementById('cd-item-cat').value, startDate: document.getElementById('cd-start-date').value || getCalendarDateStr(), endDate, photoDataUrl: pendingCdPhotoDataUrl || '' });
+      document.getElementById('cd-notice').replaceChildren();
       pendingCdPhotoDataUrl = ''; document.getElementById('cd-item-name').value = ''; document.getElementById('cd-photo-input').value = ''; document.getElementById('cd-photo-label').textContent = '拍包装日期(选填)';
       saveState(); renderDatesTab(); renderHomeMiniStrip(); showToast(`⏳ 已添加倒数日：${name}`, 'success');
     }
@@ -5235,7 +5471,9 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     function deleteCountdownItem(id) { state.countdowns = state.countdowns.filter(c => c.id !== id); saveState(); renderDatesTab(); renderHomeMiniStrip(); }
     function addCountupItem(e) {
       e.preventDefault(); const title = document.getElementById('cu-title').value.trim(); if (!title) return;
-      state.countups.unshift({ id: `cu_${Date.now()}`, title, cat: document.getElementById('cu-cat').value, startDate: document.getElementById('cu-start-date').value || getCalendarDateStr(), pinned: false, logs: [] });
+      const dateNotice = DateNotices.read(document.getElementById('cu-notice'), true); if (!dateNotice) return;
+      state.countups.unshift({ dateNotice, id: `cu_${Date.now()}`, title, cat: document.getElementById('cu-cat').value, startDate: document.getElementById('cu-start-date').value || getCalendarDateStr(), pinned: false, logs: [] });
+      document.getElementById('cu-notice').replaceChildren();
       document.getElementById('cu-title').value = ''; saveState(); renderDatesTab(); renderHomeMiniStrip();
     }
     function togglePinCountup(id) {
@@ -5270,6 +5508,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
               <div class="w-full h-2 rounded-full bg-apricot overflow-hidden"><div class="h-full ${bar} rounded-full" style="width:${left < 0 ? 100 : pct}%"></div></div>
               ${c.photoDataUrl ? `<img src="${c.photoDataUrl}" onclick="openLightbox('${c.photoDataUrl}', '${escapeHtml(c.name)}')" class="w-full h-24 object-cover rounded-xl cursor-zoom-in border border-line" />` : ''}
             </div>
+            ${DateNotices.editor(c,false)}
             <div class="flex items-center gap-1.5 pt-2 border-t border-line">
               <button onclick="addCountdownToShopping('${c.id}')" class="flex-1 py-2 px-2 rounded-xl bg-amberSoft text-ink font-bold text-[11px]">🛒 快没了·加采购</button>
               <button onclick="renewCountdownItem('${c.id}')" class="flex-1 py-2 px-2 rounded-xl bg-sageSoft text-sage font-bold text-[11px]">🔁 已换新·重计时</button>
@@ -5290,6 +5529,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
               <div class="flex items-center justify-end gap-1 mt-1"><button onclick="togglePinCountup('${cu.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${cu.pinned ? 'bg-sage text-white' : 'bg-apricot text-muted'}">${cu.pinned ? '📌 已置顶' : '📌 置顶首页'}</button><button onclick="deleteCountupItem('${cu.id}')" class="text-muted hover:text-terra text-xs">🗑️</button></div>
             </div>
           </div>
+          ${DateNotices.editor(cu,true)}
           <div class="bg-apricot/45 border border-line rounded-2xl p-3 space-y-2">
             <div class="text-[11px] font-bold text-ink">📝 阶段变化小记</div>
             <div class="flex gap-1.5"><input id="cu-log-inp-${cu.id}" type="text" placeholder="记录今天的小进步..." class="flex-1 px-2.5 py-1.5 rounded-xl bg-card border border-line text-xs text-ink" /><button onclick="addCountupLog('${cu.id}')" class="px-3 py-1.5 rounded-xl bg-sage text-white font-bold text-xs shrink-0">记一句</button></div>
@@ -5297,6 +5537,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           </div>
         </div>
       `).join('');
+      DateNotices.render();
     }
 
     /**************************************************************************
@@ -5442,7 +5683,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         <div class="bg-card border ${r.enabled ? 'border-line' : 'opacity-60 border-line/50'} rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-start gap-2.5">
             <div class="px-2.5 py-1.5 rounded-xl bg-apricot border border-line text-center shrink-0"><div class="text-sm font-bold tabular-nums text-ink">${r.time}</div><div class="text-[10px] font-bold ${r.tone === 'strict' ? 'text-terra' : 'text-sage'}">${r.tone === 'strict' ? '🔥毒舌' : '🌸温柔'}</div></div>
-            <div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-xs sm:text-sm text-ink">${escapeHtml(r.title)}</span></div><p class="text-[11px] text-muted mt-0.5">${escapeHtml(r.message)}</p><select onchange="changeReminderRingtone('${r.id}', this.value)" class="mt-1.5 px-2 py-0.5 rounded-lg bg-apricot border border-line text-[11px] font-bold text-ink max-w-[190px]">${buildRingtoneOptionsHTML(r.ringtoneId)}</select></div>
+            <div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-xs sm:text-sm text-ink">${escapeHtml(r.title)}</span></div><p class="text-[11px] text-muted mt-0.5">${escapeHtml(r.message)}</p><span class="text-xs text-sage">📳 只振动</span></div>
           </div>
           <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
             <button onclick="triggerAlarmModal('${r.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft text-[11px] font-bold text-ink">🔔 测试</button>
@@ -5483,29 +5724,33 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         if (noteReminderTime(r)) r.enabled = false;
         saveState();
         triggerAlarmModal(id);
-        break;
+        return;
       }
+      DateNotices.next();
     }
     function nativeReminderEnabled(r) {
-      if (!r?.enabled || !r.time?.includes(':')) return false;
+      if (!r?.enabled || r.id === 'r-wash' || !r.time?.includes(':')) return false;
       const at = noteReminderTime(r);
       return !at || at > Date.now();
     }
     function triggerAlarmModal(remId) {
-      window.UserworkStudio?.pause();
       const rem = state.reminders.find(x => x.id === remId); if (!rem) return;
-      document.getElementById('alarm-tone-badge').textContent = rem.tone === 'strict' ? '🔥 毒舌霸道催命警报' : '🌸 温柔哄劝提醒';
-      document.getElementById('alarm-time-badge').textContent = rem.time; document.getElementById('alarm-title').textContent = rem.title;
-      document.getElementById('alarm-ringtone-name').textContent = `🎵 循环播放：${getRingtoneName(rem.ringtoneId)}`; document.getElementById('alarm-message').textContent = rem.message;
-      document.getElementById('alarm-modal').classList.remove('hidden'); playRingtoneById(rem.ringtoneId, true);
-      try { if ('Notification' in window && Notification.permission === 'granted') new Notification(rem.title, { body: rem.message }); } catch (e) {}
+      presentAlarm(rem);
     }
-    function dismissAlarmModal(launchLock) { stopAllRingtonePreview(); document.getElementById('alarm-modal').classList.add('hidden'); if (launchLock) openLockMode(); playNextReminder(); }
-    function requestBrowserNotif() { if (!('Notification' in window)) { showToast('页内循环响铃弹窗已就绪！', 'info'); return; } Notification.requestPermission().then(p => showToast(p === 'granted' ? '🔔 系统通知已开启！' : '未开启系统通知，将用页内响铃', 'info')).catch(() => {}); }
+    function presentAlarm(rem) {
+      window.UserworkStudio?.pause();
+      document.getElementById('alarm-tone-badge').textContent = rem.tone === 'date' ? '📳 时光管家' : rem.tone === 'strict' ? '🔥 毒舌霸道催命警报' : '🌸 温柔哄劝提醒';
+      document.getElementById('alarm-time-badge').textContent = rem.time; document.getElementById('alarm-title').textContent = rem.title;
+      document.getElementById('alarm-message').textContent = rem.message;
+      document.getElementById('alarm-modal').classList.remove('hidden'); alarmBuzz.start('personal');
+      silentWebAlert(rem.title,rem.message);
+    }
+    function dismissAlarmModal(launchLock) { alarmBuzz.stop('personal'); DateNotices.acknowledge(); document.getElementById('alarm-modal').classList.add('hidden'); if (launchLock) openLockMode(); playNextReminder(); }
+    function requestBrowserNotif() { if (_isNativeAndroidApp()) return syncNativeAndroidAlarms(true); if (!('Notification' in window)) { showToast('页内振动弹窗已就绪！', 'info'); return; } Notification.requestPermission().then(p => showToast(p === 'granted' ? '🔔 系统通知已开启！' : '未开启系统通知，将用页内振动', 'info')).catch(() => {}); }
     function checkDueReminders() {
       const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, key = `${getCalendarDateStr()}_${hhmm}`;
       for (const r of state.reminders) {
-        if (!r?.enabled || r.lastFiredKey === key || reminderQueue.includes(r.id)) continue;
+        if (!r?.enabled || r.id === 'r-wash' || r.lastFiredKey === key || reminderQueue.includes(r.id)) continue;
         const once = noteReminderTime(r);
         if (once ? (now.getTime() < once || getCalendarDateStr(new Date(once)) !== getCalendarDateStr(now)) : r.time !== hhmm) continue;
         reminderQueue.push(r.id);
@@ -5684,6 +5929,7 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
         localBases.length = 0;
         markStateSaved(raw);
         if (_isNativeAndroidApp()) syncNativeAndroidAlarms(false);
+        DateNotices.refresh();
         VL.audio.setSensitivity(Number(state.vl.micGate) || 2.5);
         closeBackupModal();
         try {
@@ -13463,7 +13709,7 @@ function renderLessonFeedback(st) {
       // 提醒状态条
       const gbRem = (state.reminders || []).find(r => r.id === 'r-garageband' || (r.title && r.title.includes('库乐队')));
       document.getElementById('gb-reminder-status-bar').innerHTML = gbRem
-        ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${gbRem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${gbRem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${gbRem.time}</span><span class="text-muted">（铃声：${escapeHtml(getRingtoneName(gbRem.ringtoneId))}）</span></div><div class="flex gap-1.5"><button onclick="openGbReminderQuickSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink hover:border-terra">修改提醒</button><button onclick="triggerAlarmModal('${gbRem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
+        ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${gbRem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${gbRem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${gbRem.time}</span><span class="text-muted">（只振动）</span></div><div class="flex gap-1.5"><button onclick="openGbReminderQuickSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink hover:border-terra">修改提醒</button><button onclick="triggerAlarmModal('${gbRem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试振动</button></div>`
         : `<span class="text-muted">⏰ 还没设置库乐队专属定时提醒</span><button onclick="openGbReminderQuickSetup()" class="px-3 py-1 rounded-xl bg-terra text-white font-bold">➕ 一键设好提醒</button>`;
 
       // 阶段筛选胶囊
@@ -14624,7 +14870,7 @@ function renderLessonFeedback(st) {
       const remBar = document.getElementById('lyric-rem-status-bar');
       if (remBar) {
         remBar.innerHTML = lRem
-          ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${lRem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${lRem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${lRem.time} 写词提醒</span></div><div class="flex gap-1.5"><button onclick="openLyricReminderSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">修改</button><button onclick="triggerAlarmModal('${lRem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
+          ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${lRem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${lRem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${lRem.time} 写词提醒</span></div><div class="flex gap-1.5"><button onclick="openLyricReminderSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">修改</button><button onclick="triggerAlarmModal('${lRem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试振动</button></div>`
           : `<span class="text-muted">⏰ 还没开启「每日写词」提醒（可以定在晚上睡前或下午空闲，每天提醒写 1 句）</span><button onclick="openLyricReminderSetup()" class="px-3 py-1 rounded-xl bg-plum text-white font-bold">➕ 一键开启提醒</button>`;
       }
 
@@ -15590,8 +15836,8 @@ function renderLessonFeedback(st) {
 
       const rem = (state.reminders || []).find(r => r.id === 'r-trilingual');
       document.getElementById('lang-rem-status-bar').innerHTML = rem
-        ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${rem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${rem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${rem.time} 三语强制提醒</span></div><div class="flex gap-1.5"><button onclick="openLangReminderSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">修改</button><button onclick="triggerAlarmModal('${rem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试响铃</button></div>`
-        : `<span class="text-muted">⏰ 还没开启三语强制学习提醒（到点响铃催你背完今日勾选的新词）</span><button onclick="openLangReminderSetup()" class="px-3 py-1 rounded-xl bg-terra text-white font-bold">➕ 一键设好提醒</button>`;
+        ? `<div class="flex flex-wrap items-center gap-2"><span class="px-2 py-0.5 rounded-full ${rem.enabled ? 'bg-sageSoft text-sage' : 'bg-line text-muted'} font-bold">${rem.enabled ? '🔔 已开启' : '🔕 已暂停'}</span><span class="font-bold text-ink">每日 ${rem.time} 三语强制提醒</span></div><div class="flex gap-1.5"><button onclick="openLangReminderSetup()" class="px-2.5 py-1 rounded-xl bg-card border border-line font-bold text-ink">修改</button><button onclick="triggerAlarmModal('${rem.id}')" class="px-2.5 py-1 rounded-xl bg-amberSoft font-bold text-terra">测试振动</button></div>`
+        : `<span class="text-muted">⏰ 还没开启三语强制学习提醒（到点振动催你背完今日勾选的新词）</span><button onclick="openLangReminderSetup()" class="px-3 py-1 rounded-xl bg-terra text-white font-bold">➕ 一键设好提醒</button>`;
 
       switchLangSubTab(activeLangSubTab);
     }
@@ -15608,7 +15854,8 @@ function renderLessonFeedback(st) {
       window.addEventListener('pageshow', resumeCalendarChecks);
       window.addEventListener('focus', resumeCalendarChecks);
       document.addEventListener('visibilitychange', resumeCalendarChecks);
-      setInterval(() => { updateClockAndBedtime(); checkDueReminders(); }, 1000);
+      DateNotices.start();
+      setInterval(() => { updateClockAndBedtime(); checkDueReminders(); DateNotices.tick(); }, 1000);
     }
   
     // =========================================================================
@@ -15652,6 +15899,10 @@ function renderLessonFeedback(st) {
       try {
         if (plugins && plugins.FocusGuard && plugins.FocusGuard.getPermissionStatus) {
           const st = await plugins.FocusGuard.getPermissionStatus();
+          const tip=document.getElementById('alarm-mode-tip');
+          tip.textContent=st.silentAlarms?'当前闹钟只振动。'+(st.fullScreen===false?'请在全屏通知设置中允许锁屏弹出。':'已启用全屏通知。'):legacySoundTip;
+          document.getElementById('alarm-full-settings').hidden=st.fullScreen!==false;
+          document.getElementById('alarm-legacy-tip').hidden=!!st.silentAlarms || localStorage.getItem('uw.alarm.muted')==='1';
           setPill('perm-badge-notif', '🔔 通知', !!st.notifications);
           setPill('perm-badge-alarm', '⏰ 精确闹钟', !!st.exactAlarm);
           setPill('perm-badge-battery', '🔋 后台保活', !!st.ignoringBattery);
@@ -15689,10 +15940,10 @@ function renderLessonFeedback(st) {
         if (!_androidChannelCreated) {
           try {
             await LN.createChannel({
-              id: 'vocal_guardian_alarms',
+              id: 'vocal_alarm_legacy_quiet_565',
               name: '日常提醒',
               description: '每日三语、库乐队与起床闹钟提醒',
-              importance: 5,
+              importance: 2,
               visibility: 1,
               vibration: true,
               lights: true
@@ -15733,14 +15984,14 @@ function renderLessonFeedback(st) {
     function _nextTriggerMsForHHMM(hour, minute) {
       const dt = new Date();
       dt.setHours(hour, minute, 0, 0);
-      if (dt.getTime() <= Date.now() + 15000) dt.setDate(dt.getDate() + 1);
+      if (dt.getTime() <= Date.now()) dt.setDate(dt.getDate() + 1);
       return dt.getTime();
     }
 
     let nativeSyncPending = null;
     function syncNativeAndroidAlarms(interactive = false) {
       // 串行写入，防止旧任务在新一轮撤销之后再次续订。
-      const work = (nativeSyncPending || Promise.resolve()).catch(()=>{}).then(()=>writeAndroidAlarms(interactive));
+      const work = (nativeSyncPending || Promise.resolve()).catch(()=>{}).then(()=>writeAndroidAlarms(interactive)).finally(()=>DateNotices.refresh(true));
       nativeSyncPending = work;
       const done = () => { if (nativeSyncPending === work) nativeSyncPending = null; };
       work.then(done,done);
@@ -15771,6 +16022,10 @@ function renderLessonFeedback(st) {
           const { notifications = [] } = await legacy.getPending();
           const stale = notifications.filter(obsoleteNotification);
           if (stale.length) await legacy.cancel({ notifications: stale.map(n=>({id:n.id})) });
+          if (plugins.FocusGuard?.scheduleAlarmClock) {
+            const duplicates=notifications.filter(n=>n.id>=1000 && n.id<2000 && !obsoleteNotification(n));
+            if (duplicates.length) await legacy.cancel({notifications:duplicates.map(n=>({id:n.id}))});
+          }
         } catch {}
       }
       if (legacy?.getDeliveredNotifications && legacy.removeDeliveredNotifications) {
@@ -15789,13 +16044,17 @@ function renderLessonFeedback(st) {
               await plugins.LocalNotifications.requestPermissions().catch(() => {});
             }
           }
-          // 清理旧的 1000..1030 每日闹钟槽位
-          for (let i = 0; i < 30; i++) {
+          // 按曾写入的数量回收每日槽位，包含最早的 30 个
+          const slotKey='uw.alarm.slots';
+          const previous=Math.max(30,Math.min(1000,Number(localStorage.getItem(slotKey)) || 0));
+          for (let i = 0; i < previous; i++) {
             await plugins.FocusGuard.cancelAlarmClock({ id: 1000 + i }).catch(() => {});
           }
           const activeRems = (state.reminders || []).filter(nativeReminderEnabled);
+          const count=Math.min(1000,activeRems.length);
+          try { localStorage.setItem(slotKey,String(count)); } catch {}
           let okCount = 0;
-          for (let idx = 0; idx < activeRems.length && idx < 30; idx++) {
+          for (let idx = 0; idx < count; idx++) {
             const r = activeRems[idx];
             const parts = r.time.split(':');
             const hour = Math.max(0, Math.min(23, parseInt(parts[0], 10) || 0));
@@ -15812,7 +16071,7 @@ function renderLessonFeedback(st) {
             if (res && res.ok) okCount++;
           }
           if (interactive) {
-            showToast(`✅ 已写入 ${okCount} 个系统级锁屏闹钟（AlarmClock 通道）！`, 'success');
+            showToast('个人闹钟已同步 '+okCount+' / '+activeRems.length+' 条，日期提醒请看时光管家。',okCount===activeRems.length?'success':'warn');
           }
           refreshNativePermUI();
           return;
@@ -15841,7 +16100,7 @@ function renderLessonFeedback(st) {
             id: 1000 + idx,
             title: `${r.tone === 'strict' ? '🔥' : '🌸'} ${r.title || '日常提醒'}`,
             body: r.message || `到点啦（${r.time}），打开低电量声乐养成所打卡吧！`,
-            channelId: 'vocal_guardian_alarms',
+            channelId: 'vocal_alarm_legacy_quiet_565',
             schedule: noteReminderTime(r) ? { at: new Date(noteReminderTime(r)), allowWhileIdle: true } : { on: { hour, minute }, allowWhileIdle: true, repeats: true }
           };
         });
@@ -15855,12 +16114,7 @@ function renderLessonFeedback(st) {
 
     async function sendNativeTestNotification() {
       if (!_isNativeAndroidApp()) {
-        if ('Notification' in window && Notification.permission === 'granted') {
-          setTimeout(() => { try { new Notification('🌸 低电量声乐养成所测试', { body: '网页通知正常！装 v5.5 安卓 APK 可穿透锁屏亮屏提醒。' }); } catch (e) {} }, 1500);
-          showToast('已发送网页测试通知（1.5 秒后弹出）');
-        } else {
-          showToast('请安装 v5.5 安卓 APK 测试锁屏闹钟');
-        }
+        setTimeout(()=>presentAlarm({title:'振动测试',message:'请确认只有振动，没有声音。',time:'测试'}),5000);
         return;
       }
       const plugins = _getCapPlugins();
@@ -15874,7 +16128,7 @@ function renderLessonFeedback(st) {
             id: 9999,
             triggerAtMs: Date.now() + 5000,
             title: '🔔 系统级锁屏闹钟测试成功',
-            body: '已通过 AlarmClock 通道穿透锁屏！日常提醒和起床闹钟都能锁屏响铃了。',
+            body: '请确认弹窗和振动正常，手机没有发出提示音。',
             repeatDaily: false
           });
           if (res && res.ok) {
@@ -15902,6 +16156,7 @@ function renderLessonFeedback(st) {
         if (kind === 'alarm') await plugins.FocusGuard.openExactAlarmSettings();
         else if (kind === 'battery') await plugins.FocusGuard.openBatterySettings();
         else if (kind === 'overlay') await plugins.FocusGuard.openOverlaySettings();
+        else if (kind === 'full') await plugins.FocusGuard.openFullScreenSettings();
         else await plugins.FocusGuard.openNotificationSettings();
         setTimeout(refreshNativePermUI, 1500);
       } catch (e) {
@@ -15945,7 +16200,7 @@ function renderLessonFeedback(st) {
     }
 
     // 启动时在安卓 APK 内静默同步一次闹钟 & 刷新权限状态
-    async function scheduleNativeWakeupAlarm(hhmmStr) {
+    async function scheduleNativeWakeupAlarm(hhmmStr, at) {
       if (!hhmmStr || !hhmmStr.includes(':')) return;
       const [h, m] = hhmmStr.split(':').map(n => parseInt(n, 10) || 0);
       const plugins = _getCapPlugins();
@@ -15954,8 +16209,8 @@ function renderLessonFeedback(st) {
           await plugins.FocusGuard.cancelAlarmClock({ id: 8802 }).catch(() => {});
           await plugins.FocusGuard.scheduleAlarmClock({
             id: 8802,
-            triggerAtMs: _nextTriggerMsForHHMM(h, m),
-            title: '⏰ 起床闹钟响了！',
+            triggerAtMs: at || nextWakeAt(hhmmStr),
+            title: '⏰ 到起床时间了！',
             body: `已经到 ${hhmmStr} 啦，快打开低电量声乐养成所打卡起床！`,
             repeatDaily: false
           });
@@ -17116,6 +17371,7 @@ return {open,leave,active:()=>modal.open,stop:stopAll,related,topic,band:n=>path
           say('已暂缓更新，可以稍后再点版本号。'); return;
         }
         while (nativeSyncPending) await nativeSyncPending;
+        await DateNotices.idle();
         if (!safe() || (!manual && (edits || Date.now()-touched < 5000))) {
           say('更新已就绪，完成当前操作后回到日程点版本号。',true); return;
         }
