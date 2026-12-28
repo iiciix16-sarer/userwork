@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="声乐养成所" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF6F0" />
-  <meta name="uw-version" content="5.6.5" />
-  <title>低电量声乐养成所 v5.6.5</title>
+  <meta name="uw-version" content="5.6.6" />
+  <title>低电量声乐养成所 v5.6.6</title>
   <script>
 /* Tailwind CSS v3.4.17 · https://cdn.tailwindcss.com/3.4.17
 MIT License
@@ -522,6 +522,26 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
     /* 极简模式下折叠首页提示和电量选择。 */
     body.minimal-mode #home-mini-strip,
     body.minimal-mode #energy-card-grid { display: none !important; }
+
+    #release-strip { container-type:inline-size; min-width:168px; display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:11px; line-height:1.5; font-variant-numeric:tabular-nums; }
+    #release-strip .versions { display:grid; grid-template-columns:auto auto; column-gap:6px; color:var(--text-muted); white-space:nowrap; }
+    #release-strip strong { color:var(--text-ink); }
+    #check-update { min-height:34px; padding:5px 8px; white-space:nowrap; border-radius:12px; background:var(--bg-apricot); color:var(--text-ink); border:1px solid var(--border-line); font-weight:600; }
+    #check-update[data-state="current"] { background:var(--bg-sage-soft); }
+    #check-update[data-state="available"] { background:var(--accent-terra-dark); color:white; border-color:transparent; }
+    @media(max-width:1023px) {
+      #release-strip { flex:1 0 auto; justify-content:space-between; max-width:100%; }
+      #release-strip .versions { margin-left:auto; }
+    }
+    @media(min-width:1024px) { #release-strip { width:174px; } }
+    @media(max-width:370px) { #release-strip { flex-basis:100%; } }
+    @container (min-width:265px) {
+      #release-strip .versions { margin-left:0; grid-template-columns:repeat(4,auto); column-gap:5px; }
+      #release-strip strong:first-of-type { margin-right:7px; }
+    }
+    @container (min-width:400px) {
+      #release-strip .versions { margin-left:auto; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -544,7 +564,6 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="font-bold text-sm sm:text-base leading-tight text-ink">低电量声乐养成所</h1>
-              <button type="button" id="check-update" class="px-2 py-1 rounded-lg bg-apricot text-terra text-[11px] font-bold border border-line whitespace-nowrap" title="检查并安装网页更新">v5.6.5 · 检查更新</button>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-muted">
               <span id="live-clock" class="font-semibold tabular-nums text-ink">--:--:--</span>
@@ -552,6 +571,13 @@ body:has(#studio-layer:not([hidden])) #toast-box{top:calc(62px + env(safe-area-i
               <span id="header-day-badge" class="font-medium text-terra">今日进行中</span>
             </div>
           </div>
+        </div>
+        <div id="release-strip" role="group" aria-label="网页版本">
+          <div class="versions">
+            <span>当前版本</span><strong id="current-version">v5.6.6</strong>
+            <span>最新版本</span><strong id="latest-version" aria-live="polite">核对中</strong>
+          </div>
+          <button type="button" id="check-update" title="联网检查网页更新">检查更新</button>
         </div>
 
         <button onclick="openBedtimeModal()" class="order-3 lg:order-2 w-full lg:w-auto flex items-center justify-between lg:justify-center gap-2 px-3 py-1.5 rounded-2xl bg-plumSoft border border-plum/30 hover:border-plum transition-all active:scale-95 text-left">
@@ -17279,12 +17305,34 @@ return {open,leave,active:()=>modal.open,stop:stopAll,related,topic,band:n=>path
   (() => {
     const button = document.getElementById('check-update'), status = document.getElementById('update-status');
     const version = document.querySelector('meta[name="uw-version"]').content;
-    const label = 'v' + version + ' · 检查更新', home = new URL('./index.html', location.href);
+    const home = new URL('./index.html', location.href);
+    const latest = document.getElementById('latest-version');
+    document.getElementById('current-version').textContent = 'v' + version;
     const supported = /^https?:$/.test(location.protocol);
     const number = v => /^\d{1,4}\.\d{1,3}\.\d{1,3}$/.test(v) ? v.split('.').reduce((a,b)=>a*1000+Number(b),0) : 0;
     const cacheName = 'userwork-vocal-shell-1';
     let checking = false, manual = false, started = false, lastAuto = -Infinity, edits = false, touched = 0;
     let ready = null, timer, navigating = false;
+    let newest = number(version), generation = 0, retry = false, activeFetch = null;
+    function display(value, label, state) {
+      latest.textContent = value;
+      button.textContent = label;
+      button.dataset.state = state;
+      button.title = state === 'current' ? '已是最新版，点击重新检查' : label;
+    }
+    function clearStatus() {
+      clearTimeout(timer);
+      status.textContent = '';
+      status.hidden = true;
+    }
+    function offline() {
+      generation++;
+      activeFetch?.abort();
+      retry = false;
+      ready = null;
+      clearStatus();
+      display('离线', '检查更新', 'offline');
+    }
     const url = new URL(location.href), requested = url.searchParams.get('uw-release');
     if (requested) {
       url.searchParams.delete('uw-release');
@@ -17315,15 +17363,26 @@ return {open,leave,active:()=>modal.open,stop:stopAll,related,topic,band:n=>path
       const target = new URL(path, home);
       target.searchParams.set('_uw', Date.now());
       const ctrl = new AbortController(), t = setTimeout(()=>ctrl.abort(),timeout);
+      activeFetch = ctrl;
       try {
         const r = await fetch(target,{signal:ctrl.signal,cache:'no-store',credentials:'omit',redirect:'error'});
         if (!r.ok) throw Error('offline');
         return await body(r);
-      } finally { clearTimeout(t); }
+      } finally { clearTimeout(t); activeFetch = null; }
     }
-    async function prepare(info) {
-      if (ready?.sha256 === info.sha256 && ready.version === info.version) return;
-      if (!/^[a-f0-9]{64}$/.test(info.sha256)) throw Error('invalid');
+    async function release() {
+      const info = await fetchFresh('./release.json',10000,r=>r.json());
+      if (typeof info?.version !== 'string' || !number(info.version) || !/^[a-f0-9]{64}$/.test(info.sha256)) throw Error('invalid');
+      // 旧节点返回的清单不能把已知版本号降回去。
+      if (number(info.version) < newest) throw Error('invalid');
+      newest = number(info.version);
+      return info;
+    }
+    async function prepare(info, run) {
+      if (ready?.sha256 === info.sha256 && ready.version === info.version) {
+        const cache = await caches.open(cacheName);
+        if ((await cache.match(home.href))?.headers.get('X-UW-Version') === info.version) return;
+      }
       const response = await fetchFresh('./index.html?uw-release='+info.version, 120000, async r => {
         if (!/^text\/html/i.test(r.headers.get('Content-Type'))) throw Error('invalid');
         const bytes = await r.arrayBuffer();
@@ -17332,6 +17391,14 @@ return {open,leave,active:()=>modal.open,stop:stopAll,related,topic,band:n=>path
         if (hex !== info.sha256 || !head.includes('<meta name="uw-version" content="'+info.version+'"')) throw Error('invalid');
         return new Response(bytes,{headers:{'Content-Type':'text/html; charset=utf-8','X-UW-Version':info.version}});
       });
+      // 完整网页下载期间可能又有发布，确认目标没有变化后再替换离线首页。
+      if (run !== generation) return;
+      const confirmed = await release();
+      if (confirmed.version !== info.version || confirmed.sha256 !== info.sha256) {
+        retry = true;
+        return;
+      }
+      if (run !== generation) return;
       if ('caches' in window && 'serviceWorker' in navigator) {
         const cache = await caches.open(cacheName);
         const prev = await cache.match(home.href);
@@ -17342,48 +17409,82 @@ return {open,leave,active:()=>modal.open,stop:stopAll,related,topic,band:n=>path
     }
     async function check(byHand = false) {
       if (navigating) return;
-      if (!supported) { if(byHand) say('本地文件不自动更新，请使用原来的在线网址。'); return; }
+      if (!supported) {
+        display('本地文件','检查更新','local');
+        if (byHand) say('本地文件不自动更新，请使用原来的在线网址。');
+        return;
+      }
       if (!byHand && (document.hidden || !started || performance.now()-lastAuto < 1200)) return;
-      if (byHand) { manual = true; say('正在联网核对版本…',true); }
-      if (checking) return;
+      if (navigator.onLine === false) {
+        offline();
+        if (byHand) say('当前离线，联网后会重新核对版本。');
+        return;
+      }
+      if (byHand) manual = true;
+      if (checking) {
+        if (byHand) say('正在联网核对版本…',true);
+        retry = true;
+        return;
+      }
       checking = true;
+      const run = generation;
       lastAuto = performance.now();
+      if (manual || !button.dataset.state || button.dataset.state === 'failed' || button.dataset.state === 'offline') {
+        if (manual) clearStatus();
+        display('核对中','检查中…','checking');
+      }
       try {
-        const info = await fetchFresh('./release.json',10000,r=>r.json());
-        if (typeof info?.version !== 'string' || !number(info.version)) throw Error('invalid');
-        if (number(info.version) <= number(version)) {
-          button.textContent = label;
-          if (manual) say(info.version === version ? '已是最新版 v'+version : '服务器版本较早，已保留 v'+version);
+        const info = await release();
+        if (run !== generation || retry) return;
+        if (info.version === version) {
+          ready = null;
+          display('v'+version,'已是最新版','current');
+          if (manual) say('已是最新版 v'+version);
           return;
         }
+        if (manual || ready?.version !== info.version || ready?.sha256 !== info.sha256) {
+          clearStatus();
+          display('v'+info.version,'校验中…','checking');
+        }
         if (manual) say('正在下载并核对 v'+info.version+'，请稍候…',true);
-        await prepare(info);
-        button.textContent = '更新到 v' + info.version;
+        await prepare(info,run);
+        if (run !== generation || retry) return;
+        display('v'+info.version,'立即更新','available');
         if (!safe() || (!manual && (edits || Date.now()-touched < 5000))) {
-          say('v'+info.version+' 已就绪。请先保存内容、结束练习，回到日程点版本号更新。',true);
+          say('v'+info.version+' 已就绪。请先保存内容、结束练习，回到「今日」点「立即更新」。',true);
           return;
         }
         if (requested === info.version && !manual) {
-          say('上次未切换成功，已保留当前版本。请联网后点版本号重试。',true);
+          say('上次未切换成功，已保留当前版本。请联网后点「立即更新」重试。',true);
           return;
         }
         if (manual && edits && !confirm('请确认已保存正在编辑的内容。现在重新打开新版吗？')) {
-          say('已暂缓更新，可以稍后再点版本号。'); return;
+          say('已暂缓更新，可以稍后再点「立即更新」。'); return;
         }
         while (nativeSyncPending) await nativeSyncPending;
         await DateNotices.idle();
+        if (run !== generation || retry) return;
         if (!safe() || (!manual && (edits || Date.now()-touched < 5000))) {
-          say('更新已就绪，完成当前操作后回到日程点版本号。',true); return;
+          say('更新已就绪，完成当前操作后回到「今日」点「立即更新」。',true); return;
         }
         const next = new URL(location.href);
         next.searchParams.set('uw-release', info.version);
         navigating = true;
         location.replace(next.href);
       } catch(e) {
+        if (run !== generation) return;
+        ready = null;
+        clearStatus();
+        display(navigator.onLine === false ? '离线' : '未确认','重新检查','failed');
         if (manual) say(e.message==='invalid' ? '发布文件还未同步，已保留当前版本，请稍后重试。' :
           '暂时无法更新，已保留 v'+version+'。请检查网络和设备剩余空间。');
       } finally {
-        checking = manual = false;
+        checking = false;
+        const repeat = retry && !navigating && (manual || !document.hidden);
+        retry = false;
+        const userRequest = manual;
+        manual = false;
+        if (repeat) { lastAuto = -Infinity; check(userRequest); }
       }
     }
     button.onclick = () => check(true);
@@ -17391,12 +17492,16 @@ return {open,leave,active:()=>modal.open,stop:stopAll,related,topic,band:n=>path
       if (e?.type === 'online' || e?.type === 'resume' || e?.type === 'visibilitychange') lastAuto = -Infinity;
       check(false);
     };
+    window.addEventListener('offline', offline);
     for (const event of ['pageshow','online','focus']) window.addEventListener(event,resume);
     for (const event of ['visibilitychange','resume']) document.addEventListener(event,resume);
     startUserwork().then(() => {
       started = true;
       resume();
-      setInterval(resume, 15*60*1000);
+      // 前台定期核对小清单，待切换期间缩短检查间隔。
+      setInterval(() => {
+        if (!checking && performance.now()-lastAuto >= (ready && button.dataset.state === 'available' ? 15000 : 60000)) resume();
+      }, 15000);
     });
   })();
   </script>
